@@ -63,6 +63,8 @@ jobs:
         run: |
           pnpm contracts --check
           pnpm build:host "" linux/amd64 linux/arm64 linux/arm/7
+          # The spaces kernel for both images, which run it beside their host.
+          node deps/skalet/scripts/build-binaries.mjs linux/amd64 linux/arm64 linux/arm/7
           node dist/server.mjs --help
           pnpm exec playwright install --with-deps chromium
           pnpm test:browser
@@ -72,6 +74,17 @@ jobs:
           docker build --check --file Dockerfile.host .
           docker build --file Dockerfile.host --tag zirbel-host-check .
           docker run --rm zirbel-host-check --help
+          # Its spaces kernel runs beside it: the player listener passes /.skalet/* to it.
+          container=$(docker run --detach --publish 127.0.0.1:4174:4174 zirbel-host-check --lan --player-host 127.0.0.1)
+          trap 'docker rm --force "$container" >/dev/null' EXIT
+          for _ in {1..10}; do
+            if curl -fsS --max-time 1 -o /dev/null http://127.0.0.1:4174/.skalet/spaces.js; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$container"
+          exit 1
       - name: Verify the host container starts
         working-directory: zirbel
         run: |
@@ -80,7 +93,8 @@ jobs:
           container=$(docker run --detach zirbel-check)
           trap 'docker rm --force "$container" >/dev/null' EXIT
           for _ in {1..10}; do
-            if docker exec "$container" node --input-type=module -e 'const response = await fetch("http://127.0.0.1:4174/health", { signal: AbortSignal.timeout(1000) }); if (!response.ok) process.exitCode = 1' 2>/dev/null; then
+            # Its health, and its spaces kernel beside it, which the player listener passes /.skalet/* to.
+            if docker exec "$container" node --input-type=module -e 'for (const path of ["/health", "/.skalet/spaces.js"]) { const response = await fetch("http://127.0.0.1:4174" + path, { signal: AbortSignal.timeout(1000) }); if (!response.ok) process.exitCode = 1 }' 2>/dev/null; then
               exit 0
             fi
             sleep 1
