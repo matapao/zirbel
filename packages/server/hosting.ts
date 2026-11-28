@@ -8,6 +8,7 @@ import { ZirbelError } from '../core/projects.ts';
 import type { Releases } from '../core/releases.ts';
 import type { Room } from '../core/room.ts';
 import type { Rooms } from '../core/rooms.ts';
+import type { HostedListener } from './app-host.ts';
 import { lanAddresses, roomLink } from './http.ts';
 import type { LobbyContext } from './lobby-routes.ts';
 import { padsService } from './pads-socket.ts';
@@ -81,12 +82,16 @@ const sharedAddress = (host: string) => !loopbackName(host) && isIP(host.replace
 /** A box's player side: the LAN listener on every interface for the box's own network (reach), and the addresses of
  *  the pairing page and the edit page the lobby links to, on the host name a device reached it by. */
 type BoxPlayers = { reach: PlayerReach; pair: (host: string) => string; edit: (host: string) => string };
+/** hosted: under a host that runs apps, its player listener (on loopback, from start-up, people reaching it through its
+ *  front at its URL), the proxy token its fronts pass requests on with, and the owner's front, which serves the spaces
+ *  kernel's modules (app-host.ts). */
 type HostingOptions = {
   playerPort: number;
   lanHost?: string | undefined;
   qr?: (link: string) => Promise<string>;
   box?: BoxPlayers | undefined;
   spacesBinary?: string | undefined;
+  hosted?: { player?: HostedListener | undefined; token?: string | undefined; modules?: string | undefined };
 };
 
 /** How often the spaces kernel's spaces are listed: their members for the lobby, and the rooms whose space ended. */
@@ -123,6 +128,7 @@ export class Players {
     this.spaces = new Spaces({
       binary: spacesBinary(options.spacesBinary, join(releases.webRoot, '..')),
       manifest: join(releases.webRoot, 'skalet.json'),
+      modules: options.hosted?.modules,
     });
     rooms.kernel = this.spaces;
     this.spaces.onReset(() => rooms.spaces('gone'));
@@ -178,22 +184,28 @@ export class Players {
     return this.local;
   }
 
-  /** The LAN listener: on a box, on every interface for the box's own network, from start-up. */
+  /** The LAN listener: on a box, on every interface for the box's own network, from start-up; under a host that runs
+   *  apps, on the loopback address it gave, behind its front, from start-up too. */
   startLan() {
     if (this.lan) return Promise.resolve(this.lan);
-    const { playerPort, lanHost, box } = this.options;
+    const { playerPort, lanHost, box, hosted } = this.options;
     const open = (bind: string) =>
       playerListener(this.rooms, this.releases.runtime, this.addons, {
         bind,
         lan: true,
-        port: playerPort,
+        port: hosted?.player?.port ?? playerPort,
         extraHosts: lanHost ? [lanHost] : [],
         reach: box?.reach,
         lobby: this.lobbyContext,
         pads: this.pads,
         spaces: () => this.spaces.target,
+        front: hosted?.token,
       });
-    this.startingLan ??= (box ? everyInterface(open) : open('0.0.0.0'))
+    const opening = () => {
+      if (hosted?.player) return open(hosted.player.host);
+      return box ? everyInterface(open) : open('0.0.0.0');
+    };
+    this.startingLan ??= opening()
       .then((active) => (this.lan = active))
       .finally(() => {
         this.startingLan = undefined;
@@ -201,20 +213,27 @@ export class Players {
     return this.startingLan;
   }
 
-  /** host: the name the editor was reached by, on a box; loopback otherwise. */
+  /** host: the name the editor was reached by, on a box; loopback otherwise. A shared room's links are on the LAN
+   *  listener, under a host that runs apps on its front's port. */
   async describe(room: Room, host = '127.0.0.1') {
     const shared = room.access === 'lan';
     const active = shared ? this.lan : this.local;
     if (!active) throw new ZirbelError(409, 'The player service is unavailable.');
-    const address = shared ? (this.options.lanHost ?? lanAddresses()[0]) : undefined;
-    const link = roomLink('http://' + (address ?? host) + ':' + active.port, room);
+    const address = shared ? this.sharedHost() : undefined;
+    const port = shared ? this.linkPort(active.port) : active.port;
+    const link = roomLink('http://' + (address ?? host) + ':' + port, room);
     return {
       ...room.summary(),
       lan: Boolean(address),
       link,
-      localLink: roomLink('http://' + host + ':' + active.port, room),
+      localLink: roomLink('http://' + host + ':' + port, room),
       qr: shared && address && this.options.qr ? await this.options.qr(link) : null,
     };
+  }
+
+  /** The port people reach the LAN listener by: its own, or under a host that runs apps its front's. */
+  private linkPort(port: number) {
+    return this.options.hosted?.player?.urlPort ?? port;
   }
 
   /** The lobby's address for other devices on the network, on the LAN listener: by host, the name a box was reached
@@ -223,13 +242,17 @@ export class Players {
   lobbyLink(host?: string) {
     if (!this.lan) return null;
     const address = this.sharedHost(host);
-    return address ? 'http://' + address + ':' + this.lan.port + '/' : null;
+    return address ? 'http://' + address + ':' + this.linkPort(this.lan.port) + '/' : null;
   }
 
-  /** The address other devices on the network reach this host by: host, the name a box was reached by, where others
-   *  can use it, and otherwise the player host or the first LAN address. None while it has none. */
+  /** The address other devices on the network reach this host by: host, the name a box or a guest reached it by, where
+   *  others can use it, and otherwise the address of the host's player front (under a host that runs apps), the player
+   *  host or the first LAN address. None while it has none. */
   sharedHost(host?: string) {
-    return host && sharedAddress(host) ? host : (this.options.lanHost ?? lanAddresses()[0]);
+    if (host && sharedAddress(host)) return host;
+    const front = this.options.hosted?.player;
+    if (front) return loopbackName(front.hostname) ? undefined : front.hostname;
+    return this.options.lanHost ?? lanAddresses()[0];
   }
 
   solo(release: Release, host = '127.0.0.1') {

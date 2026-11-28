@@ -25,7 +25,10 @@ import (
 // (SKALET_SPACES in the environment), uses that one and runs none. The host's
 // own code reaches it over its local socket (spaces_socket.go); pages reach it
 // through /.skalet/* on the listeners, which spaces_proxy.go passes to the
-// child's address. The socket's address and token stay in this process.
+// child's address. Under a host, its fronts answer those paths themselves, and
+// the editor's playtests, on a listener no front serves, get the kernel's
+// modules alone from the owner's front. The socket's address and token stay
+// in this process.
 
 const (
 	spacesStartTime = 10 * time.Second // for the child's start line
@@ -69,6 +72,7 @@ func spacesBinary(named string) string {
 type Spaces struct {
 	binary   string
 	manifest string // skalet.json, written out for the child
+	modules  string // under a host that runs the kernel, the owner's front, which serves its modules
 
 	mu      sync.Mutex
 	socket  *spacesSocket
@@ -84,9 +88,10 @@ type Spaces struct {
 }
 
 // startSpaces starts the kernel at the binary named, or found, for the rooms,
-// which play a net game's room over it.
-func startSpaces(rooms *Rooms, named string) *Spaces {
-	spaces := &Spaces{binary: spacesBinary(named)}
+// which play a net game's room over it; modules is the owner's front under a
+// host that runs apps.
+func startSpaces(rooms *Rooms, named, modules string) *Spaces {
+	spaces := &Spaces{binary: spacesBinary(named), modules: modules}
 	rooms.UseSpaces(spaces)
 	spaces.Start()
 	return spaces
@@ -130,11 +135,16 @@ func (s *Spaces) Available() bool {
 	return s.socket != nil
 }
 
-// Target is where /.skalet/* goes and the token it goes with: the child's.
-func (s *Spaces) Target() (address, token string, ok bool) {
+// Target is where /.skalet/* goes and the token it goes with: the child's; or,
+// under a host that runs the kernel, its owner's front for the kernel's modules
+// alone (modules).
+func (s *Spaces) Target() (address, token string, modules, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.http, s.token, s.http != ""
+	if s.http == "" && s.modules != "" && os.Getenv("SKALET_SPACES") != "" {
+		return s.modules, "", true, true
+	}
+	return s.http, s.token, false, s.http != ""
 }
 
 // OnReset hears that the kernel went, and every space it held with it.

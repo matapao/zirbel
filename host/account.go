@@ -12,8 +12,10 @@ import (
 
 var errNotPrivate = errors.New("zirbel account storage must be a private directory owned by this user")
 
-// accountDirectory is the folder account.ts names: ZIRBEL_ACCOUNT_DIR, else
-// Zirbel in the platform's per-user configuration folder.
+// accountDirectory is the folder account.ts names: the private folder a host
+// that runs apps gives (SKALET_APP_PRIVATE, checked at start: app_host.go),
+// else ZIRBEL_ACCOUNT_DIR, else Zirbel in the platform's per-user
+// configuration folder.
 func accountDirectory() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -26,7 +28,7 @@ func accountDirectory() (string, error) {
 	case "windows":
 		config = firstOf(os.Getenv("LOCALAPPDATA"), filepath.Join(home, "AppData", "Local"))
 	}
-	directory := firstOf(os.Getenv("ZIRBEL_ACCOUNT_DIR"), filepath.Join(config, "Zirbel"))
+	directory := firstOf(os.Getenv("SKALET_APP_PRIVATE"), os.Getenv("ZIRBEL_ACCOUNT_DIR"), filepath.Join(config, "Zirbel"))
 	if !filepath.IsAbs(directory) {
 		return "", errors.New("zirbel account storage requires an absolute path")
 	}

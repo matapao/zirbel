@@ -47,7 +47,7 @@ func (s *EditorServer) developmentRoom(w http.ResponseWriter, r *http.Request, p
 	if release.Manifest.Simulation == nil {
 		return fail(http.StatusUnprocessableEntity, "Enable multiplayer in the game before sharing a development room.")
 	}
-	if s.players.lanHost == "" && len(LANAddresses()) == 0 {
+	if s.players.lanAddress() == "" {
 		return fail(http.StatusConflict, "Connect the host to your local network to share a development room.")
 	}
 	if _, err := s.players.StartLAN(r.Context()); err != nil {

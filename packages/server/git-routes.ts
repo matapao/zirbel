@@ -10,7 +10,7 @@ import type { Access } from './box-routes.ts';
 import type { GitTokens } from './git-tokens.ts';
 import { body, checkOrigin, reply } from './http.ts';
 
-export type GitRoutes = { projects: Projects; tokens?: GitTokens | undefined; port: () => number };
+export type GitRoutes = { projects: Projects; tokens?: GitTokens | undefined };
 
 /** Whom a git token is for: the editor of one game, else the paired device; no one on the box itself. */
 function tokenHolder(access: Access) {
@@ -19,9 +19,10 @@ function tokenHolder(access: Access) {
   return access.device ? { kind: 'o' as const, id: access.device } : undefined;
 }
 
-/** The clone command for a game, on the host name the request came by: with this device's git token off the box. */
-function clone({ tokens, port }: GitRoutes, access: Access, url: URL, projectId: string) {
-  const at = url.hostname + (port() === 80 ? '' : ':' + port());
+/** The clone command for a game, on the host name and port the request came by (a host's front's, through it): with
+ *  this device's git token off the box. */
+function clone({ tokens }: GitRoutes, access: Access, url: URL, projectId: string) {
+  const at = url.host;
   const address = 'http://' + at + '/git/' + projectId + '.git';
   const holder = tokenHolder(access);
   const token = holder && tokens?.token(holder);

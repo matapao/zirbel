@@ -5,7 +5,9 @@ import { parseArgs } from 'node:util';
 import { newId, Projects } from '../core/projects.ts';
 import { Releases } from '../core/releases.ts';
 import { Rooms } from '../core/rooms.ts';
+import { appHost } from './app-host.ts';
 import { importReleases, Players, readLanHost, readPort, stopOnSignal } from './hosting.ts';
+import { exitWithParent } from './parent.ts';
 import { claimDirectory } from './service-lock.ts';
 
 // Headless host (`--host-only`): serves releases to players without the editor,
@@ -25,7 +27,9 @@ const { values } = parseArgs({
 });
 
 async function start() {
-  const root = resolve(values.data ?? process.env.ZIRBEL_DATA ?? join(homedir(), '.zirbel'));
+  // Under a host that runs apps, its data folder and its player listener behind its front (app-host.ts).
+  const hosted = appHost();
+  const root = resolve(values.data ?? hosted.data ?? process.env.ZIRBEL_DATA ?? join(homedir(), '.zirbel'));
   const playerPort = readPort(values['player-port'] ?? process.env.ZIRBEL_PLAYER_PORT ?? '4174');
   const lanHost = readLanHost(values['player-host'] ?? process.env.ZIRBEL_LAN_HOST);
   const boot = newId();
@@ -34,6 +38,7 @@ async function start() {
     playerPort,
     lanHost,
     spacesBinary: values['spaces-binary'] || process.env.ZIRBEL_SPACES_BINARY || undefined,
+    hosted: { player: hosted.player, token: hosted.token },
   });
   const claim = claimDirectory(root, { pid: process.pid, port: 0, boot, editor: false });
   if (!claim.owner) throw new Error('This project directory is owned by process ' + claim.pid + '.');
@@ -47,12 +52,13 @@ async function start() {
   try {
     importReleases(releases, values.import ?? []);
     await players.startSpaces();
-    const local = await players.openLocal(values.lan ? 0 : playerPort);
-    if (values.lan) await players.startLan();
+    const shared = Boolean(values.lan || hosted.player);
+    const local = await players.openLocal(shared ? 0 : playerPort);
+    if (shared) await players.startLan();
     // Where the box's controller service brings its gamepads (pads-socket.ts).
     const pads = values['pads-socket'] || process.env.ZIRBEL_PADS_SOCKET;
     if (pads) await players.listenForPads(pads);
-    for (const id of values.release ?? []) console.log(JSON.stringify(await players.start(id, Boolean(values.lan))));
+    for (const id of values.release ?? []) console.log(JSON.stringify(await players.start(id, shared)));
     console.log(
       JSON.stringify({
         pid: process.pid,
@@ -64,6 +70,7 @@ async function start() {
     );
     process.once('SIGINT', () => void stopOnSignal(stop));
     process.once('SIGTERM', () => void stopOnSignal(stop));
+    exitWithParent(stop);
   } catch (error) {
     await stop();
     throw error;

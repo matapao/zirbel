@@ -38,6 +38,9 @@ type listenerConfig struct {
 	pads *Pads
 	// spaces is the spaces kernel /.skalet/* goes to (spaces_proxy.go).
 	spaces *Spaces
+	// front, under a host that runs apps: the proxy token of the requests its
+	// front passes on, which are taken as the browser sent them (app_host.go).
+	front string
 }
 
 // playerReach mirrors PlayerReach in packages/server/player-listener.ts.
@@ -134,6 +137,7 @@ func (l *Listener) serve(w http.ResponseWriter, r *http.Request) error {
 	if err := checkHost(r, l.port, l.hosts()); err != nil {
 		return err
 	}
+	r = asBrowserSent(r, l.config.front)
 	pathname := r.URL.EscapedPath()
 	// The spaces kernel's: the modules pages and games import, its routes and its socket.
 	if isSpacesPath(pathname) {

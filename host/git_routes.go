@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"strings"
 )
 
 // The editor API's git routes, mirroring packages/server/git-routes.ts: a
@@ -39,7 +40,7 @@ type cloneCommand struct {
 // clone is the clone command for a game, on the host name the request came
 // by: with this device's git token off the box.
 func (s *EditorServer) clone(r *http.Request, access boxAccess, projectID string) (cloneCommand, error) {
-	at := hostnameOf(r.Host) + portSuffix(s.port)
+	at := strings.TrimSuffix(strings.ToLower(r.Host), ":80") // the host and port it came by: a host's front's, through it
 	address := "http://" + at + "/git/" + projectID + ".git"
 	var holder *tokenHolder
 	switch {

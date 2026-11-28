@@ -6,6 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Lobby } from '../core/lobby.ts';
 import { ZirbelError } from '../core/projects.ts';
 import { lobbyJoin, lobbyStart } from '../sdk/contracts.ts';
+import { clientAddress } from './app-host.ts';
 import { body, checkOrigin, reply, typeFor } from './http.ts';
 import { sendImmutable, type LobbyFiles } from './runtime-files.ts';
 
@@ -80,7 +81,7 @@ export async function lobbyRequest(
     return true;
   }
   if (!pathname.startsWith('/lobby/')) return false;
-  const address = request.socket.remoteAddress ?? '';
+  const address = clientAddress(request);
   if (pathname === '/lobby/state' && method === 'GET') {
     reply(response, {
       ...context.lobby.state(access),

@@ -1,5 +1,6 @@
 // An editor that a program started ends when that program goes away, even when it was killed: through the IPC
-// channel it was started with (as the desktop app starts it), or its stdin with ZIRBEL_EXIT_WITH_STDIN=1.
+// channel it was started with (as the desktop app starts it), or its stdin with ZIRBEL_EXIT_WITH_STDIN=1 (or
+// SKALET_EXIT_WITH_STDIN=1, as a host that runs apps says it).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -44,6 +45,7 @@ setInterval(() => {}, 1000);`;
 for (const [way, stdio, env] of [
   ['its IPC channel closes', "['ignore', 'pipe', 'inherit', 'ipc']", {}],
   ['its stdin ends, when asked to', "['pipe', 'pipe', 'inherit']", { ZIRBEL_EXIT_WITH_STDIN: '1' }],
+  ['its stdin ends, as a host that runs apps asks', "['pipe', 'pipe', 'inherit']", { SKALET_EXIT_WITH_STDIN: '1' }],
 ] as const) {
   test(
     'the editor ends when the program that started it is killed: ' + way,

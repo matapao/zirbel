@@ -408,6 +408,37 @@ export const spacesList = z
   )
   .max(64);
 
+// A host that runs Zirbel as one of its apps (packages/server/app-host.ts): the places and addresses it gives it in the
+// environment, each checked as it comes, and the headers its front adds to every request it passes on. A listener's
+// backend is 127.0.0.1 and a port; a front's address an http URL with a host and a port; a place an absolute path.
+const hostPort = '(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])';
+const hostName = '(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9A-Fa-f:.]{2,45}\\])';
+const hostListen = z.string().regex(new RegExp('^127\\.0\\.0\\.1:' + hostPort + '$'));
+const hostUrl = z.string().regex(new RegExp('^http://' + hostName + ':' + hostPort + '/?$'));
+const hostPlace = z
+  .string()
+  .max(4096)
+  .regex(/^(?:\/|[A-Za-z]:[\\/])[^\n\r]*$/);
+export const appHostEnvironment = z.object({
+  SKALET_APP_DATA: hostPlace.optional(),
+  SKALET_APP_PRIVATE: hostPlace.optional(),
+  SKALET_LISTEN_EDITOR: hostListen.optional(),
+  SKALET_URL_EDITOR: hostUrl.optional(),
+  SKALET_LISTEN_PLAYER: hostListen.optional(),
+  SKALET_URL_PLAYER: hostUrl.optional(),
+  SKALET_PROXY_TOKEN: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{16,256}$/)
+    .optional(),
+  SKALET_CLAUDE_PATH: hostPlace.optional(),
+  SKALET_CODEX_PATH: hostPlace.optional(),
+});
+/** What a front says of a request it passed on: the host the browser named (which the front checked) and its address. */
+export const frontHeaders = z.object({
+  'x-forwarded-host': z.string().regex(new RegExp('^' + hostName + '(?::' + hostPort + ')?$')),
+  'x-forwarded-for': z.string().regex(/^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f:.]{2,45}(?:%[\w.-]{1,32})?)$/),
+});
+
 export type SceneObject = z.infer<typeof sceneObject>;
 export type Scene = z.infer<typeof scene>;
 export function legacyScene(value: { scene?: Scene | undefined }) {

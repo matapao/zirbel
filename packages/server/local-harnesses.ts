@@ -1,9 +1,13 @@
 // The person's own Claude Code and Codex, each run through its agent's SDK by the harness library, signed in as the
 // person is. A turn works in its thread's folder (threads.ts) and continues the thread's session; without a thread it
-// gets a folder of its own that goes after it.
+// gets a folder of its own that goes after it. Under a host that runs apps, which hands its harnesses over to the apps
+// that list them (app-host.ts), they run as the host keeps them: Codex in the host's home for it (CODEX_HOME), Claude
+// Code with its config folder (CLAUDE_CONFIG_DIR, which the library keeps for its runs), each program as the host found
+// it (SKALET_CODEX_PATH, SKALET_CLAUDE_PATH).
 import {
   AgentRuntime,
   claudeAgent,
+  type AgentProgram,
   codexAgent,
   findProgram,
   type AgentAsk,
@@ -21,6 +25,7 @@ import { isAbsolute, join, sep } from 'node:path';
 import { newId, ZirbelError } from '../core/projects.ts';
 import { modelChoices, type ModelSettings } from '../sdk/model-settings.ts';
 import { accountDirectory, privateDirectory } from './account.ts';
+import { appHost } from './app-host.ts';
 import { ClaudeSdk } from './claude-sdk.ts';
 import { harnessActivity } from './harness-activity.ts';
 import { TurnEndedError, type Processor, type ProcessorRun, type Processors, type SignInStatus } from './processors.ts';
@@ -66,12 +71,12 @@ function modelSettings(kind: string): ModelSettings {
   };
 }
 
-function reuseCodexSignIn(codexHome: string) {
+function reuseCodexSignIn(codexHome: string, env: NodeJS.ProcessEnv) {
   // The old default installation and the CLI can both have an existing sign-in.
   // Only the well-known legacy location is eligible for migration.
   const auth = join(codexHome, 'auth.json');
   const previous = join(homedir(), '.zirbel', 'harnesses', 'codex');
-  for (const source of [previous, process.env.CODEX_HOME || join(homedir(), '.codex')]) {
+  for (const source of [previous, env.CODEX_HOME || join(homedir(), '.codex')]) {
     if (existsSync(auth) || !isAbsolute(source)) continue;
     try {
       const file = join(source, 'auth.json');
@@ -84,6 +89,33 @@ function reuseCodexSignIn(codexHome: string) {
     }
   }
 }
+
+/** Where the harnesses keep what they keep, in the account folder root, and how their programs are found. On Zirbel's
+ *  own, Codex has a home there, which starts with the person's existing sign-in. Under a host that hands its harnesses
+ *  over (it gives the account folder and CODEX_HOME), Codex runs in the host's home, signed in there, and nothing is
+ *  copied; each program is the one the host found, while it is there. */
+export function harnessPlaces(root: string, env: NodeJS.ProcessEnv = process.env) {
+  const hosted = appHost(env);
+  const data = join(root, 'harnesses');
+  const turns = join(root, 'turns');
+  const given = hosted.account && env.CODEX_HOME && isAbsolute(env.CODEX_HOME) ? env.CODEX_HOME : undefined;
+  const codexHome = given ?? join(data, 'codex');
+  for (const directory of [data, ...(given ? [] : [codexHome]), turns]) privateDirectory(directory);
+  if (!given) reuseCodexSignIn(codexHome, env);
+  const program = (found: string | undefined, name: AgentProgram) => () =>
+    found && existsSync(found) ? found : findProgram(name);
+  return { turns, codexHome, claude: program(hosted.claude, 'claude'), codex: program(hosted.codex, 'codex') };
+}
+
+/** Zirbel to the harnesses: its name, and its runs' environments without anything of a host's (its spaces kernel's
+ *  socket and token, its fronts' proxy token), which are no harness's. */
+export const harnessHost: Host = {
+  client: { name: 'zirbel', version: '0.1.0' },
+  mark: (env) => {
+    for (const name of Object.keys(env)) if (name.startsWith('SKALET_')) delete env[name];
+    return env;
+  },
+};
 
 type LocalProcessor = Pick<Processor, 'id' | 'name'> & {
   runtime: Runtime & Pick<AgentRuntime, 'login'>;
@@ -99,12 +131,8 @@ export function localHarnesses(projectDirectory: string, root = accountDirectory
   const accounts = realpathSync(root);
   if (projects === accounts || accounts.startsWith(join(projects, sep)) || projects.startsWith(join(accounts, sep)))
     throw new Error('Use separate directories for games and harness accounts.');
-  const data = join(root, 'harnesses');
-  const turns = join(root, 'turns');
-  const codexHome = join(data, 'codex');
-  for (const directory of [data, codexHome, turns]) privateDirectory(directory);
-  reuseCodexSignIn(codexHome);
-  const host: Host = { client: { name: 'zirbel', version: '0.1.0' }, mark: (env) => env };
+  const { turns, codexHome, claude, codex } = harnessPlaces(root);
+  const host = harnessHost;
   const claudeSdk = new ClaudeSdk(join(root, 'claude-agent-sdk'));
   return new LocalHarnesses(turns, [
     {
@@ -112,7 +140,7 @@ export function localHarnesses(projectDirectory: string, root = accountDirectory
       name: 'Codex',
       runtime: new AgentRuntime(
         codexAgent({
-          codex: () => findProgram('codex'),
+          codex,
           home: codexHome,
           words: {
             install: 'Install Codex to use it here.',
@@ -130,7 +158,7 @@ export function localHarnesses(projectDirectory: string, root = accountDirectory
       prepare: (signal) => claudeSdk.ready(signal),
       runtime: new AgentRuntime(
         claudeAgent({
-          claude: () => findProgram('claude'),
+          claude,
           words: { noClaude: 'Claude Code is unavailable.', login: 'Sign in to Claude Code to continue.' },
         }),
         host,

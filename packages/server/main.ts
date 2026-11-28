@@ -13,6 +13,7 @@ import { body, checkOrigin, fail, listen, refuseUpgrade, reply, requestUrl, secu
 import { ChatRuns } from './chat-runs.ts';
 import { chatRequest, type ChatContext } from './chat-routes.ts';
 import { accountDirectory } from './account.ts';
+import { appHost, asSent } from './app-host.ts';
 import { exitWithParent } from './parent.ts';
 import { Threads } from './threads.ts';
 import { turnTools } from './turn-tools.ts';
@@ -71,7 +72,10 @@ const { values, positionals } = parseArgs({
   },
 });
 
-const port = readPort(values.port ?? process.env.ZIRBEL_PORT ?? '4173');
+// Under a host that runs apps, its places and addresses (app-host.ts): its editor listener on loopback, its player
+// listener open from start-up behind its front, its data and account folders.
+const hosted = appHost();
+const port = values.port ? readPort(values.port) : (hosted.editor?.port ?? readPort(process.env.ZIRBEL_PORT ?? '4173'));
 const playerPort = readPort(values['player-port'] ?? process.env.ZIRBEL_PLAYER_PORT ?? '4174');
 const lanHost = readLanHost(values['player-host'] ?? process.env.ZIRBEL_LAN_HOST);
 const enableMcp = values['enable-mcp'] || process.env.ZIRBEL_ENABLE_MCP === '1';
@@ -96,7 +100,7 @@ async function start({
   webRoot = fileURLToPath(new URL('./web/', import.meta.url)),
   account = accountDirectory(),
 }: EditorOptions) {
-  const root = resolve(values.data ?? process.env.ZIRBEL_DATA ?? join(homedir(), '.zirbel'));
+  const root = resolve(values.data ?? hosted.data ?? process.env.ZIRBEL_DATA ?? join(homedir(), '.zirbel'));
   // Every game is a git repository (AGENTS.md: The git store): no git, no editor.
   requireGit();
   // Built before the claim so a missing build fails without holding the directory.
@@ -111,6 +115,7 @@ async function start({
     playerPort,
     lanHost,
     spacesBinary: values['spaces-binary'] || process.env.ZIRBEL_SPACES_BINARY || undefined,
+    hosted: { player: hosted.player, token: hosted.token, modules: hosted.editor?.url },
     qr: (link) => QRCode.toDataURL(link, { margin: 2, width: 240 }),
     box: boxMode
       ? {
@@ -231,19 +236,24 @@ async function start({
     const mcp = new Mcp(projects, readGuides(webRoot));
     const tokens = box ? new GitTokens(join(account, 'box')) : undefined;
     const git = { projects, mcp, box, tokens, hooks };
-    const gitApi = { projects, tokens, port: () => editorPort };
+    const gitApi = { projects, tokens };
     importReleases(releases, values.import ?? []);
 
     const editorOrigin = () => 'http://127.0.0.1:' + editorPort;
     const mcpOn = () => enableMcp || Boolean(box?.settings.read().externalMcp);
-    const projectApi: ProjectRoutes = { chatContext, releases, rooms, players, mcp, box, lanHost, mcpOn };
+    const projectApi: ProjectRoutes = { chatContext, releases, rooms, players, mcp, box, mcpOn };
     const playApi: PlayRoutes = { releases, rooms, players };
     /** The editor's origin on the host name a device reached the box by, and on loopback. */
     const boxEditorOrigins = (host: string) => [editorAt(host), editorOrigin(), 'http://localhost:' + editorPort];
     async function editorRequest(request: IncomingMessage, response: ServerResponse) {
       secure(response);
       try {
-        const url = requestUrl(request, editorPort, box ? boxHosts() : ['127.0.0.1', 'localhost']);
+        // Through the host's front for the owner, as the owner's browser sent it.
+        const url = asSent(
+          request,
+          requestUrl(request, editorPort, box ? boxHosts() : ['127.0.0.1', 'localhost']),
+          hosted.token,
+        );
         let access: Access = { local: true };
         if (box) {
           const opened = await boxDoor(box, request, response, url);
@@ -419,13 +429,17 @@ async function start({
       return listen(editor!, port, '0.0.0.0');
     });
     await players.startSpaces();
+    // The editor's own origins, which frame its playtests: on loopback, and under a host its front's.
+    const front = hosted.editor ? [hosted.editor.url, 'http://localhost:' + hosted.editor.urlPort] : [];
     const local = box
       ? await players.openLocal(0, boxEditorOrigins, { hosts: boxHosts, network: onBoxNetwork })
-      : await players.openLocal(0, [editorOrigin(), 'http://localhost:' + editorPort]);
-    // A box's lobby is on its LAN listener, where its door sends the devices that aren't paired.
-    if (values.lan || box) await players.startLan();
+      : await players.openLocal(0, [editorOrigin(), 'http://localhost:' + editorPort, ...front]);
+    // A box's lobby is on its LAN listener, where its door sends the devices that aren't paired; a host's player
+    // listener is open from the start, for its front.
+    if (values.lan || box || hosted.player) await players.startLan();
     if (padsSocket) await players.listenForPads(padsSocket);
-    for (const id of values.release ?? []) console.log(JSON.stringify(await players.start(id, Boolean(values.lan))));
+    for (const id of values.release ?? [])
+      console.log(JSON.stringify(await players.start(id, Boolean(values.lan || hosted.player))));
     const info = { pid: process.pid, port: editorPort, boot, editor: true };
     atomicWrite(serviceFile, JSON.stringify(info));
     console.log(

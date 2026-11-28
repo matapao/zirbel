@@ -10,6 +10,7 @@ import { loopback } from '../core/lobby.ts';
 import { PADS_CLOSE, type Access, type Pads, type PadsLink } from '../core/pads.ts';
 import { padsPadMessage, padsScreenMessage, padsServiceMessage } from '../sdk/contracts.ts';
 import { MAX_PAD_FRAME } from '../sdk/pads.ts';
+import { clientAddress } from './app-host.ts';
 import { refuseUpgrade, upgradeOrigin } from './http.ts';
 
 /** The largest message on /pads: a control message's 1 KB (a pad frame is far smaller). */
@@ -80,12 +81,7 @@ export function padsSockets(pads: Pads, access: Access) {
 
   function screen(socket: WebSocket, request: IncomingMessage, resume: string) {
     const link = linkOf(socket);
-    const held = pads.openScreen(
-      link,
-      access,
-      loopback(request.socket.remoteAddress?.replace(/^::ffff:/, '') ?? ''),
-      resume,
-    );
+    const held = pads.openScreen(link, access, loopback(clientAddress(request).replace(/^::ffff:/, '')), resume);
     if (!held) return;
     const watch = { alive: true };
     screens.set(socket, watch);
@@ -115,7 +111,7 @@ export function padsSockets(pads: Pads, access: Access) {
     const phone = pads.openPad(
       link,
       access,
-      request.socket.remoteAddress ?? '',
+      clientAddress(request),
       query.get('code') ?? '',
       /^[0-7]$/.test(place) ? Number(place) : undefined,
       query.get('resume') ?? '',

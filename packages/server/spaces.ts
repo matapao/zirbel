@@ -1,14 +1,17 @@
 // The spaces kernel, which carries the multiplayer of games with their own netcode. Zirbel runs it as a child (its
 // binary's `spaces` mode, with Zirbel's skalet.json), or, under a host that already runs one (SKALET_SPACES in the
 // environment), uses that host's and runs none. Zirbel's own code reaches it over its local socket (spaces-socket.ts);
-// pages reach it through /.skalet/* on Zirbel's listeners, which spaces-proxy.ts forwards to the child's address. The
-// socket's address and token stay in this process: they are no harness's or game's.
+// pages reach it through /.skalet/* on Zirbel's listeners, which spaces-proxy.ts forwards to the child's address. Under
+// a host, its fronts answer those paths themselves, and the editor's playtests, on a listener no front serves, get the
+// kernel's modules alone from the owner's front. The socket's address and token stay in this process: they are no
+// harness's or game's.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { SpaceKernel } from '../core/rooms.ts';
 import { spacesList, spacesMember, spacesOpened, spacesStart, spacesTicket } from '../sdk/contracts.ts';
+import type { SpacesRoute } from './spaces-proxy.ts';
 import { SpacesError, SpacesSocket } from './spaces-socket.ts';
 
 /** How long a child has to print its start line, and the waits before starting it again: doubled up to the last. */
@@ -40,12 +43,13 @@ export type SpacesOptions = {
   /** Zirbel's skalet.json, whose listeners and spaces block the child serves. */
   manifest: string;
   env?: NodeJS.ProcessEnv;
+  /** Under a host that runs the kernel, the owner's front, which serves the kernel's modules. */
+  modules?: string | undefined;
 };
 
 export class Spaces implements SpaceKernel {
-  /** Where /.skalet/* goes, and the token it goes with: the child's; none under a host, whose front answers those
-   *  paths itself, or while no child runs. */
-  target: { http: string; token: string } | null = null;
+  /** The child's address for /.skalet/*, and the token it goes with, while it runs. */
+  private childRoute: { http: string; token: string } | null = null;
   private socket: SpacesSocket | undefined;
   private child: ChildProcess | undefined;
   private timer?: NodeJS.Timeout;
@@ -57,6 +61,16 @@ export class Spaces implements SpaceKernel {
 
   constructor(options: SpacesOptions) {
     this.options = options;
+  }
+
+  /** Where /.skalet/* goes: the child's address with its token; under a host, the kernel's modules alone, from the
+   *  owner's front (modules); none while neither is there. */
+  get target(): SpacesRoute {
+    if (this.childRoute) return this.childRoute;
+    const { modules } = this.options;
+    return modules && (this.options.env ?? process.env).SKALET_SPACES
+      ? { http: modules, token: '', modules: true }
+      : null;
   }
 
   /** Whether spaces can be opened now. */
@@ -176,7 +190,7 @@ export class Spaces implements SpaceKernel {
     child.stdin?.on('error', () => {});
     child.once('exit', () => {
       if (this.child === child) this.child = undefined;
-      this.target = null;
+      this.childRoute = null;
       if (Date.now() - born > STEADY) this.attempt = 0;
       this.retry(() => this.spawn(binary));
     });
@@ -194,11 +208,11 @@ export class Spaces implements SpaceKernel {
     try {
       const socket = await SpacesSocket.open(address, token);
       this.socket = socket;
-      this.target = http ? { http, token } : null;
+      this.childRoute = http ? { http, token } : null;
       socket.onEnd(() => {
         if (this.socket !== socket) return;
         this.socket = undefined;
-        this.target = null;
+        this.childRoute = null;
         for (const listener of this.resets) listener();
         // Under a host, its socket comes back; a child's comes back with the child, which goes without it.
         if (!http) this.retry(() => this.connect(address, token, null));

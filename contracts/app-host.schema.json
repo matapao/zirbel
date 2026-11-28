@@ -1,0 +1,47 @@
+{
+  "$id": "https://zirbel.app/contracts/app-host.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "SKALET_APP_DATA": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^(?:\\/|[A-Za-z]:[\\\\/])[^\\n\\r]*$"
+    },
+    "SKALET_APP_PRIVATE": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^(?:\\/|[A-Za-z]:[\\\\/])[^\\n\\r]*$"
+    },
+    "SKALET_LISTEN_EDITOR": {
+      "type": "string",
+      "pattern": "^127\\.0\\.0\\.1:(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])$"
+    },
+    "SKALET_URL_EDITOR": {
+      "type": "string",
+      "pattern": "^http:\\/\\/(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9A-Fa-f:.]{2,45}\\]):(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])\\/?$"
+    },
+    "SKALET_LISTEN_PLAYER": {
+      "type": "string",
+      "pattern": "^127\\.0\\.0\\.1:(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])$"
+    },
+    "SKALET_URL_PLAYER": {
+      "type": "string",
+      "pattern": "^http:\\/\\/(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9A-Fa-f:.]{2,45}\\]):(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])\\/?$"
+    },
+    "SKALET_PROXY_TOKEN": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{16,256}$"
+    },
+    "SKALET_CLAUDE_PATH": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^(?:\\/|[A-Za-z]:[\\\\/])[^\\n\\r]*$"
+    },
+    "SKALET_CODEX_PATH": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^(?:\\/|[A-Za-z]:[\\\\/])[^\\n\\r]*$"
+    }
+  }
+}

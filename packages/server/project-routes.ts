@@ -8,7 +8,7 @@ import type { Releases } from '../core/releases.ts';
 import type { Rooms } from '../core/rooms.ts';
 import { importGameFolder } from '../core/game-files.ts';
 import type { Ident } from '../core/git.ts';
-import { body, bytes, lanAddresses, reply } from './http.ts';
+import { body, bytes, reply } from './http.ts';
 import { projectChat, type ChatContext } from './chat-routes.ts';
 import type { BoxContext } from './box-routes.ts';
 import type { Players } from './hosting.ts';
@@ -28,7 +28,6 @@ export type ProjectRoutes = {
   players: Players;
   mcp: Mcp;
   box: BoxContext | undefined;
-  lanHost: string | undefined;
   mcpOn: () => boolean;
 };
 
@@ -44,7 +43,7 @@ export async function projectRoutes(
 ) {
   const { pathID, action, tail } = route;
   const { author, only, playerHost } = asker;
-  const { chatContext, releases, rooms, players, mcp, box, lanHost, mcpOn } = ctx;
+  const { chatContext, releases, rooms, players, mcp, box, mcpOn } = ctx;
   const { projects, harnesses, chat, threads } = chatContext;
   const method = request.method;
   if (!pathID && method === 'GET') {
@@ -192,7 +191,7 @@ export async function projectRoutes(
       throw new ZirbelError(409, 'The branch changed. Refresh before sharing.');
     if (!release.manifest.simulation)
       throw new ZirbelError(422, 'Enable multiplayer in the game before sharing a development room.');
-    if (!lanHost && !lanAddresses().length)
+    if (!players.sharedHost())
       throw new ZirbelError(409, 'Connect the host to your local network to share a development room.');
     await players.startLan();
     projects.read(projectId);

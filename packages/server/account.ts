@@ -2,6 +2,7 @@
 import { lstatSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
+import { appHost } from './app-host.ts';
 
 /** A folder only this user may use, made if it is missing; one that isn't private and theirs is refused. */
 export function privateDirectory(directory: string) {
@@ -18,9 +19,10 @@ function configDirectory(home: string) {
   return process.env.XDG_CONFIG_HOME || join(home, '.config');
 }
 
+/** The host's private folder for Zirbel, when it runs as a host's app; else ZIRBEL_ACCOUNT_DIR, else Zirbel's own. */
 export function accountDirectory() {
   const config = configDirectory(homedir());
-  const directory = process.env.ZIRBEL_ACCOUNT_DIR || join(config, 'Zirbel');
+  const directory = appHost().account || process.env.ZIRBEL_ACCOUNT_DIR || join(config, 'Zirbel');
   if (!isAbsolute(directory)) throw new Error('Zirbel account storage requires an absolute path.');
   return directory;
 }

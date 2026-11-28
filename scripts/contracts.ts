@@ -7,12 +7,14 @@ import { projectBundle, savedNote, savedProposal, storedProject } from '../packa
 import { importInput, updateInput } from '../packages/core/git-source.ts';
 import { gameFolder } from '../packages/core/game-files.ts';
 import {
+  appHostEnvironment,
   asset,
   attachment,
   ClientMessage,
   controllersAddress,
   controllersScan,
   controllersView,
+  frontHeaders,
   id,
   lobbyFile,
   lobbyJoin,
@@ -99,6 +101,9 @@ const schemas = {
   'spaces-ticket': spacesTicket,
   'spaces-list': spacesList,
   'spaces-member': spacesMember,
+  // What a host that runs Zirbel as one of its apps gives it, and its front's headers (packages/server/app-host.ts).
+  'app-host': appHostEnvironment,
+  'front-headers': frontHeaders,
 };
 
 // Zod trims some strings, and its URL check trims and drops tabs and newlines,

@@ -14,8 +14,9 @@ import (
 
 // Players owns the player listeners, like Players in
 // packages/server/hosting.ts: the loopback listener that always runs, and the
-// LAN listener, which starts with --lan, on a box, or when the editor first
-// shares a room. Both serve the lobby.
+// LAN listener, which starts with --lan, on a box, under a host that runs apps
+// (on the loopback address it gave, behind its front), or when the editor
+// first shares a room. Both serve the lobby.
 type Players struct {
 	rooms   *Rooms
 	runtime map[string]*webfiles.File
@@ -28,6 +29,10 @@ type Players struct {
 	// box, on a box: the LAN listener answers the box's network by its names,
 	// IPv6 too, for the guests its door sends to the lobby.
 	box *playerReach
+	// hosted, under a host that runs apps: its player listener, and front the
+	// proxy token its front passes requests on with (app_host.go).
+	hosted *hostedListener
+	front  string
 
 	mu  sync.Mutex // editor requests may start the LAN listener at the same time
 	lan *Listener
@@ -42,13 +47,17 @@ func (p *Players) StartLAN(ctx context.Context) (*Listener, error) {
 		if p.lanHost != "" {
 			extra = append(extra, p.lanHost)
 		}
-		config, bind := listenerConfig{lan: true, extraHosts: extra, lobby: p.lobby, pads: p.pads, spaces: p.spaces}, "0.0.0.0"
+		config, bind, port := listenerConfig{lan: true, extraHosts: extra, lobby: p.lobby, pads: p.pads, spaces: p.spaces,
+			front: p.front}, "0.0.0.0", p.lanPort
 		if box := p.box; box != nil {
 			config.box = &playerReach{hosts: func() []string { return append(box.hosts(), extra...) }, network: box.network,
 				editorOrigins: func(string) []string { return nil }}
 			bind = everyInterface
 		}
-		listener, err := Listen(ctx, p.rooms, p.runtime, bind, p.lanPort, config)
+		if p.hosted != nil {
+			bind, port = p.hosted.host, p.hosted.port
+		}
+		listener, err := Listen(ctx, p.rooms, p.runtime, bind, port, config)
 		if err != nil {
 			return nil, err
 		}
@@ -59,22 +68,23 @@ func (p *Players) StartLAN(ctx context.Context) (*Listener, error) {
 
 // Describe mirrors Players.describe in packages/server/hosting.ts: a room and
 // its links on the listener that serves it, a local room's on host (the name
-// a box was reached by; loopback otherwise). The Go host does not render QR
-// codes yet; the editor shows the link.
+// a box was reached by; loopback otherwise), a shared room's under a host that
+// runs apps on its front's port. The Go host does not render QR codes yet; the
+// editor shows the link.
 func (p *Players) Describe(ctx context.Context, room *Room, host string) (any, error) {
 	active, address := p.local, ""
+	port := ":" + strconv.Itoa(active.port)
 	if room.Access == "lan" {
 		var err error
 		if active, err = p.StartLAN(ctx); err != nil {
 			return nil, err
 		}
-		address = p.lanAddress()
+		address, port = p.lanAddress(), ":"+strconv.Itoa(p.linkPort(active.port))
 	}
 	linked := address
 	if linked == "" {
 		linked = host
 	}
-	port := ":" + strconv.Itoa(active.port)
 	return struct {
 		summary
 		LAN       bool    `json:"lan"`
@@ -98,8 +108,17 @@ func (p *Players) LobbyLink(host string) *string {
 	if address == "" {
 		return nil
 	}
-	link := "http://" + address + ":" + strconv.Itoa(port) + "/"
+	link := "http://" + address + ":" + strconv.Itoa(p.linkPort(port)) + "/"
 	return &link
+}
+
+// linkPort is the port people reach the LAN listener by: its own, or under a
+// host that runs apps its front's.
+func (p *Players) linkPort(port int) int {
+	if p.hosted != nil {
+		return p.hosted.urlPort
+	}
+	return port
 }
 
 // reachableAddress is an address another device can open as it is: host, the
@@ -113,9 +132,16 @@ func (p *Players) reachableAddress(host string) string {
 	return host
 }
 
-// lanAddress is the host LAN links are on: the --player-host name, or the
-// first LAN address; empty when there is neither.
+// lanAddress is the host LAN links are on: under a host that runs apps its
+// player front's (none when that is loopback), else the --player-host name, or
+// the first LAN address; empty when there is none.
 func (p *Players) lanAddress() string {
+	if front := p.hosted; front != nil {
+		if loopbackName(front.hostname) {
+			return ""
+		}
+		return front.hostname
+	}
 	if p.lanHost != "" {
 		return p.lanHost
 	}

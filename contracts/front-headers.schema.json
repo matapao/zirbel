@@ -1,0 +1,19 @@
+{
+  "$id": "https://zirbel.app/contracts/front-headers.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "x-forwarded-host": {
+      "type": "string",
+      "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9A-Fa-f:.]{2,45}\\])(?::(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$"
+    },
+    "x-forwarded-for": {
+      "type": "string",
+      "pattern": "^(?:\\d{1,3}(?:\\.\\d{1,3}){3}|[0-9A-Fa-f:.]{2,45}(?:%[\\w.-]{1,32})?)$"
+    }
+  },
+  "required": [
+    "x-forwarded-host",
+    "x-forwarded-for"
+  ]
+}

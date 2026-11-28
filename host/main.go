@@ -24,47 +24,14 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"runtime/debug"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
 	"zirbel/host/webfiles"
 )
-
-type list []string
-
-func (l *list) String() string     { return strings.Join(*l, ",") }
-func (l *list) Set(v string) error { *l = append(*l, v); return nil }
-
-var hostPattern = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$`)
-
-func readPort(input string) (int, error) {
-	port, err := strconv.Atoi(input)
-	if err != nil || len(input) > 5 || port < 0 || port > 65535 || strings.HasPrefix(input, "+") {
-		return 0, errors.New("expected a port from 0 to 65535")
-	}
-	return port, nil
-}
-
-func env(name, fallback string) string {
-	if value := os.Getenv(name); value != "" {
-		return value
-	}
-	return fallback
-}
-
-func firstOf(values ...string) string {
-	for _, value := range values {
-		if value != "" {
-			return value
-		}
-	}
-	return ""
-}
 
 func main() {
 	var err error
@@ -80,66 +47,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-}
-
-type options struct {
-	root, lanHost       string
-	padsSocket, spaces  string // the spaces kernel's binary (spaces.go)
-	hostOnly, lan, open bool
-	enableMCP, box      bool
-	port, playerPort    int
-	imports, releaseIDs list
-}
-
-func parseOptions() (*options, error) {
-	flags := flag.NewFlagSet("zirbel-host", flag.ContinueOnError)
-	o := &options{}
-	flags.BoolVar(&o.hostOnly, "host-only", false, "serve players only: no editor, API or MCP")
-	data := flags.String("data", "", "data directory (default ~/.zirbel or ZIRBEL_DATA)")
-	flags.BoolVar(&o.lan, "lan", false, "also serve invited players on the local network")
-	flags.BoolVar(&o.open, "open", false, "open the editor in a browser")
-	flags.BoolVar(&o.enableMCP, "enable-mcp", os.Getenv("ZIRBEL_ENABLE_MCP") == "1", "serve the project MCP endpoint at /mcp")
-	flags.BoolVar(&o.box, "box", os.Getenv("ZIRBEL_BOX") == "1", "serve the editor on this box's network, to paired devices only")
-	port := flags.String("port", "", "editor port (default 4173 or ZIRBEL_PORT)")
-	playerPort := flags.String("player-port", "", "player port (default 4174 or ZIRBEL_PLAYER_PORT)")
-	playerHost := flags.String("player-host", "", "host name for LAN links (or ZIRBEL_LAN_HOST)")
-	padsSocket := flags.String("pads-socket", "", "local socket for the box's controller service (or ZIRBEL_PADS_SOCKET)")
-	flags.StringVar(&o.spaces, "spaces-binary", os.Getenv("ZIRBEL_SPACES_BINARY"), "the spaces kernel's binary (or ZIRBEL_SPACES_BINARY)")
-	flags.Var(&o.imports, "import", "import a release file (repeatable)")
-	flags.Var(&o.releaseIDs, "release", "open a room for a release ID (repeatable)")
-	if err := flags.Parse(os.Args[1:]); err != nil {
-		return nil, err
-	}
-	if flags.NArg() > 0 {
-		// A stray word would end flag parsing and silently drop later flags.
-		return nil, fmt.Errorf("unknown argument %q; see --help", flags.Arg(0))
-	}
-	o.root = firstOf(*data, os.Getenv("ZIRBEL_DATA"))
-	if o.root == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, fmt.Errorf("no home directory; pass --data or set ZIRBEL_DATA: %w", err)
-		}
-		o.root = filepath.Join(home, ".zirbel")
-	}
-	var err error
-	if o.root, err = filepath.Abs(o.root); err != nil {
-		return nil, err
-	}
-	if o.playerPort, err = readPort(firstOf(*playerPort, env("ZIRBEL_PLAYER_PORT", "4174"))); err != nil {
-		return nil, err
-	}
-	if o.port, err = readPort(firstOf(*port, env("ZIRBEL_PORT", "4173"))); err != nil {
-		return nil, err
-	}
-	o.lanHost = strings.ToLower(firstOf(*playerHost, os.Getenv("ZIRBEL_LAN_HOST")))
-	o.padsSocket = firstOf(*padsSocket, os.Getenv("ZIRBEL_PADS_SOCKET"))
-	if o.lanHost != "" && !hostPattern.MatchString(o.lanHost) {
-		return nil, errors.New("the player host must be an IPv4 address or hostname")
-	}
-	o.enableMCP = o.enableMCP && !o.hostOnly
-	o.box = o.box && !o.hostOnly
-	return o, nil
 }
 
 // browser opens this editor's own loopback URL with the platform's opener.
@@ -229,7 +136,11 @@ func run() error {
 	}
 	ctx := context.Background()
 	rooms := NewRooms()
-	spaces := startSpaces(rooms, o.spaces)
+	modules := "" // under a host that runs apps, its owner's front, which serves the kernel's modules
+	if o.hosted.editor != nil {
+		modules = o.hosted.editor.url
+	}
+	spaces := startSpaces(rooms, o.spaces, modules)
 	var players *Players
 	var editorServer *http.Server
 	// Shutdown order matches the Node host: stop the editor, end rooms (players
@@ -309,12 +220,18 @@ func run() error {
 	}
 	pads := NewPads(time.Now)
 	go pads.Run(ctx)
+	// Under a host that runs apps, its player listener is open from the start, for its front (players.go).
+	shared := o.lan || o.hosted.player != nil
 	localPort, config := o.playerPort, listenerConfig{lobby: lobby, pads: pads, spaces: spaces}
-	if o.lan || !o.hostOnly {
+	if shared || !o.hostOnly {
 		localPort = 0
 	}
 	if !o.hostOnly {
+		// The editor's own origins, which frame its playtests: on loopback, and under a host its front's.
 		config.editorOrigins = []string{loopback(editorPort), "http://localhost:" + strconv.Itoa(editorPort)}
+		if front := o.hosted.editor; front != nil {
+			config.editorOrigins = append(config.editorOrigins, front.url, "http://localhost:"+strconv.Itoa(front.urlPort))
+		}
 	}
 	playerBind := "127.0.0.1"
 	if box != nil {
@@ -330,7 +247,7 @@ func run() error {
 		return err
 	}
 	players = &Players{rooms: rooms, runtime: runtimeFiles, local: local, lanHost: o.lanHost, lanPort: o.playerPort, lobby: lobby, pads: pads,
-		spaces: spaces}
+		spaces: spaces, hosted: o.hosted.player, front: o.hosted.token}
 	lobby.link = players.LobbyLink
 	if box != nil {
 		// A box's lobby is on its LAN player port from the start: its door
@@ -356,13 +273,14 @@ func run() error {
 			}
 		}
 		handler = &EditorServer{Editor: &Editor{projects: projects, releases: releases}, rooms: rooms, players: players, lobby: lobby,
-			mcp: mcp, enableMCP: o.enableMCP, box: box, tokens: tokens, hooks: hooks, files: editorFiles, port: editorPort, boot: self.Boot}
+			mcp: mcp, enableMCP: o.enableMCP, box: box, tokens: tokens, hooks: hooks, files: editorFiles, port: editorPort, boot: self.Boot,
+			front: o.hosted.token}
 		// Long enough for a push of a game's history over a slow network (git_http.go); headers still come within 10 s.
 		editorServer = &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, IdleTimeout: 5 * time.Second}
 		go func() { _ = editorServer.Serve(editorSocket) }()
 	}
 	access := "local"
-	if o.lan {
+	if shared {
 		if _, err := players.StartLAN(ctx); err != nil {
 			return err
 		}
@@ -414,6 +332,13 @@ func run() error {
 
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
+	if o.hosted.exitWithStdin || os.Getenv("ZIRBEL_EXIT_WITH_STDIN") == "1" {
+		// The program that started the host ends it by closing its stdin, even when it was killed and could say nothing.
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			signals <- syscall.SIGTERM
+		}()
+	}
 	<-signals
 	return nil
 }

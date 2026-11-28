@@ -29,6 +29,7 @@ type schema struct {
 	items                *schema
 	minItems, maxItems   *int
 	minLength, maxLength *int
+	minProps, maxProps   *int   // minProperties, maxProperties
 	prepare              string // "trim" or "url": the Zod step that runs before the string checks
 	pattern              *regexp.Regexp
 	enum                 []any
@@ -171,6 +172,10 @@ func (s *schema) keyword(key string, raw any) error {
 		s.minItems, err = count(raw)
 	case "maxItems":
 		s.maxItems, err = count(raw)
+	case "minProperties":
+		s.minProps, err = count(raw)
+	case "maxProperties":
+		s.maxProps, err = count(raw)
 	case "minLength":
 		s.minLength, err = count(raw)
 	case "maxLength":
@@ -389,6 +394,12 @@ func (s *schema) validate(value any, path []string) *failure {
 			}
 		}
 	case map[string]any:
+		if s.minProps != nil && len(v) < *s.minProps {
+			return fails(path, "too small: expected at least %d properties", *s.minProps)
+		}
+		if s.maxProps != nil && len(v) > *s.maxProps {
+			return fails(path, "too big: expected at most %d properties", *s.maxProps)
+		}
 		for _, name := range s.required {
 			if _, ok := v[name]; !ok {
 				return fails(append(path, name), "required")

@@ -26,6 +26,7 @@ type EditorServer struct {
 	files     map[string][]byte
 	port      int
 	boot      string
+	front     string // under a host that runs apps, its fronts' proxy token (app_host.go)
 }
 
 // mcpOn: the MCP endpoint answers with --enable-mcp, and on a box while its
@@ -55,6 +56,8 @@ func (s *EditorServer) serve(w http.ResponseWriter, r *http.Request) error {
 	if err := checkHost(r, s.port, hosts); err != nil {
 		return err
 	}
+	// Through the host's front for the owner, as the owner's browser sent it.
+	r = asBrowserSent(r, s.front)
 	// The editor's one socket is the spaces kernel's, for this device's own
 	// pages alone, as the Node host's is.
 	if strings.EqualFold(r.Header.Get("upgrade"), "websocket") {

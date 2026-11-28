@@ -1,7 +1,7 @@
 // The harness library's agents as the editor runs them (local-harnesses.ts): sign-in, here or from another device, the
 // models and efforts a turn may take, what a harness needs first, why a turn ended, and where accounts are kept.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { RunSpec } from 'celler/harness';
@@ -373,4 +373,56 @@ test('account storage may not overlap the game directory', async (t) => {
   const { root } = install(t);
   assert.throws(() => localHarnesses(root, root), /separate directories/);
   assert.throws(() => localHarnesses(root, join(root, 'accounts')), /separate directories/);
+});
+
+test('on its own Zirbel’s Codex home starts with the person’s sign-in; under a host, the harnesses are the host’s', async (t) => {
+  const { harnessHost, harnessPlaces } = await import('../packages/server/local-harnesses.ts');
+  const { findProgram } = await import('celler/harness');
+  const { root } = install(t);
+  // A home of the test's own, so no sign-in of this computer's person is read.
+  const home = process.env.HOME;
+  process.env.HOME = join(root, 'home');
+  t.after(() => {
+    process.env.HOME = home;
+  });
+  const signedIn = (folder: string) => {
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'auth.json'), '{"signed":"' + folder + '"}');
+    return folder;
+  };
+  const person = signedIn(join(root, 'person-codex'));
+  const own = harnessPlaces(join(root, 'own'), { CODEX_HOME: person });
+  assert.equal(own.codexHome, join(root, 'own', 'harnesses', 'codex'));
+  assert.equal(readFileSync(join(own.codexHome, 'auth.json'), 'utf8'), '{"signed":"' + person + '"}');
+  assert.equal(own.codex(), findProgram('codex'));
+
+  const given = signedIn(join(root, 'host', 'harnesses', 'codex'));
+  const program = join(root, 'bin', 'codex');
+  mkdirSync(join(root, 'bin'));
+  writeFileSync(program, '');
+  const hosted = harnessPlaces(join(root, 'host-private'), {
+    SKALET_APP_PRIVATE: join(root, 'host-private'),
+    CODEX_HOME: given,
+    SKALET_CODEX_PATH: program,
+    SKALET_CLAUDE_PATH: join(root, 'bin', 'claude-gone'),
+  });
+  assert.equal(hosted.codexHome, given);
+  assert.equal(existsSync(join(root, 'host-private', 'harnesses', 'codex')), false, 'nothing copied');
+  assert.equal(readFileSync(join(given, 'auth.json'), 'utf8'), '{"signed":"' + given + '"}');
+  assert.equal(hosted.codex(), program);
+  // A program the host found that is gone now is looked for as on Zirbel's own.
+  assert.equal(hosted.claude(), findProgram('claude'));
+  assert.equal(existsSync(hosted.turns), true);
+
+  // Nothing of a host's reaches a harness: its kernel's socket and token, its fronts' proxy token.
+  assert.deepEqual(
+    harnessHost.mark({
+      PATH: '/usr/bin',
+      SKALET_SPACES: 'unix:/run/spaces.sock',
+      SKALET_SPACES_TOKEN: 'secret',
+      SKALET_PROXY_TOKEN: 'secret',
+      CLAUDE_CONFIG_DIR: '/host/claude',
+    }),
+    { PATH: '/usr/bin', CLAUDE_CONFIG_DIR: '/host/claude' },
+  );
 });
