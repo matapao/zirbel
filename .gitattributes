@@ -5,7 +5,7 @@
 # leaves them out of the line limit.
 pnpm-lock.yaml linguist-generated=true -diff
 go.sum linguist-generated=true -diff
-# The JSON Schemas, the MCP server's tools and its Scene app page, written by `pnpm contracts` from the Zod schemas.
+# The JSON Schemas, the MCP server's tools and its Game app page, written by `pnpm contracts` from the Zod schemas.
 contracts/*.schema.json linguist-generated=true
 contracts/mcp-tools.json linguist-generated=true
 contracts/mcp-game.html linguist-generated=true

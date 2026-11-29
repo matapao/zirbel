@@ -4,7 +4,7 @@ Over this connection you read the game's files one at a time by their paths, cha
 
 ## Download the game
 
-1. `read_scene` (optionally with `branch`, `main` unless you say) returns the branch head's revision. Keep its `id`: it is the revision you read, and the `baseRevision` your change will start from. Its `game` lists the files: `html` is `index.html`, and `files` maps every other path to its SHA-256.
+1. `read_game` (optionally with `branch`, `main` unless you say) returns the branch head's revision. Keep its `id`: it is the revision you read, and the `baseRevision` your change will start from. Its `game` lists the files: `html` is `index.html`, and `files` maps every other path to its SHA-256.
 2. For `index.html` and each path in `game.files`, call `read_file` with that `path` and `revision` set to the id. Naming the revision keeps every file from the same one, even if the branch moves on while you read.
 3. Each answer is `{ "revision", "path", "size", "text" }` for a file that is UTF-8 text, and `{ "revision", "path", "size", "base64" }` for any other. `size` is the file's length in bytes. Write `text` as UTF-8, or decode `base64`, at the same path in a folder of your own, and you have the game as Zirbel keeps it.
 
@@ -65,7 +65,7 @@ The tool answers with `isError` and a message, and stages nothing.
 | Message | What to do |
 | --- | --- |
 | The branch has changed. Request a new proposal against its current revision. | The branch moved on since you read it: read it again and redo your change on it (`zirbel://guide/revisions`). |
-| The game has no file at … | The path isn't in that revision: `read_scene` lists its files. |
+| The game has no file at … | The path isn't in that revision: `read_game` lists its files. |
 | Name each file once: … | One path appears twice in `files`. |
 | A game keeps its index.html: write it instead. | `index.html` can't be removed. |
 | index.html must be UTF-8 text. / index.html must hold the game's page, at most 400,000 characters. | Fix the page: UTF-8, not empty, within the limit. |

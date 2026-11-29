@@ -36,7 +36,7 @@ A proposal applies only while its base is still the branch's head. If anything l
 
 Nothing was changed. To carry your change over:
 
-1. `read_scene` (or `read_project`) for the branch's new head, and `list_revisions` to see what came in between.
+1. `read_game` (or `read_project`) for the branch's new head, and `list_revisions` to see what came in between.
 2. `read_file` again, at the new head, every file you changed: someone else may have changed it too.
 3. Make your change again on those files, keeping what the new revision brought, and stage it with the new head's id as `baseRevision`.
 

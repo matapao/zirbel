@@ -8,7 +8,7 @@ This connection is for one game. Its grant names the project, and you reach that
 
 A game is a project. Each project has a title and a history of revisions, and each revision holds the whole game: a page, `index.html`, and for a game built as a folder, the files beside it (scripts, models, textures, sounds). How a game is laid out and what its page may do is in `zirbel://guide/game-format`; how to read and change its files over this connection is in `zirbel://guide/files`.
 
-A few older projects started from a built-in template are a scene instead: a 960 by 600 world of objects that `read_scene` returns as `scene`, changed by `propose`'s scene operations. Everything else is a game page.
+Zirbel has no games of its own. Every game is a page someone made: in the editor, imported as a built folder (with its own `zirbel.json` when it says more than its page), imported from a git URL, or from a project file or a release.
 
 ## Revisions
 
@@ -43,11 +43,11 @@ A grant is a bearer token for one project, made in the editor (a game's More men
 | Tool | Grant | Does |
 | --- | --- | --- |
 | `read_project` | any | The project's id, title and branches, each with its head revision. |
-| `read_scene` | any | A branch head's revision: its id and label, the game (`html`, `maxPlayers`, `net`, `registerObjects`, and `files`, each path with its SHA-256), the imported assets, and an older project's scene. |
+| `read_game` | any | A branch head's revision: its id and label, the game (`html`, `maxPlayers`, `net`, `registerObjects`, and `files`, each path with its SHA-256), and the imported assets. |
 | `list_revisions` | any | The revisions' ids (commit hashes), parents, labels, dates and authors, and what a restore restored. |
 | `read_file` | any | One of the game's files by its path. |
 | `write_files` | any | Stages a proposal that writes or removes files by path. |
-| `propose` | any | Stages a proposal of operations: `writeGame` with a whole page for a game without files, `addAsset` and `removeAsset`, and an older project's scene operations. |
+| `propose` | any | Stages a proposal of operations: `writeGame` with a whole page for a game without files, `addAsset` and `removeAsset`. |
 | `preview_proposal` | any | A staged proposal's candidate revision. |
 | `apply_proposal` | write | Applies a staged proposal as the branch's next revision. |
 

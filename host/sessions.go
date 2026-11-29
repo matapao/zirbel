@@ -31,8 +31,8 @@ var (
 	lowerLetter        = regexp.MustCompile(`[a-z]`)
 )
 
-// multiplayer: a release with a simulation (shared state, net-v2, the
-// built-in games) is played together; one without it, alone.
+// multiplayer: a release with a simulation (shared state or net-v2) is played
+// together; one without it, alone.
 func multiplayer(release *Release) bool { return release.Manifest.Simulation != nil }
 
 // sessionCode reads a code as a person types it, as readCode in

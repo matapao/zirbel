@@ -25,13 +25,13 @@ Every other file sits beside `index.html` at a relative path, which the page and
 | Kind | Extensions |
 | --- | --- |
 | Pages, code and data | `html` `js` `mjs` `css` `json` `map` `txt` `csv` `wasm` |
-| Models and scenes | `glb` `gltf` `bin` `ktx2` `obj` `mtl` `fbx` `hdr` `exr` |
+| 3D models | `glb` `gltf` `bin` `ktx2` `obj` `mtl` `fbx` `hdr` `exr` |
 | Shaders and source, served as plain text and never run | `glsl` `vert` `frag` `ts` `tsx` `jsx` |
 | Images | `png` `jpg` `jpeg` `webp` `gif` `avif` `svg` `ico` |
 | Fonts | `woff2` `woff` `ttf` `otf` |
 | Sound and video | `mp3` `ogg` `opus` `wav` `m4a` `aac` `flac` `mp4` `webm` |
 
-A game holds up to 1000 files besides `index.html`, and up to 36 MB in all, `index.html` included. Imported in the editor, a folder travels as 48 MB of base64, the limit of every package Zirbel moves.
+A game holds up to 1000 files besides `index.html`, and up to 36 MB in all, `index.html` included. Imported in the editor, a folder travels as 48 MB of base64, the limit of every package Zirbel moves, and its hidden files and folders (any part starting with `.`, such as `.DS_Store`) are left out of the import, which names them.
 
 ## Players: maxPlayers and net
 
