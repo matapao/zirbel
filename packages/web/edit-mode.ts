@@ -3,8 +3,8 @@
 // runs in a frame from another origin, so the editor sees that click only as its own window losing focus to the frame.
 import { $ } from './editor-ui.ts';
 import { ws } from './state.ts';
-import { authored, hasContent } from './workspace.ts';
-import { renderViewport, scheduleDraw } from './viewport.ts';
+import { hasContent } from './workspace.ts';
+import { renderViewport } from './viewport.ts';
 import { renderObjects } from './inspector.ts';
 import { popupOpen } from './menu.ts';
 
@@ -13,10 +13,7 @@ function setEditing(on: boolean) {
   if (ws.editing === next) return;
   ws.editing = next;
   // Focus in a control that Edit hides goes back to the Edit button; focus in the game stays there.
-  if (
-    !next &&
-    ['edit-bar', 'objects-drawer', 'source-drawer', 'scene'].some((id) => $(id).contains(document.activeElement))
-  )
+  if (!next && ['edit-bar', 'objects-drawer', 'source-drawer'].some((id) => $(id).contains(document.activeElement)))
     $('edit-toggle').focus();
   renderEditing();
 }
@@ -25,9 +22,7 @@ function setEditing(on: boolean) {
 function editHint() {
   if (!ws.editing) return '';
   if (ws.candidate) return 'Showing a proposal · switch to Before to edit';
-  return ws.project && !authored()
-    ? 'Select to inspect · drag to move · drag empty space to mark'
-    : 'Click the game to play';
+  return 'Click the game to play';
 }
 
 export function renderEditing() {
@@ -37,7 +32,6 @@ export function renderEditing() {
   $('hint').textContent = editHint();
   renderViewport();
   renderObjects();
-  scheduleDraw();
 }
 
 const textField = (target: EventTarget | null) =>

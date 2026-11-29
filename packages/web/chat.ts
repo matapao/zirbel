@@ -3,9 +3,8 @@
 // and Stop while a turn runs. The turns themselves are turn-runner.ts's.
 import { $, action, api, attempt, option } from './editor-ui.ts';
 import { type ActivityTurn, chatBusy, editorOf, markedObjects, visibleTurn, ws } from './state.ts';
-import { authored, hasContent, library, loadProject, recentCards, render } from './workspace.ts';
-import { references, renderObjects } from './inspector.ts';
-import { scheduleDraw } from './viewport.ts';
+import { hasContent, library, loadProject, recentCards, render } from './workspace.ts';
+import { renderObjects } from './inspector.ts';
 import type { Processor } from '../server/processors.ts';
 import { modelPicker } from './model-picker.ts';
 import { showHarnessAccounts } from './harness-accounts.ts';
@@ -71,32 +70,14 @@ export function renderChatStatus() {
 export function renderChips() {
   const marked = $('marked');
   if (!marked || !ws.project) return;
-  if (authored()) {
-    marked.replaceChildren(
-      ...[...markedObjects].map((id) =>
-        action(
-          id + ' ×',
-          () => {
-            markedObjects.delete(id);
-            renderChips();
-            renderObjects();
-          },
-          'chip',
-        ),
-      ),
-    );
-    return;
-  }
   marked.replaceChildren(
-    ...references().map((reference) =>
+    ...[...markedObjects].map((id) =>
       action(
-        reference.type === 'instance' ? reference.object.name + ' ×' : 'Marked region ×',
+        id + ' ×',
         () => {
-          if (reference.type === 'instance') ws.selected.delete(reference.object.id);
-          else ws.region = undefined;
-          renderObjects();
+          markedObjects.delete(id);
           renderChips();
-          scheduleDraw();
+          renderObjects();
         },
         'chip',
       ),

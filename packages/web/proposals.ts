@@ -57,7 +57,6 @@ export function renderProposalCard() {
       async () => {
         await api(route('apply/' + chosen.id), {});
         ws.candidate = undefined;
-        ws.region = undefined;
         await refreshProject();
       },
       'primary',

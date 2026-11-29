@@ -1,5 +1,4 @@
 import { PORTABLE_FILE_LIMIT, type Manifest, type Project } from '../sdk/contracts.ts';
-import { templates } from '../games/templates.ts';
 import { gameFilePath } from '../sdk/game.ts';
 import { action, api, attempt, dialog, el, inform, link, openDialog } from './editor-ui.ts';
 import type { ProjectCard } from './state.ts';
@@ -51,7 +50,6 @@ export function createLibrary(projects: LibraryProjects) {
       const item = el('div', undefined, 'item library-project');
       const details = el('div', undefined, 'library-project-title');
       details.append(el('strong', card.title));
-      if (card.template) details.append(el('small', templates[card.template].description));
       const controls = el('div', undefined, 'row');
       controls.append(
         action('Open project', async () => {
@@ -238,10 +236,12 @@ export function createLibrary(projects: LibraryProjects) {
             await Promise.all(kept.map(async ([path, file]) => [path, await base64(file)] as const)),
           );
           const title = (chosen[0]?.webkitRelativePath.split('/')[0] ?? '').slice(0, 80).trim() || undefined;
-          const imported = await api<Project>('projects/import-game', { title, files });
+          const imported = await api<Project & { skipped?: string[] }>('projects/import-game', { title, files });
           dialog.close();
           await projects.refresh();
           await projects.open(imported.id);
+          // The editor leaves out hidden files the folder still had, and says which.
+          skipped.push(...(imported.skipped ?? []));
           if (skipped.length)
             inform(
               'Imported ' +

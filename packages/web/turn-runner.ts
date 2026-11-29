@@ -18,8 +18,7 @@ import {
   type ActivityTurn,
   type ChatReply,
 } from './state.ts';
-import { authored, listProjects, loadProject, refreshProject, route, scope, showProposal, uid } from './workspace.ts';
-import { references } from './inspector.ts';
+import { listProjects, loadProject, refreshProject, route, scope, showProposal, uid } from './workspace.ts';
 import { keepTurn, renderMessages, renderTurnActions, showStep } from './thread.ts';
 import { providerName, refreshProcessors, renderChatStatus, renderProcessors } from './chat.ts';
 
@@ -170,7 +169,6 @@ function newTurn(name: string, text: string, startedAt = Date.now()): ActivityTu
   return {
     name,
     text,
-    references: [],
     status: 'Waiting for ' + name + '…',
     pending: true,
     showPrompt: true,
@@ -185,18 +183,17 @@ export async function runTurn(text: string, selectedProvider: string) {
   const input = $<HTMLTextAreaElement>('prompt');
   const key = activityKey();
   const projectId = ws.project?.id;
-  const refs = ws.project ? references() : [];
   const path = ws.project ? route('prompt') : 'chat';
   const modelSettings = ws.modelControl?.selection();
   const payload = ws.project
     ? {
         ...scope(),
         text,
-        references: refs,
         provider: selectedProvider,
         registerObjects: ws.registerObjects,
         modelSettings,
-        ...(authored() ? { objects: chatObjects(), markedIds: [...markedObjects] } : {}),
+        objects: chatObjects(),
+        markedIds: [...markedObjects],
         proposalId: ws.proposalChoice,
       }
     : {
@@ -207,7 +204,7 @@ export async function runTurn(text: string, selectedProvider: string) {
         modelSettings,
         thread: ws.workspaceThread,
       };
-  const turn = { ...newTurn(providerName(selectedProvider), text), references: refs };
+  const turn = newTurn(providerName(selectedProvider), text);
   input.value = '';
   if (ws.interrupted?.key === key) ws.interrupted = undefined;
   const previous = activityTurns.get(key);

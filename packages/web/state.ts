@@ -1,5 +1,5 @@
 // Split from workspace.ts; shares state through ws in state.ts.
-import type { Asset, ChatUsage, Note, Project, Reference, Scene } from '../sdk/contracts.ts';
+import type { Asset, ChatUsage, Note, Project } from '../sdk/contracts.ts';
 import type { GameDocument, RegisteredObject } from '../sdk/game.ts';
 import type { HarnessAction } from '../sdk/chat-stream.ts';
 import { TurnLog } from '../sdk/activity.ts';
@@ -24,15 +24,13 @@ export type BoxHealth = {
 export type Me = { role: 'box' | 'owner' | 'editor'; game?: string };
 
 export type Proposal = { id: string; label: string; baseRevision: string };
-export type Preview = { proposal: Proposal; preview: { scene?: Scene; game?: GameDocument; assets: Asset[] } };
-export type Box = { x: number; y: number; width: number; height: number };
+export type Preview = { proposal: Proposal; preview: { game?: GameDocument; assets: Asset[] } };
 export type WorkspaceMessage = { role: 'creator' | 'assistant'; text: string; usage?: ChatUsage | undefined };
 export type ChatReply = { projectId?: string; branch?: string; conversation?: WorkspaceMessage[]; proposalId?: string };
-export type ProjectCard = Pick<Project, 'id' | 'title' | 'template'>;
+export type ProjectCard = Pick<Project, 'id' | 'title'>;
 export type ActivityTurn = {
   name: string;
   text: string;
-  references: Reference[];
   status: string;
   pending: boolean;
   showPrompt: boolean;
@@ -65,8 +63,6 @@ export const ws = {
   objectsOpen: false,
   sourceVisible: false,
   threadOpen: true,
-  selected: new Set<string>(),
-  region: undefined as Box | undefined,
   /** The proposal the running game shows, while its card is switched to After. */
   candidate: undefined as Preview | undefined,
   proposals: [] as Proposal[],
@@ -78,7 +74,6 @@ export const ws = {
   health: { mcp: false } as { mcp: boolean; chat?: boolean; box?: BoxHealth },
   /** On a box, who this page is. An editor works on its one game alone, with no harness of the box's. */
   me: { role: 'owner' } as Me,
-  view: { x: 0, y: 0, zoom: 1, grid: false, tool: 'select' as 'select' | 'pan' },
   playtest: undefined as { id: string; link: string } | undefined,
   playtestKey: undefined as string | undefined,
   previewError: '',

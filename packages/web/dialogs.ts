@@ -3,7 +3,6 @@ import { action, api, attempt, dialog, el, formValue, inform, openDialog, option
 import { current, library, loadProject, openProject, refreshProject, route, scope } from './workspace.ts';
 import { editorOf, type Preview, ws } from './state.ts';
 import type { Manifest, Project } from '../sdk/contracts.ts';
-import { templates } from '../games/templates.ts';
 import { lobbyOffers, roomCard, type Room } from './library.ts';
 import { revisionLine } from './git.ts';
 
@@ -75,7 +74,6 @@ export function historyDialog() {
           if (visit !== ws.navigation) return;
           ws.project = restored;
           ws.candidate = undefined;
-          ws.region = undefined;
           await refreshProject();
           if (visit !== ws.navigation) return;
           historyDialog();
@@ -86,12 +84,12 @@ export function historyDialog() {
 }
 
 export async function sharingDialog() {
-  const { id, title, template } = openProject();
+  const { id, title } = openProject();
   const { branch, baseRevision } = scope();
   const body = openDialog('Share ' + title);
   const dev = el('section', undefined, 'item');
   const game = current().game;
-  const multiplayer = game ? game.maxPlayers > 1 : Boolean(template && templates[template].simulation);
+  const multiplayer = Boolean(game && game.maxPlayers > 1);
   const listed = await api<Room[]>('rooms');
   const active = await Promise.all(
     listed.filter((room) => room.manifest.gameId === id).map((room) => api<Room>('rooms/' + room.id + '/link')),

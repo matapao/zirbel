@@ -17,11 +17,11 @@ import {
   type Preview,
   type ProjectCard,
 } from './state.ts';
-import { legacyScene, type Operation, type Project, type Revision } from '../sdk/contracts.ts';
+import type { Operation, Project, Revision } from '../sdk/contracts.ts';
 import { objectRegistry } from '../sdk/game.ts';
 import { $, api, attempt, inform } from './editor-ui.ts';
 import { arrangeDesk, mountDesk } from './desk.ts';
-import { renderViewport, scheduleDraw, setupScene } from './viewport.ts';
+import { renderViewport, setupStage } from './viewport.ts';
 import { renderObjects, renderRegisteredInspector, setupObjects } from './inspector.ts';
 import { openHarnesses, refreshProcessors, renderChips, renderProcessors, setupActivity } from './chat.ts';
 import { openOnboarding, setBoxHooks } from './box.ts';
@@ -63,17 +63,9 @@ export function current(): Revision {
 export function displayedRevision() {
   return ws.candidate?.preview ?? current();
 }
-export function authored() {
-  return !openProject().template || Boolean(displayedRevision().game);
-}
-export function displayedScene() {
-  return legacyScene(displayedRevision());
-}
-/** Whether there is a game to show: a revision with a game or a scene. */
+/** Whether there is a game to show: a revision with a game. */
 export function hasContent() {
-  if (!ws.project) return false;
-  const revision = displayedRevision();
-  return Boolean(revision.game || revision.scene);
+  return Boolean(ws.project && displayedRevision().game);
 }
 
 // A random UUID (version 4). crypto.randomUUID is only there on a secure page (https, or localhost), and a box serves
@@ -162,8 +154,6 @@ export async function loadProject(id: string, nextBranch = 'main') {
 }
 
 function resetView(sameProject = false) {
-  ws.selected = new Set();
-  ws.region = undefined;
   ws.candidate = undefined;
   ws.proposals = [];
   ws.proposalChoice = undefined;
@@ -171,7 +161,6 @@ function resetView(sameProject = false) {
     ws.editing = false;
     ws.sourceVisible = false;
   }
-  ws.view = { x: 0, y: 0, zoom: 1, grid: ws.view.grid, tool: 'select' };
 }
 
 function changePrompt(previousThread: string) {
@@ -199,8 +188,6 @@ export async function refreshProject() {
   const next = await api<Project>(route());
   if (visit !== ws.navigation || key !== activityKey()) return;
   ws.project = next;
-  const available = new Set(current().scene?.objects.map((item) => item.id));
-  ws.selected = new Set([...ws.selected].filter((id) => available.has(id)));
   await refreshProposals();
   if (visit === ws.navigation && key === activityKey()) render();
 }
@@ -244,7 +231,6 @@ export function render() {
   renderMessages();
   renderChips();
   renderSuggestions();
-  scheduleDraw();
 }
 
 // Checked below: the sender is the playtest frame, from the player's origin, for this room.
@@ -283,7 +269,6 @@ export async function edit(label: string, operations: Operation[]) {
   const staged = await api<Preview>(route('proposals'), { ...scope(), label, operations });
   await api(applyRoute + '/' + staged.proposal.id, {});
   if (visit !== ws.navigation) return;
-  ws.region = undefined;
   await refreshProject();
 }
 
@@ -376,14 +361,10 @@ async function projectRemoved(id: string) {
   }
 }
 
-mountDesk(
-  () => {
-    setupScene();
-    setupObjects();
-  },
-  setupActivity,
-  () => scheduleDraw(),
-);
+mountDesk(() => {
+  setupStage();
+  setupObjects();
+}, setupActivity);
 setupTopbar();
 setupEditing();
 document.addEventListener(

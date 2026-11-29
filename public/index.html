@@ -80,9 +80,6 @@
       <div class="stage">
         <div class="stage-frame">
           <iframe id="playframe" title="Game" allow="fullscreen; gamepad" allowfullscreen hidden></iframe>
-          <div id="scene-wrap" class="scene-wrap" hidden>
-            <canvas id="scene" width="960" height="600" tabindex="0" aria-label="Scene editor"></canvas>
-          </div>
           <p id="preview-message" class="preview-message" role="status" hidden></p>
         </div>
         <p id="preview-tag" class="stage-tag" hidden></p>
@@ -91,36 +88,10 @@
           <button type="button" id="toggle-source" aria-pressed="false" aria-controls="source-drawer" hidden>
             Source
           </button>
-          <span class="row" id="view-tools" hidden>
-            <button
-              type="button"
-              id="select-tool"
-              class="icon"
-              aria-label="Select tool"
-              title="Select"
-              aria-pressed="true"
-            >
-              ↖
-            </button>
-            <button type="button" id="pan-tool" class="icon" aria-label="Pan tool" title="Pan" aria-pressed="false">
-              ✥
-            </button>
-            <button type="button" id="grid-tool" class="icon" aria-label="Show grid" title="Grid" aria-pressed="false">
-              ▦
-            </button>
-            <button type="button" id="fit" class="icon" aria-label="Reset camera" title="Fit">⛶</button>
-            <span id="zoom">100%</span>
-          </span>
           <span id="hint" class="hint"></span>
         </div>
         <div id="objects-drawer" class="drawer objects-drawer" role="region" aria-label="Objects" hidden>
           <input type="search" id="search" placeholder="Find an object…" aria-label="Find an object" />
-          <label class="row small" id="add-object-label" for="add-object"
-            >Add object
-            <select id="add-object">
-              <option value="">Choose…</option>
-            </select></label
-          >
           <div id="objects" class="objects-list"></div>
           <section id="inspector" class="inspector" aria-label="Object inspector"></section>
         </div>

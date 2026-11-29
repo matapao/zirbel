@@ -25,16 +25,16 @@ try {
   /* Browser storage is optional. */
 }
 
-function drawer(template: string, initialize: () => void, place?: () => void) {
+function drawer(template: string, initialize: () => void) {
   return ({ body }: { body: HTMLElement }) => {
     body.replaceChildren($<HTMLTemplateElement>(template).content.cloneNode(true));
     initialize();
-    return place ? { place } : {};
+    return {};
   };
 }
 
 /** Draws both panes once, so each pane's controls exist from the start, whatever the desk shows first. */
-export function mountDesk(game: () => void, thread: () => void, place: () => void) {
+export function mountDesk(game: () => void, thread: () => void) {
   const css = getComputedStyle(document.documentElement);
   const token = (name: string) => css.getPropertyValue('--' + name).trim();
   mount = mountShell($('desk'), {
@@ -55,7 +55,7 @@ export function mountDesk(game: () => void, thread: () => void, place: () => voi
     onEvent: (event) => {
       layout.event(event);
     },
-    panes: { game: drawer('game-pane', game, place), thread: drawer('thread-pane', thread) },
+    panes: { game: drawer('game-pane', game), thread: drawer('thread-pane', thread) },
   });
   layout.show('game', { title: 'Game', panels: 'game', kind: 'game', fill: true });
   layout.show('thread', { title: 'Thread', panels: 'thread', kind: 'thread', fill: true });

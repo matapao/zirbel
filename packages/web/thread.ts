@@ -2,7 +2,7 @@
 // The thread: the conversation, each turn's steps right after the message that started it, any request the harness
 // waits on in its row, and the card for staged proposals. A turn's steps are kept by the Node editor; a thread loads
 // each kept turn when it comes into view.
-import type { Note, Project, Reference } from '../sdk/contracts.ts';
+import type { Note, Project } from '../sdk/contracts.ts';
 import { TurnLog, type TurnRecord } from '../sdk/activity.ts';
 import { $, action, api, dialog, el } from './editor-ui.ts';
 import { type ActivityTurn, type WorkspaceMessage, activityKey, visibleTurn, ws } from './state.ts';
@@ -32,13 +32,11 @@ function interruptedRow() {
   return row;
 }
 
-function bubble(text: string, assistant: boolean, refs: Reference[], usage?: Note['usage'], id?: string) {
+function bubble(text: string, assistant: boolean, usage?: Note['usage'], id?: string) {
   const article = el('article', undefined, assistant ? 'note assistant-note' : 'note');
   if (id) article.dataset.note = id;
   if (assistant) article.append(el('strong', 'Zirbel'));
   article.append(el('div', text));
-  const labels = refs.map((reference) => (reference.type === 'instance' ? reference.object.name : 'Marked region'));
-  if (labels.length) article.append(el('small', labels.join(' · ') + ' · ' + refs[0]?.revision.slice(0, 8)));
   if (assistant && usage) {
     const number = (value?: number) => value?.toLocaleString() ?? '—';
     const amount =
@@ -124,26 +122,18 @@ export function renderMessages() {
   const turn = visibleTurn();
   const children: HTMLElement[] = [];
   for (const note of notes) {
-    children.push(
-      bubble(
-        note.text,
-        note.role === 'assistant',
-        'references' in note ? note.references : [],
-        note.usage,
-        'id' in note ? note.id : undefined,
-      ),
-    );
+    children.push(bubble(note.text, note.role === 'assistant', note.usage, 'id' in note ? note.id : undefined));
     if (note.role === 'assistant') continue;
     const steps = stepsOf(note, project, turn);
     if (steps) children.push(steps);
   }
   if (turn?.showPrompt && !notes.some((note) => 'id' in note && note.id === turn.note?.id)) {
-    children.push(bubble(turn.text, false, turn.note?.references ?? turn.references), liveSteps(turn));
+    children.push(bubble(turn.text, false), liveSteps(turn));
   }
   const interrupted = ws.interrupted?.key === activityKey() && !turn?.pending ? ws.interrupted : undefined;
   if (interrupted) {
     const after = interrupted.noteId ? children.findIndex((child) => child.dataset.note === interrupted.noteId) : -1;
-    const started = after >= 0 ? [] : [bubble(interrupted.text, false, [])];
+    const started = after >= 0 ? [] : [bubble(interrupted.text, false)];
     children.splice(interruptedAt(children, after), 0, ...started, interruptedRow());
   }
   node.replaceChildren(...children);
