@@ -97,11 +97,17 @@ test('what an earlier Zirbel made with scenes goes aside at start, and is refuse
   const counts = projects.setAsideOlderData();
   assert.deepEqual(counts, { projects: 1, releases: 1 });
   assert.deepEqual(setAsideLines('/data', counts), [
-    'Zirbel set aside 1 project made with scenes, which it no longer opens, in ' + join('/data', 'scene-projects') + '.',
-    'Zirbel set aside 1 release made with scenes, which it no longer plays, in ' + join('/data', 'scene-releases') + '.',
+    'Zirbel set aside 1 project made with scenes, which it no longer opens, in ' +
+      join('/data', 'scene-projects') +
+      '.',
+    'Zirbel set aside 1 release made with scenes, which it no longer plays, in ' +
+      join('/data', 'scene-releases') +
+      '.',
   ]);
   assert.deepEqual(setAsideLines('/data', { projects: 2, releases: 0 }), [
-    'Zirbel set aside 2 projects made with scenes, which it no longer opens, in ' + join('/data', 'scene-projects') + '.',
+    'Zirbel set aside 2 projects made with scenes, which it no longer opens, in ' +
+      join('/data', 'scene-projects') +
+      '.',
   ]);
   assert.deepEqual(setAsideLines('/data', { projects: 0, releases: 0 }), []);
   const aside = readdirSync(join(root, 'scene-projects')).filter((name) => name !== 'valley.json');

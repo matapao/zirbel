@@ -390,7 +390,9 @@ test('a bundle imports as commits and exports back, every revision in full', (t)
     ...bundle,
     project: {
       ...bundle.project,
-      notes: [{ id: 'n', text: 'Hi', date: '2026-01-02T00:00:00.000Z', branch: 'main', attachments: [], references: [] }],
+      notes: [
+        { id: 'n', text: 'Hi', date: '2026-01-02T00:00:00.000Z', branch: 'main', attachments: [], references: [] },
+      ],
     },
   };
   const imported = projects.import(older, { name: 'Importer', email: 'owner@zirbel.invalid' });

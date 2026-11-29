@@ -219,7 +219,8 @@ export class Mcp {
       };
     }
     if (method === 'ping') return { ...response, result: {} };
-    if (method === 'resources/list') return { ...response, result: { resources: [...guideResources, gameAppResource] } };
+    if (method === 'resources/list')
+      return { ...response, result: { resources: [...guideResources, gameAppResource] } };
     if (method === 'resources/read') {
       const uri = params?.uri;
       const guide = guideResources.find((item) => item.uri === uri);

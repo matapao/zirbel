@@ -94,9 +94,7 @@ export function readTree(entries: Entry[], source: TreeSource): { content: Conte
     return { content, problems: ['It is larger than ' + PORTABLE_FILE_LIMIT / 1e6 + ' MB.'] };
   const problems: string[] = [];
   const at = new Map(entries.map((entry) => [entry.path, entry]));
-  const small = ['index.html', 'zirbel.json', GAME_JSON, ASSETS_JSON]
-    .map((path) => at.get(path))
-    .filter(regular);
+  const small = ['index.html', 'zirbel.json', GAME_JSON, ASSETS_JSON].map((path) => at.get(path)).filter(regular);
   const bytes = source.bytes(small.map(({ oid }) => oid));
   const of = (path: string) => {
     const entry = at.get(path);

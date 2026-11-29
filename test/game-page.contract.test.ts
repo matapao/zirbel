@@ -109,7 +109,7 @@ for (const host of hostsUnderTest()) {
         );
         const adapter = '<script type="module" src="' + player + gameUrl + 'net/adapter.js"></script>';
         assert.equal(
-          expected.html.endsWith(release.game!.html.replace(/^<!doctype html>/, '') + adapter),
+          expected.html.endsWith(release.game.html.replace(/^<!doctype html>/, '') + adapter),
           name === 'adapter',
           name,
         );

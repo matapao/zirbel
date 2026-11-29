@@ -96,8 +96,7 @@ export function startFromChat(
   author?: Ident,
 ): ChatReply {
   const newProject = projects.createGame(draft.title, draft.game, author);
-  for (const note of history)
-    projects.addNote(newProject.id, { ...note, branch: 'main', attachments: [] });
+  for (const note of history) projects.addNote(newProject.id, { ...note, branch: 'main', attachments: [] });
   projects.addNote(newProject.id, { text, branch: 'main', role: 'creator', attachments: [] });
   projects.addNote(newProject.id, {
     text: message,

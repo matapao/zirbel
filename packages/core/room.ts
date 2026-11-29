@@ -1,7 +1,13 @@
 // A room of the player service: its seats and the invitation and tickets that hold them, the simulation of a game
 // the host runs, and a net game's space, mirroring host/room.go. Rooms (rooms.ts) opens, lists and ends them.
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { PROTOCOL_VERSION, type ClientMessage, type Release, type SeatInfo, type ServerMessage } from '../sdk/contracts.ts';
+import {
+  PROTOCOL_VERSION,
+  type ClientMessage,
+  type Release,
+  type SeatInfo,
+  type ServerMessage,
+} from '../sdk/contracts.ts';
 import { boundedJson } from '../sdk/game.ts';
 import type { z } from 'zod';
 import { newId, ZirbelError } from './projects.ts';

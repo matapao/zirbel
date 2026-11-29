@@ -258,15 +258,15 @@ test('a net game names its adapter in zirbel.json, one of its own scripts, and o
 
   // Its release keeps it, in the order both hosts hash; its page loads it last, and is otherwise the page without it.
   const release = releases.package(project.id, 'main', rights, false);
-  assert.deepEqual(Object.keys(release.game!), ['html', 'maxPlayers', 'net', 'adapter', 'files']);
+  assert.deepEqual(Object.keys(release.game), ['html', 'maxPlayers', 'net', 'adapter', 'files']);
   const runtime = 'http://h/runtime/r/',
     base = 'http://h/game/r/key/';
   const page = gamePage(release, runtime, "'self'", base);
   const without = structuredClone(release);
-  delete without.game!.adapter;
+  delete without.game.adapter;
   const plain = gamePage(without, runtime, "'self'", base);
   assert.equal(page.html, plain.html + '<script type="module" src="http://h/game/r/key/net/adapter.js"></script>');
-  assert.ok(plain.html.endsWith(release.game!.html.replace(/^<!doctype html>/, '')));
+  assert.ok(plain.html.endsWith(release.game.html.replace(/^<!doctype html>/, '')));
   assert.deepEqual(
     [page.policy, plain.policy],
     [sandboxPolicy(runtime, base, "'self'", 'http://h'), sandboxPolicy(runtime, base, "'self'", 'http://h')],
@@ -355,11 +355,11 @@ test('any game names the keys gamepads press in zirbel.json, and each place’s,
 
   // Its release keeps them, in the order both hosts hash; its page carries them ahead of game-sdk, and is otherwise as it was.
   const release = releases.package(project.id, 'main', rights, false);
-  assert.deepEqual(Object.keys(release.game!), ['html', 'maxPlayers', 'controls', 'files']);
+  assert.deepEqual(Object.keys(release.game), ['html', 'maxPlayers', 'controls', 'files']);
   const runtime = 'http://h/runtime/r/',
     base = 'http://h/game/r/key/';
   const without = structuredClone(release);
-  delete without.game!.controls;
+  delete without.game.controls;
   const controls =
     '<script type="application/json" id="zirbel-controls">' +
     '{"keys":{"a":"Space","b":"ShiftLeft"},"players":[{"name":"Ada"}]}</script>';
@@ -392,14 +392,11 @@ test('a harness edit of a net game keeps the adapter its game/zirbel.json names,
   }));
   const edit = async () => {
     const current = projects.read(project.id);
-    await runHarnessChat(
-      harnesses,
-      'codex',
-      projects,
-      current,
-      head(current, 'main'),
-      { text: 'Edit it.', branch: 'main', folder },
-    );
+    await runHarnessChat(harnesses, 'codex', projects, current, head(current, 'main'), {
+      text: 'Edit it.',
+      branch: 'main',
+      folder,
+    });
     return head(projects.read(project.id), 'main').game!;
   };
   const edited = await edit();

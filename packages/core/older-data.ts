@@ -8,10 +8,11 @@ import { ZirbelError } from './errors.ts';
 import { atomicWrite, newId } from './project-files.ts';
 
 type Fields = Record<string, unknown>;
-const fields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
+const fields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Whether a project (a file's or a bundle's) was made with scenes: a template's, or a version-1 one with a scene. */
-export function madeWithScenes(project: unknown) {
+function madeWithScenes(project: unknown) {
   if (!fields(project)) return false;
   if (Object.hasOwn(project, 'template')) return true;
   const revisions = project.revisions;
@@ -19,7 +20,7 @@ export function madeWithScenes(project: unknown) {
 }
 
 /** Whether a release was made with scenes: its scene, or its manifest's template. */
-export function releaseWithScenes(release: unknown) {
+function releaseWithScenes(release: unknown) {
   return (
     fields(release) &&
     (Object.hasOwn(release, 'scene') || (fields(release.manifest) && Object.hasOwn(release.manifest, 'template')))

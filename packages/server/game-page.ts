@@ -69,8 +69,8 @@ export function gamePage(release: Release, runtime: string, ancestors: string, b
     '<script crossorigin="anonymous" src="' +
     runtime +
     'game-sdk.js"></script>';
-  const source = release.game!.html.replace(/^\s*<!doctype\s+html\s*>/i, '');
+  const source = release.game.html.replace(/^\s*<!doctype\s+html\s*>/i, '');
   const adapter =
-    net && release.game!.adapter ? '<script type="module" src="' + base + release.game!.adapter + '"></script>' : '';
+    net && release.game.adapter ? '<script type="module" src="' + base + release.game.adapter + '"></script>' : '';
   return { policy, html: '<!doctype html>' + bootstrap + source + adapter };
 }

@@ -224,10 +224,18 @@ export async function projectChat(
           toolsFor(ctx, project.title, base.game, base.assets),
           run.signal,
           (harness, folder) =>
-            runHarnessChat(harness, input.provider, projects, project, base, { ...input, folder, author }, {
-              ...run,
-              selection: input.modelSettings,
-            }),
+            runHarnessChat(
+              harness,
+              input.provider,
+              projects,
+              project,
+              base,
+              { ...input, folder, author },
+              {
+                ...run,
+                selection: input.modelSettings,
+              },
+            ),
         );
       } finally {
         kept.close();

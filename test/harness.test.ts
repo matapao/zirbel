@@ -54,14 +54,11 @@ test('a harness provider runs each harness through the same chat path', async (t
   );
   const send = (processor: string, text: string, projectId = project.id) => {
     const current = projects.read(projectId);
-    return runHarnessChat(
-      harnesses,
-      processor,
-      projects,
-      current,
-      head(current, 'main'),
-      { text, branch: 'main', folder },
-    );
+    return runHarnessChat(harnesses, processor, projects, current, head(current, 'main'), {
+      text,
+      branch: 'main',
+      folder,
+    });
   };
   const question = await send('codex', 'simple 3D game using three.js');
   assert.equal(question.proposalId, undefined);
@@ -162,14 +159,11 @@ test('a create or edit reply carries no HTML: the editor keeps the folder’s ga
   }));
   const send = (text: string, at = folder) => {
     const current = projects.read(project.id);
-    return runHarnessChat(
-      harnesses,
-      'codex',
-      projects,
-      current,
-      head(current, 'main'),
-      { text, branch: 'main', folder: at },
-    );
+    return runHarnessChat(harnesses, 'codex', projects, current, head(current, 'main'), {
+      text,
+      branch: 'main',
+      folder: at,
+    });
   };
   await send('Build it.');
   const built = head(projects.read(project.id), 'main').game;

@@ -178,7 +178,9 @@ export async function session(editor: string) {
     title: 'Older game',
     branches: { main: 'r1' },
     revisions: [revision],
-    notes: [{ id: 'n1', text: 'Hi', date: '2026-01-01T10:00:00.000Z', branch: 'main', references: [], attachments: [] }],
+    notes: [
+      { id: 'n1', text: 'Hi', date: '2026-01-01T10:00:00.000Z', branch: 'main', references: [], attachments: [] },
+    ],
     attachments: [],
   };
   await record(post('/api/projects/import', { project: { ...older, template: 'mosslight' }, assets: {} }));

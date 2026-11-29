@@ -163,16 +163,7 @@ export class Projects {
   }
 
   read(projectId: string): Project {
-    const {
-      version: _version,
-      id,
-      title,
-      notes,
-      attachments,
-      upstream,
-      imported,
-      source,
-    } = this.stored(projectId);
+    const { version: _version, id, title, notes, attachments, upstream, imported, source } = this.stored(projectId);
     const repo = this.repository(projectId);
     const branches = readBranches(repo);
     if (!branches.main) throw new ZirbelError(422, 'The project’s repository has no main branch.');
