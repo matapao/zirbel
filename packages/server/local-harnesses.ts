@@ -1,8 +1,8 @@
-// The person's own Claude Code and Codex, each run through its agent's SDK by the harness library, signed in as the
+// The person's own Claude Code and Codex, each run through its agent's SDK by the SDK's runtime, signed in as the
 // person is. A turn works in its thread's folder (threads.ts) and continues the thread's session; without a thread it
 // gets a folder of its own that goes after it. Under a host that runs apps, which hands its harnesses over to the apps
 // that list them (app-host.ts), they run as the host keeps them: Codex in the host's home for it (CODEX_HOME), Claude
-// Code with its config folder (CLAUDE_CONFIG_DIR, which the library keeps for its runs), each program as the host found
+// Code with its config folder (CLAUDE_CONFIG_DIR, which the runtime keeps for its runs), each program as the host found
 // it (SKALET_CODEX_PATH, SKALET_CLAUDE_PATH).
 import {
   AgentRuntime,
@@ -17,7 +17,7 @@ import {
   type RunProgress,
   type RunSpec,
   type Runtime,
-} from 'celler/harness';
+} from 'skalet/core/runtime';
 import { constants, copyFileSync, existsSync, lstatSync, chmodSync, realpathSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -30,7 +30,7 @@ import { ClaudeSdk } from './claude-sdk.ts';
 import { harnessActivity } from './harness-activity.ts';
 import { TurnEndedError, type Processor, type ProcessorRun, type Processors, type SignInStatus } from './processors.ts';
 
-/** A turn has no time limit: it runs until it ends or Stop ends it. The library needs a value, and its clock takes this
+/** A turn has no time limit: it runs until it ends or Stop ends it. The runtime needs a value, and its clock takes this
  *  one, the largest a number holds (it sets its timer again every 2^31 - 1 ms, and stands still while the person is
  *  asked). */
 const NO_TIME_LIMIT = Number.POSITIVE_INFINITY;
@@ -191,7 +191,7 @@ export class LocalHarnesses implements Processors {
           const health = await runtime.health(false);
           if (health.ok) return { id, name, ready: true, modelSettings: true };
           if (health.fix === 'login') return { id, name, ready: false, signIn: true };
-          // Found, but not one that runs here (older than its SDK is made with): the library says what to do.
+          // Found, but not one that runs here (older than its SDK is made with): the runtime says what to do.
           if (health.program && !health.fix) return { id, name, ready: false, detail: health.detail.slice(0, 300) };
         } catch {
           /* One unavailable harness should leave the others usable. */
@@ -364,7 +364,7 @@ export class LocalHarnesses implements Processors {
       });
     void login.done.then(
       ({ ok, error }) => {
-        // Why it didn't complete, as the sign-in says it: the harness's words, or the library's when it ended it.
+        // Why it didn't complete, as the sign-in says it: the harness's words, or the runtime's when it ended it.
         const reason =
           !ok && error
             ? error

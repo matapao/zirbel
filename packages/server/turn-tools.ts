@@ -1,7 +1,7 @@
 // The packages a turn's node_modules links to, as the editor has them: three.js 0.187.0 with its addons from the
 // editor's own build (<webRoot>/three), and TypeScript and esbuild at the versions the editor is built with, with their
 // platform binaries, as installed beside it. The harness's sandbox reads them where they are and writes none of them:
-// each is a place the turn may read (the library's `readable`), outside its folder.
+// each is a place the turn may read (the runtime's `readable`), outside its folder.
 import { existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';

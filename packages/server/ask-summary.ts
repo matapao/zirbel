@@ -2,12 +2,12 @@
 // the turn's sandbox, the harness's own reason where it gives one, and the command, file or change for the details. The
 // harness's own title for a shell command is the raw command, so the headline comes from what the request carries.
 import { basename, isAbsolute, relative, resolve } from 'node:path';
-import type { AgentAsk } from 'celler/harness';
+import type { AgentAsk } from 'skalet/core/runtime';
 import type { ActionReach, PermissionRequest } from '../sdk/chat-stream.ts';
 import { textDiff } from './text-diff.ts';
 
 const HEADLINE = 200;
-/** The harness's reason, as the library gives it: plain text, already cleaned and capped. */
+/** The harness's reason, as the SDK's runtime gives it: plain text, already cleaned and capped. */
 const REASON_LIMIT = 1000;
 const COMMAND_LIMIT = 12_000;
 const DIFF_LIMIT = 64 * 1024;

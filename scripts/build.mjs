@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
-// The agent SDKs the harness library runs its agents through stay out of dist/, installed with the editor and loaded
+// The agent SDKs the SDK's runtime runs its agents through stay out of dist/, installed with the editor and loaded
 // from node_modules: Anthropic's is under Anthropic's terms and goes in no image or release. An editor installed
 // without it (the packed desktop app) still starts, and fetches it the first time a Claude Code turn starts
 // (packages/server/claude-sdk.ts): the version and hash the lockfile holds, which the build writes into dist/.

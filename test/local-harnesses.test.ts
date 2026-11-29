@@ -1,10 +1,10 @@
-// The harness library's agents as the editor runs them (local-harnesses.ts): sign-in, here or from another device, the
+// The SDK runtime's agents as the editor runs them (local-harnesses.ts): sign-in, here or from another device, the
 // models and efforts a turn may take, what a harness needs first, why a turn ended, and where accounts are kept.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { RunSpec } from 'celler/harness';
+import type { RunSpec } from 'skalet/core/runtime';
 import type { ChatUpdate } from '../packages/sdk/chat-stream.ts';
 import { install } from './helpers.ts';
 
@@ -377,7 +377,7 @@ test('account storage may not overlap the game directory', async (t) => {
 
 test('on its own Zirbel’s Codex home starts with the person’s sign-in; under a host, the harnesses are the host’s', async (t) => {
   const { harnessHost, harnessPlaces } = await import('../packages/server/local-harnesses.ts');
-  const { findProgram } = await import('celler/harness');
+  const { findProgram } = await import('skalet/core/runtime');
   const { root } = install(t);
   // A home of the test's own, so no sign-in of this computer's person is read.
   const home = process.env.HOME;
