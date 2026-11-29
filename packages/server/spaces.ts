@@ -27,6 +27,10 @@ const GRACE_SECONDS = 15;
 const secretPattern = /^[A-Za-z0-9_-]{16,128}$/;
 
 const binaryName = 'skalet' + (process.platform === 'win32' ? '.exe' : '');
+/** What Zirbel says where it runs as root: the kernel never does, so Zirbel starts none, and says so once. */
+export const AS_ROOT =
+  'Zirbel runs as root, and the spaces kernel never does: games with their own netcode play alone. Run Zirbel as a ' +
+  'standard user for multiplayer.';
 
 /** The binary: the one named (--spaces-binary, ZIRBEL_SPACES_BINARY), else one beside the host's program (the box
  *  image's), else the one `pnpm run deps` built in the repository. */
@@ -48,6 +52,8 @@ export type SpacesOptions = {
   host?: { address: string; token: string } | undefined;
   /** Under a host that runs the kernel, the owner's front, which serves the kernel's modules. */
   modules?: string | undefined;
+  /** Whether this process runs as root (its effective user is 0), which the kernel refuses. */
+  asRoot?: boolean;
 };
 
 export class Spaces implements SpaceKernel {
@@ -89,6 +95,11 @@ export class Spaces implements SpaceKernel {
     if (!binary) return;
     if (!existsSync(binary)) {
       console.error('Zirbel finds no spaces kernel at ' + binary + ': games with their own netcode play alone.');
+      return;
+    }
+    // The kernel never runs as root, so Zirbel doesn't start it there and try again for ever.
+    if (this.options.asRoot ?? process.geteuid?.() === 0) {
+      console.error(AS_ROOT);
       return;
     }
     await this.spawn(binary);

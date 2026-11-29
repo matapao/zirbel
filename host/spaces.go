@@ -42,6 +42,14 @@ const (
 	spacesGrace     = 15
 )
 
+// runsAsRoot says whether this process's effective user is root, which the
+// kernel refuses: the host then starts none (a test's stand-in in tests).
+var runsAsRoot = func() bool { return os.Geteuid() == 0 }
+
+// spacesAsRoot is what the host says where it runs as root, as spaces.ts does.
+const spacesAsRoot = "Zirbel runs as root, and the spaces kernel never does: games with their own netcode play alone. " +
+	"Run Zirbel as a standard user for multiplayer."
+
 var spacesBackoff = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second, 30 * time.Second}
 
 // spacesBinary is the kernel's binary: the one named (--spaces-binary,
@@ -110,6 +118,12 @@ func (s *Spaces) Start() {
 	}
 	if info, err := os.Stat(s.binary); err != nil || info.IsDir() {
 		fmt.Fprintln(os.Stderr, "Zirbel finds no spaces kernel at "+s.binary+": games with their own netcode play alone.")
+		return
+	}
+	// The kernel never runs as root, so the host doesn't start it there and try
+	// again for ever.
+	if runsAsRoot() {
+		fmt.Fprintln(os.Stderr, spacesAsRoot)
 		return
 	}
 	manifest := webfiles.Manifest()

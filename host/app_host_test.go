@@ -152,6 +152,23 @@ func TestHostedAccount(t *testing.T) {
 	}
 }
 
+// As root the host starts no kernel, which never runs as root, and plays net
+// games alone, as spaces.ts does.
+func TestSpacesAsRoot(t *testing.T) {
+	was := runsAsRoot
+	t.Cleanup(func() { runsAsRoot = was })
+	runsAsRoot = func() bool { return true }
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	spaces := &Spaces{binary: self}
+	spaces.Start()
+	if spaces.child != nil || spaces.Available() {
+		t.Fatal("a kernel started as root")
+	}
+}
+
 // Under a host that runs the kernel, a listener no front serves gets the
 // kernel's two modules from the owner's front, and nothing else.
 func TestHostedModules(t *testing.T) {

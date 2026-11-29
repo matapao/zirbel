@@ -29,8 +29,8 @@ systemctl enable zirbel.service >/dev/null 2>&1
 # The HDMI console on a 64-bit box (build.mjs hands its follower over there alone).
 [ ! -d "$B/tv" ] || bash "$B/tv-install.sh" "$B/tv"
 [ ! -d "$B/controllers" ] || bash "$B/controllers-install.sh" "$B/controllers"
-# The installed program starts in box mode, as `zirbel`, with a throwaway account folder, and answers its health check on
-# loopback. Its data folder is throwaway too, unless the box starts with games: then it is the box's own (~/.zirbel,
+# The installed program starts in box mode, as `zirbel` (never as root, which the spaces kernel it starts refuses), with
+# a throwaway account folder, and answers its health check on loopback. Its data folder is throwaway too, unless the box starts with games: then it is the box's own (~/.zirbel,
 # both hosts' default), and each game goes into its library as the editor's folder import puts it, then into its lobby.
 # It takes any free port for its LAN player listener, which a box runs from start-up.
 dir=$(runuser -u zirbel -- mktemp -d)

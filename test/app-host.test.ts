@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { Rooms } from '../packages/core/rooms.ts';
 import { appHost, asSent, clientAddress } from '../packages/server/app-host.ts';
 import { Players } from '../packages/server/hosting.ts';
-import { Spaces } from '../packages/server/spaces.ts';
+import { AS_ROOT, Spaces } from '../packages/server/spaces.ts';
 import { proxySpaces } from '../packages/server/spaces-proxy.ts';
 import { fakeFront, freePorts, hostIdentity } from './fake-front.ts';
 import { install, rights } from './helpers.ts';
@@ -188,6 +188,19 @@ test('under a host the player listener is on its backend from the start, and its
   });
   assert.equal(alone.sharedHost(), undefined);
   assert.equal(alone.sharedHost('192.168.1.30'), '192.168.1.30');
+});
+
+test('as root Zirbel starts no kernel, which never runs as root, and says so once', async (t) => {
+  const said = t.mock.method(console, 'error', () => {});
+  const spaces = new Spaces({ binary: process.execPath, manifest: 'skalet.json', asRoot: true });
+  await spaces.start();
+  assert.equal(spaces.available, false);
+  assert.equal(spaces.target, null);
+  assert.deepEqual(
+    said.mock.calls.map((call) => call.arguments),
+    [[AS_ROOT]],
+  );
+  await spaces.stop();
 });
 
 test('under a host that runs the kernel, a listener no front serves gets its two modules from the owner’s front', async (t) => {
