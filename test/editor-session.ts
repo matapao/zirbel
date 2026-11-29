@@ -302,10 +302,17 @@ export async function session(editor: string) {
     'fonts/face.woff2': encode('wOF2'),
   };
   await record(post('/api/projects/import-game', { files: { 'assets/main.js': folder['assets/main.js'] } }));
-  // Its hidden paths are left out, and named; any other path a game can't have is refused.
+  // Its hidden paths are left out, and named; any other path a game can't have is refused. Its game differs from the
+  // one imported next, so their root commits never share a hash, as they would within the same second.
   await record(
     post('/api/projects/import-game', {
-      files: { ...folder, '.hidden/x.js': encode('x'), '.DS_Store': encode('x'), 'assets/.cache/a.bin': encode('x') },
+      files: {
+        ...folder,
+        'fonts/face.woff2': encode('wOF2 apart'),
+        '.hidden/x.js': encode('x'),
+        '.DS_Store': encode('x'),
+        'assets/.cache/a.bin': encode('x'),
+      },
     }),
   );
   await record(post('/api/projects/import-game', { files: { ...folder, 'notes.exe': encode('x') } }));
