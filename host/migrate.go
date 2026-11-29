@@ -191,16 +191,7 @@ func (s *Projects) migrateProject(old *Project, path string) error {
 			return err
 		}
 	}
-	notes := append([]Note{}, old.Notes...)
-	for i := range notes {
-		notes[i].References = append([]Reference{}, notes[i].References...)
-		for j := range notes[i].References {
-			if commit := commits[notes[i].References[j].Revision]; commit != "" {
-				notes[i].References[j].Revision = commit
-			}
-		}
-	}
-	return s.save(&storedProject{Version: 2, ID: old.ID, Title: old.Title, Template: old.Template, Notes: notes,
+	return s.save(&storedProject{Version: 2, ID: old.ID, Title: old.Title, Notes: old.Notes,
 		Attachments: old.Attachments, Upstream: old.Upstream, Imported: old.Imported})
 }
 

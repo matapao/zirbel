@@ -23,7 +23,7 @@ func TestEveryContractCompiles(t *testing.T) {
 	if loadErr != nil {
 		t.Fatal(loadErr)
 	}
-	for _, name := range []string{"release", "project", "proposal", "client-message", "server-message", "reserve", "scene", "note-input", "grant"} {
+	for _, name := range []string{"release", "project", "proposal", "client-message", "server-message", "reserve", "asset-list", "note-input", "grant"} {
 		if compiled[name] == nil {
 			t.Errorf("missing contract %s", name)
 		}
@@ -50,7 +50,8 @@ func TestValidatorKeywords(t *testing.T) {
 		{"maxLength counts code points", "reserve", `{"invite":"` + invite + `","name":"` + strings.Repeat("界", 24) + `","role":"player"}`, true},
 		{"minLength", "reserve", `{"invite":"` + invite + `","name":"","role":"player"}`, false},
 		{"recursive $ref", "server-message", `{"type":"snapshot","tick":1,"ack":0,"seats":[],"state":{"a":[1,{"b":null}]}}`, true},
-		{"maxItems", "scene", `{"id":"main","background":"#000000","objects":[` + strings.TrimSuffix(strings.Repeat(`{"id":"a","kind":"rock","name":"A","x":1,"y":1,"size":10,"color":"#000000"},`, 161), ",") + `]}`, false},
+		{"maxItems", "asset-list", `[` + strings.TrimSuffix(strings.Repeat(`{"id":"a","name":"A","author":"A","source":"https://example.org/a",`+
+			`"license":"CC0-1.0","credit":"","hash":"`+strings.Repeat("a", 64)+`","media":"image/png"},`, 81), ",") + `]`, false},
 	}
 	for _, c := range cases {
 		err := check(t, c.contract, c.document)

@@ -8,49 +8,12 @@ import (
 	"path/filepath"
 )
 
-// referencesFor mirrors referencesFor in packages/core/operations.ts.
-func referencesFor(base *Revision, references []Reference) ([]Reference, error) {
-	result := []Reference{}
-	for _, reference := range references {
-		if base.Scene == nil || reference.SceneID != base.Scene.ID || reference.Revision != base.ID {
-			return nil, fail(http.StatusConflict, "A selected reference belongs to another revision.")
-		}
-		if reference.Type == "instance" {
-			var found *SceneObject
-			for i := range base.Scene.Objects {
-				if base.Scene.Objects[i].ID == reference.Object.ID {
-					found = &base.Scene.Objects[i]
-				}
-			}
-			if found == nil {
-				return nil, fail(http.StatusConflict, "A selected object no longer exists.")
-			}
-			copy := *found
-			reference.Object = &copy
-		} else {
-			b := reference.Bounds
-			reference.Objects = []SceneObject{}
-			for _, item := range base.Scene.Objects {
-				if item.X >= b.X && item.X <= b.X+b.Width && item.Y >= b.Y && item.Y <= b.Y+b.Height {
-					reference.Objects = append(reference.Objects, item)
-				}
-			}
-		}
-		result = append(result, reference)
-	}
-	return result, nil
-}
 func (s *Projects) AddNote(projectID string, data []byte) (*Note, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var input Note
 	if err := decodeContract("note-input", data, &input); err != nil {
 		return nil, err
-	}
-	for _, reference := range input.References {
-		if err := insideWorld(reference); err != nil {
-			return nil, err
-		}
 	}
 	text, err := trimmed("text", input.Text, 4000)
 	if err != nil {
@@ -69,18 +32,6 @@ func (s *Projects) AddNote(projectID string, data []byte) (*Note, error) {
 	if _, err := head(p, input.Branch); err != nil {
 		return nil, err
 	}
-	references := []Reference{}
-	for _, reference := range input.References {
-		revision, err := s.revision(projectID, reference.Revision)
-		if err != nil {
-			return nil, fail(http.StatusNotFound, "Note refers to a missing revision.")
-		}
-		resolved, err := referencesFor(revision, []Reference{reference})
-		if err != nil {
-			return nil, err
-		}
-		references = append(references, resolved[0])
-	}
 	for _, id := range input.Attachments {
 		found := false
 		for _, item := range p.Attachments {
@@ -90,7 +41,7 @@ func (s *Projects) AddNote(projectID string, data []byte) (*Note, error) {
 			return nil, fail(http.StatusNotFound, "Note refers to a missing attachment.")
 		}
 	}
-	input.ID, input.Date, input.References = newID(), now(), references
+	input.ID, input.Date = newID(), now()
 	if input.Attachments == nil {
 		input.Attachments = []string{}
 	}

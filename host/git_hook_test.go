@@ -23,7 +23,7 @@ func TestThePushCheckTakesGamesAndRefusesTheRest(t *testing.T) {
 	other := commitFiles(t, repo, "refs/zirbel/other", "", map[string]string{"index.html": "<p>other</p>"}, "Other\n")
 	pageless := commitFiles(t, repo, "refs/zirbel/pageless", first, map[string]string{"other.html": "<p>"}, "No page\n")
 	refuse := func(update string, grant bool) string {
-		refused, err := refuseUpdate(repo, update, false, nil, grant)
+		refused, err := refuseUpdate(repo, update, nil, grant)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -130,7 +130,7 @@ func FuzzRefuseUpdate(f *testing.F) {
 	games := []string{treeOf(f, repo, first), treeOf(f, repo, next)}
 	refusedRef := ": Zirbel takes branches alone, named in lowercase letters, digits, - and _."
 	f.Fuzz(func(t *testing.T, update string, grant bool) {
-		refused, err := refuseUpdate(repo, update, false, nil, grant)
+		refused, err := refuseUpdate(repo, update, nil, grant)
 		// What packages/server/git-hook.ts refuses before it reads the repository.
 		fields := strings.Split(update, " ")
 		ref := "That ref"

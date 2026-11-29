@@ -154,7 +154,7 @@ func TestEverySaveIsACommitByWhoAsked(t *testing.T) {
 	}
 }
 
-func TestAScenePassesThroughGitWithItsAssets(t *testing.T) {
+func TestAGamesAssetsPassThroughGit(t *testing.T) {
 	store, err := NewProjects(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -164,16 +164,13 @@ func TestAScenePassesThroughGitWithItsAssets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scene := &Scene{ID: "meadow", Background: "#000000", Objects: []SceneObject{{ID: "fire", Kind: "campfire", Name: "Fire", X: 10, Y: 20, Size: 30, Color: "#ff0000"}}}
-	store.mu.Lock()
-	project, err := store.createRevision("Scene", initialRevision{scene: scene, template: "mosslight", label: "Initial scene"}, ownerIdent)
-	store.mu.Unlock()
+	project, err := store.CreateGame("Dots", &Game{HTML: "<canvas></canvas>", MaxPlayers: 1}, ownerIdent)
 	if err != nil {
 		t.Fatal(err)
 	}
 	staged, err := store.Submit(project.ID, []byte(`{"baseRevision":"`+project.Branches["main"]+`","branch":"main","label":"Add a dot","operations":[`+
-		`{"op":"addAsset","asset":{"id":"dot","name":"Dot","author":"Me","source":"https://example.org/dot.png","license":"CC0-1.0","credit":"","hash":"`+hash+`","media":"image/png"}},`+
-		`{"op":"background","color":"#112233"}]}`), ownerIdent, nil)
+		`{"op":"addAsset","asset":{"id":"dot","name":"Dot","author":"Me","source":"https://example.org/dot.png","license":"CC0-1.0","credit":"","hash":"`+hash+`","media":"image/png"}}]}`),
+		ownerIdent, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,10 +179,10 @@ func TestAScenePassesThroughGitWithItsAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := store.repository(project.ID)
-	if listed := strings.Join(paths(t, repo, applied.Revision.ID), " "); listed != ".zirbel/assets.json .zirbel/assets/"+hash+".png .zirbel/scene.json" {
+	if listed := strings.Join(paths(t, repo, applied.Revision.ID), " "); listed != ".zirbel/assets.json .zirbel/assets/"+hash+".png index.html" {
 		t.Errorf("the tree: %s", listed)
 	}
-	if revision := applied.Revision; revision.Scene.Background != "#112233" || len(revision.Assets) != 1 || revision.Assets[0].Hash != hash {
+	if revision := applied.Revision; revision.Game == nil || len(revision.Assets) != 1 || revision.Assets[0].Hash != hash {
 		t.Errorf("the revision: %+v", revision)
 	}
 	known, err := store.knownAssets(project.ID)

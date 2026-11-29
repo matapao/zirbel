@@ -141,7 +141,7 @@ func fetchSource(repo, address, ref string) (string, error) {
 
 // checkHead is the problem a commit's tree has as a game's head, as a push's
 // check reads it, or "".
-func (s *Projects) checkHead(repo, commit string, scene bool) (string, error) {
+func (s *Projects) checkHead(repo, commit string) (string, error) {
 	content, problems, err := s.history.read(repo, commit)
 	if err != nil {
 		return "", err
@@ -149,7 +149,7 @@ func (s *Projects) checkHead(repo, commit string, scene bool) (string, error) {
 	if len(problems) > 0 {
 		return problems[0], nil
 	}
-	if content.Game == nil && (!scene || content.Scene == nil) {
+	if content.Game == nil {
 		return "There is no index.html at its top: a game needs one.", nil
 	}
 	return "", nil
@@ -191,7 +191,7 @@ func (s *Projects) ImportGit(data []byte) (*Project, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	problem, err := s.checkHead(making, commit, false)
+	problem, err := s.checkHead(making, commit)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +250,7 @@ func (s *Projects) UpdateFromSource(projectID string, data []byte, author ident)
 	if err != nil {
 		return nil, err
 	}
-	problem, err := s.checkHead(repo, next, project.Template != "")
+	problem, err := s.checkHead(repo, next)
 	if err != nil {
 		return nil, err
 	}

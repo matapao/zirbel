@@ -67,13 +67,6 @@ func (s *Projects) submit(p *Project, request *Proposal, author ident) (*proposa
 	if err != nil {
 		return nil, err
 	}
-	if p.Template == "" {
-		for _, operation := range request.Operations {
-			if operation.Op != "writeGame" && operation.Op != "addAsset" && operation.Op != "removeAsset" {
-				return nil, fail(http.StatusUnprocessableEntity, "Edit the game source to change its objects or behavior.")
-			}
-		}
-	}
 	// Bounds what a proposal-only MCP grant can stage; it cannot move the head to reset this.
 	pending, err := s.proposals(p, request.Branch)
 	if err != nil {

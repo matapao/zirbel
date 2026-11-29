@@ -15,7 +15,7 @@ import (
 //
 // A revision's id is its commit's hash (AGENTS.md: The git store). A project lists its
 // history with only the branch heads in full: a revision without its content
-// has nil Assets, and JSON leaves its scene, game and assets out.
+// has nil Assets, and JSON leaves its game and assets out.
 type Revision struct {
 	ID           string
 	Parent       *string
@@ -23,7 +23,6 @@ type Revision struct {
 	Label        string
 	Date         string
 	Author       string
-	Scene        *Scene
 	Game         *Game
 	Assets       []Asset
 }
@@ -36,13 +35,12 @@ type revisionJSON struct {
 	Label        string   `json:"label"`
 	Date         string   `json:"date"`
 	Author       string   `json:"author,omitempty"`
-	Scene        *Scene   `json:"scene,omitempty"`
 	Game         *Game    `json:"game,omitempty"`
 	Assets       *[]Asset `json:"assets,omitempty"`
 }
 
 func (r Revision) MarshalJSON() ([]byte, error) {
-	out := revisionJSON{r.ID, r.Parent, r.RestoredFrom, r.Label, r.Date, r.Author, r.Scene, r.Game, nil}
+	out := revisionJSON{r.ID, r.Parent, r.RestoredFrom, r.Label, r.Date, r.Author, r.Game, nil}
 	if r.Assets != nil {
 		out.Assets = &r.Assets
 	}
@@ -54,7 +52,7 @@ func (r *Revision) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &in); err != nil {
 		return err
 	}
-	*r = Revision{in.ID, in.Parent, in.RestoredFrom, in.Label, in.Date, in.Author, in.Scene, in.Game, nil}
+	*r = Revision{in.ID, in.Parent, in.RestoredFrom, in.Label, in.Date, in.Author, in.Game, nil}
 	if in.Assets != nil {
 		r.Assets = *in.Assets
 		if r.Assets == nil {
@@ -65,7 +63,7 @@ func (r *Revision) UnmarshalJSON(data []byte) error {
 }
 
 // content is what a revision holds.
-func (r *Revision) content() Content { return Content{r.Scene, r.Game, r.Assets} }
+func (r *Revision) content() Content { return Content{r.Game, r.Assets} }
 
 type Attachment struct {
 	ID         string `json:"id"`
@@ -80,57 +78,15 @@ type Note struct {
 	Text         string          `json:"text"`
 	Date         string          `json:"date"`
 	Branch       string          `json:"branch"`
-	References   []Reference     `json:"references"`
 	Attachments  []string        `json:"attachments"`
 	Role         string          `json:"role,omitempty"`
 	Usage        json.RawMessage `json:"usage,omitempty"`
 	DesignPrompt string          `json:"designPrompt,omitempty"`
 }
-type Bounds struct {
-	X      float64 `json:"x"`
-	Y      float64 `json:"y"`
-	Width  float64 `json:"width"`
-	Height float64 `json:"height"`
-}
-
-// Reference is an instance or region reference; MarshalJSON writes only the
-// fields of its type, as the strict Zod union requires.
-type Reference struct {
-	Type     string        `json:"type"`
-	SceneID  string        `json:"sceneId"`
-	Revision string        `json:"revision"`
-	Object   *SceneObject  `json:"object,omitempty"`
-	Bounds   *Bounds       `json:"bounds,omitempty"`
-	Objects  []SceneObject `json:"objects,omitempty"`
-}
-
-func (r Reference) MarshalJSON() ([]byte, error) {
-	if r.Type == "instance" {
-		return jsJSON(struct {
-			Type     string       `json:"type"`
-			SceneID  string       `json:"sceneId"`
-			Revision string       `json:"revision"`
-			Object   *SceneObject `json:"object"`
-		}{r.Type, r.SceneID, r.Revision, r.Object})
-	}
-	objects := r.Objects
-	if objects == nil {
-		objects = []SceneObject{}
-	}
-	return jsJSON(struct {
-		Type     string        `json:"type"`
-		SceneID  string        `json:"sceneId"`
-		Revision string        `json:"revision"`
-		Bounds   *Bounds       `json:"bounds"`
-		Objects  []SceneObject `json:"objects"`
-	}{r.Type, r.SceneID, r.Revision, r.Bounds, objects})
-}
-
 type Project struct {
 	Version     int               `json:"version"`
 	ID          string            `json:"id"`
 	Title       string            `json:"title"`
-	Template    string            `json:"template,omitempty"`
 	Branches    map[string]string `json:"branches"`
 	Revisions   []Revision        `json:"revisions"`
 	Notes       []Note            `json:"notes"`
@@ -146,13 +102,10 @@ type gitSource struct {
 	Ref string `json:"ref,omitempty"`
 }
 type Operation struct {
-	Op      string                     `json:"op"`
-	Game    *Game                      `json:"game,omitempty"`
-	Object  *SceneObject               `json:"object,omitempty"`
-	ID      string                     `json:"id,omitempty"`
-	Changes map[string]json.RawMessage `json:"changes,omitempty"`
-	Color   string                     `json:"color,omitempty"`
-	Asset   *Asset                     `json:"asset,omitempty"`
+	Op    string `json:"op"`
+	Game  *Game  `json:"game,omitempty"`
+	ID    string `json:"id,omitempty"`
+	Asset *Asset `json:"asset,omitempty"`
 }
 type Proposal struct {
 	BaseRevision string      `json:"baseRevision"`
@@ -195,35 +148,6 @@ func normalizeSource(asset *Asset) {
 	}
 }
 
-// insideWorld is the refinement on a region reference's bounds in sceneReference.
-func insideWorld(reference Reference) error {
-	if b := reference.Bounds; b != nil && (b.X+b.Width > worldWidth || b.Y+b.Height > worldHeight) {
-		return fail(http.StatusBadRequest, "references.bounds · Invalid input")
-	}
-	return nil
-}
-func normalizeScene(scene *Scene) error {
-	if scene == nil {
-		return nil
-	}
-	if scene.Objects == nil {
-		scene.Objects = []SceneObject{}
-	}
-	seen := map[string]bool{}
-	for i := range scene.Objects {
-		object := &scene.Objects[i]
-		name, err := trimmed("scene.objects.name", object.Name, 80)
-		if err != nil {
-			return err
-		}
-		object.Name = name
-		if seen[object.ID] {
-			return fail(http.StatusBadRequest, "scene.objects · Object IDs must be unique.")
-		}
-		seen[object.ID] = true
-	}
-	return nil
-}
 func normalizeGame(game *Game) error {
 	if game == nil {
 		return nil
@@ -253,9 +177,7 @@ func normalizeProject(p *Project) error {
 		return err
 	}
 	p.Title = title
-	if p.Notes, err = normalizeNotes(p.Notes); err != nil {
-		return err
-	}
+	p.Notes = normalizeNotes(p.Notes)
 	if p.Attachments == nil {
 		p.Attachments = []Attachment{}
 	}
@@ -267,9 +189,6 @@ func normalizeProject(p *Project) error {
 		for j := range revision.Assets {
 			normalizeSource(&revision.Assets[j])
 		}
-		if err := normalizeScene(revision.Scene); err != nil {
-			return err
-		}
 		if err := normalizeGame(revision.Game); err != nil {
 			return err
 		}
@@ -278,23 +197,15 @@ func normalizeProject(p *Project) error {
 }
 
 // normalizeNotes applies what note.parse does beyond the JSON Schema.
-func normalizeNotes(notes []Note) ([]Note, error) {
+func normalizeNotes(notes []Note) []Note {
 	if notes == nil {
-		return []Note{}, nil
+		return []Note{}
 	}
 	for i := range notes {
 		note := &notes[i]
-		if note.References == nil {
-			note.References = []Reference{}
-		}
-		for _, reference := range note.References {
-			if err := insideWorld(reference); err != nil {
-				return nil, err
-			}
-		}
 		if note.Attachments == nil {
 			note.Attachments = []string{}
 		}
 	}
-	return notes, nil
+	return notes
 }

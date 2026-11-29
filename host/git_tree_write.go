@@ -108,13 +108,6 @@ func treeChanges(base []treeEntry, sha256 func(oid string) string, next Content,
 			remove(gameJSON)
 		}
 	}
-	if next.Scene != nil {
-		if err := writeJSON(sceneJSON, next.Scene); err != nil {
-			return nil, nil, err
-		}
-	} else {
-		remove(sceneJSON)
-	}
 	wanted := map[string]bool{}
 	for _, item := range next.Assets {
 		wanted[assetPath(item)] = true

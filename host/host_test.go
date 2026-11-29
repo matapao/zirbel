@@ -66,66 +66,6 @@ func TestSharedStateKeepsKeyOrderAndBounds(t *testing.T) {
 	}
 }
 
-func TestTessellateTurnsWinsAndBot(t *testing.T) {
-	game := newTessellate(false)
-	game.add("a")
-	game.add("b")
-	moves := []struct {
-		seat string
-		cell int
-		want string
-	}{{"b", 0, "Wait for your turn."}, {"a", 0, ""}, {"b", 0, "That tile is occupied."}, {"b", 3, ""}, {"a", 1, ""}, {"b", 4, ""}, {"a", 2, ""}}
-	for _, move := range moves {
-		action, _ := json.Marshal(map[string]any{"type": "place", "cell": move.cell})
-		if got := game.apply(move.seat, action); got != move.want {
-			t.Fatalf("%s at %d: %q, want %q", move.seat, move.cell, got, move.want)
-		}
-	}
-	if game.winner == nil || *game.winner != "a" || game.turn != nil {
-		t.Fatalf("winner %v turn %v", game.winner, game.turn)
-	}
-	if got := game.apply("a", json.RawMessage(`{"type":"reset"}`)); got != "" || game.winner != nil || *game.turn != "a" {
-		t.Fatalf("reset: %q", got)
-	}
-	if got := game.apply("a", json.RawMessage(`{"type":"place","cell":9}`)); got != "Choose an open tile." {
-		t.Fatalf("out of range: %q", got)
-	}
-
-	solo := newTessellate(true)
-	solo.add("a")
-	solo.apply("a", json.RawMessage(`{"type":"place","cell":0}`))
-	if solo.board[4] == nil || *solo.board[4] != "bot" || *solo.turn != "a" {
-		t.Fatal("the bot did not answer in the centre")
-	}
-}
-
-func TestMosslightMovesAndCollects(t *testing.T) {
-	game := newMosslight(&Scene{Objects: []SceneObject{
-		{ID: "spawn", Kind: "spawn", X: 100, Y: 100},
-		{ID: "gem", Kind: "crystal", X: 120, Y: 100},
-	}})
-	game.add("a")
-	if got := game.apply("a", json.RawMessage(`{"type":"move","x":2,"y":0}`)); got == "" {
-		t.Fatal("an out-of-range vector was accepted")
-	}
-	if got := game.apply("a", json.RawMessage(`{"type":"move","x":1,"y":0,"z":0}`)); got == "" {
-		t.Fatal("an extra field was accepted")
-	}
-	if got := game.apply("a", json.RawMessage(`{"type":"move","x":1,"y":0}`)); got != "" {
-		t.Fatal(got)
-	}
-	for range 5 {
-		game.tick(0.05)
-	}
-	if len(game.collected) != 1 || game.explorers[0].Score != 1 {
-		t.Fatalf("collected %v", game.collected)
-	}
-	game.suspend("a")
-	if game.tick(0.05) {
-		t.Fatal("a suspended explorer kept moving")
-	}
-}
-
 func fakeRelease(t *testing.T) (*Release, map[string]*webfiles.File) {
 	t.Helper()
 	data, runtime := fakeReleaseJSON()
@@ -323,21 +263,6 @@ func FuzzClientMessage(f *testing.F) {
 func TestReviewRegressions(t *testing.T) {
 	if got := scriptJSON(map[string]string{"a": "</script><script>alert(1)</script>"}); strings.Contains(got, "<") {
 		t.Fatalf("scriptJSON left a raw <: %s", got)
-	}
-
-	game := newMosslight(&Scene{})
-	game.add("a")
-	if game.apply("a", json.RawMessage(`{"type":"move","x":null,"y":null}`)) == "" {
-		t.Fatal("null movement was accepted")
-	}
-	tiles := newTessellate(false)
-	tiles.add("a")
-	tiles.add("b")
-	if tiles.apply("a", json.RawMessage(`{"type":"place","cell":null}`)) == "" {
-		t.Fatal("a null cell was accepted")
-	}
-	if got := tiles.apply("a", json.RawMessage(`{"type":"place","cell":4.0}`)); got != "" {
-		t.Fatalf("an integral float cell was refused: %q", got)
 	}
 
 	release, _ := fakeRelease(t)

@@ -22,10 +22,10 @@ var files embed.FS
 //go:embed mcp-tools.json
 var MCPTools []byte
 
-// MCPScene is the Scene app page that read_scene opens in MCP Apps clients.
+// MCPGame is the Game app page that read_game opens in MCP Apps clients.
 //
-//go:embed mcp-scene.html
-var MCPScene string
+//go:embed mcp-game.html
+var MCPGame string
 
 var (
 	once     sync.Once

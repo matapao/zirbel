@@ -163,6 +163,13 @@ func run() error {
 
 	hooks := ""
 	if projects != nil {
+		counts, err := projects.SetAsideOlderData()
+		if err != nil {
+			return err
+		}
+		for _, line := range setAsideLines(o.root, counts) {
+			fmt.Fprintln(os.Stderr, line)
+		}
 		migrated, err := projects.Migrate()
 		if err != nil {
 			return err

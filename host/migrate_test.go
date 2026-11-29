@@ -111,17 +111,20 @@ func TestABundleImportsAsCommitsAndExportsBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle, err := os.ReadFile(filepath.Join("..", "test", "fixtures", "hollow-crown.zirbel-project.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	// A game bundle an earlier Zirbel exported, whose note still has its references.
+	first := "00000000-0000-4000-8000-0000000000c1"
+	bundle := []byte(`{"project":{"version":1,"id":"00000000-0000-4000-8000-0000000000cc","title":"Hollow","branches":{"main":"` +
+		first + `"},"revisions":[{"id":"` + first + `","parent":null,"label":"Made","date":"2026-01-01T10:00:00.000Z",` +
+		`"game":{"html":"<p>hollow</p>","maxPlayers":2},"assets":[]}],"notes":[{"id":"00000000-0000-4000-8000-0000000000c2",` +
+		`"text":"Hi","date":"2026-01-01T10:00:00.000Z","branch":"main","references":[],"attachments":[]}],"attachments":[]},"assets":{}}`)
 	importer := newIdent("Importer", "owner@zirbel.invalid")
 	imported, err := store.Import(bundle, importer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	revision := mustHead(t, imported)
-	if !commitPattern.MatchString(revision.ID) || revision.Author != "Importer" || revision.Scene == nil || !imported.Imported {
+	if !commitPattern.MatchString(revision.ID) || revision.Author != "Importer" || revision.Game == nil || revision.Game.MaxPlayers != 2 ||
+		!imported.Imported {
 		t.Fatalf("the import: %+v", revision)
 	}
 	exported, err := store.Export(imported.ID)

@@ -36,16 +36,12 @@ func TestIdentsAndMessagesAreWrittenAsTheNodeHostWritesThem(t *testing.T) {
 }
 
 func TestJSONFilesAreJSONStringifyWithTwoSpaces(t *testing.T) {
-	scene := &Scene{ID: "s", Background: "#112233", Objects: []SceneObject{}}
-	data, err := jsonFile(scene)
+	flag := false
+	data, err := jsonFile(ownGame{MaxPlayers: 3, RegisterObjects: &flag})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "{\n  \"id\": \"s\",\n  \"background\": \"#112233\",\n  \"objects\": []\n}\n"; string(data) != want {
-		t.Errorf("scene.json:\n%s", data)
-	}
-	flag := false
-	if data, _ = jsonFile(ownGame{MaxPlayers: 3, RegisterObjects: &flag}); string(data) != "{\n  \"maxPlayers\": 3,\n  \"registerObjects\": false\n}\n" {
+	if string(data) != "{\n  \"maxPlayers\": 3,\n  \"registerObjects\": false\n}\n" {
 		t.Errorf("game.json:\n%s", data)
 	}
 	asset := Asset{ID: "a", Name: "<Dot> & ü", Author: "Me", Source: "https://example.org/a.png", License: "CC0-1.0", Hash: strings.Repeat("a", 64), Media: "image/png"}

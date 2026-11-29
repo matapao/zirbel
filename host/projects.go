@@ -95,7 +95,6 @@ type storedProject struct {
 	Version     int          `json:"version"`
 	ID          string       `json:"id"`
 	Title       string       `json:"title"`
-	Template    string       `json:"template,omitempty"`
 	Notes       []Note       `json:"notes"`
 	Attachments []Attachment `json:"attachments"`
 	Upstream    string       `json:"upstream,omitempty"`
@@ -105,9 +104,9 @@ type storedProject struct {
 
 // projectMeta is what a new project's file starts with besides its id.
 type projectMeta struct {
-	title, template, upstream string
-	imported                  bool
-	source                    *gitSource
+	title, upstream string
+	imported        bool
+	source          *gitSource
 }
 
 // Projects is the project store in <data>/projects, git, proposals, assets and media.
@@ -215,9 +214,7 @@ func normalizeStored(p *storedProject) error {
 		return err
 	}
 	p.Title = title
-	if p.Notes, err = normalizeNotes(p.Notes); err != nil {
-		return err
-	}
+	p.Notes = normalizeNotes(p.Notes)
 	if p.Attachments == nil {
 		p.Attachments = []Attachment{}
 	}
@@ -283,11 +280,11 @@ func (s *Projects) read(id string) (*Project, error) {
 			if err != nil {
 				return nil, err
 			}
-			meta.Scene, meta.Game, meta.Assets = content.Scene, content.Game, content.Assets
+			meta.Game, meta.Assets = content.Game, content.Assets
 		}
 		revisions = append(revisions, meta)
 	}
-	return &Project{Version: 1, ID: saved.ID, Title: saved.Title, Template: saved.Template, Branches: branches,
+	return &Project{Version: 1, ID: saved.ID, Title: saved.Title, Branches: branches,
 		Revisions: revisions, Notes: saved.Notes, Attachments: saved.Attachments, Upstream: saved.Upstream,
 		Imported: saved.Imported, Source: saved.Source}, nil
 }
@@ -309,7 +306,6 @@ func (s *Projects) Has(id string) bool {
 type ProjectSummary struct {
 	ID       string            `json:"id"`
 	Title    string            `json:"title"`
-	Template string            `json:"template,omitempty"`
 	Branches map[string]string `json:"branches"`
 }
 
@@ -330,7 +326,7 @@ func (s *Projects) Summaries() ([]ProjectSummary, error) {
 		if err != nil {
 			return nil, err
 		}
-		list = append(list, ProjectSummary{p.ID, p.Title, p.Template, branches})
+		list = append(list, ProjectSummary{p.ID, p.Title, branches})
 	}
 	return list, nil
 }

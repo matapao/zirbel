@@ -16,15 +16,13 @@ import (
 // A revision's tree, mirroring packages/core/git-tree.ts: the game's folder as
 // a client sees it after git clone (index.html and its files at the top, and
 // the game's own zirbel.json), with the host's own files under .zirbel/ (the
-// document's own fields, an older project's scene, imported assets), and
-// anything else kept as it is. readTree reads one into a revision's content
+// document's own fields, imported assets), and anything else kept as it is. readTree reads one into a revision's content
 // under the rules every host applies; treeChanges writes content over a base
 // tree, touching only what the host manages. The git store in AGENTS.md is the design.
 
-// Content is a revision's content: an older project's scene, the game, and the
-// imported assets, in the order the Node host writes them.
+// Content is a revision's content: the game, and the imported assets, in the
+// order the Node host writes them.
 type Content struct {
-	Scene  *Scene  `json:"scene,omitempty"`
 	Game   *Game   `json:"game,omitempty"`
 	Assets []Asset `json:"assets"`
 }
@@ -34,7 +32,6 @@ const treeEntries = 4 * maxGameFiles
 
 const (
 	gameJSON       = ".zirbel/game.json"
-	sceneJSON      = ".zirbel/scene.json"
 	assetsJSON     = ".zirbel/assets.json"
 	assetDirectory = ".zirbel/assets/"
 )
@@ -183,7 +180,7 @@ func readTree(entries []treeEntry, source treeSource) (Content, []string, error)
 	}
 	at := entriesAt(entries)
 	small := []string{}
-	for _, path := range []string{"index.html", "zirbel.json", gameJSON, sceneJSON, assetsJSON} {
+	for _, path := range []string{"index.html", "zirbel.json", gameJSON, assetsJSON} {
 		if entry, ok := at[path]; ok && regular(entry) {
 			small = append(small, entry.oid)
 		}
@@ -209,14 +206,6 @@ func readTree(entries []treeEntry, source treeSource) (Content, []string, error)
 			problems = append(problems, problem)
 		}
 		content.Game = game
-	}
-	if file, ok := of(sceneJSON); ok {
-		var scene Scene
-		if parsedJSON(file, "scene", &scene) && normalizeScene(&scene) == nil {
-			content.Scene = &scene
-		} else {
-			problems = append(problems, sceneJSON+" is not a scene Zirbel reads.")
-		}
 	}
 	if file, ok := of(assetsJSON); ok {
 		problem, list, err := readAssets(file, at, source)

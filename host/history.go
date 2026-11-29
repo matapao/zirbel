@@ -297,11 +297,6 @@ func checkAssets(found []foundAsset, bytes func([]string) (map[string][]byte, er
 // clone is a copy of content that shares nothing with it.
 func (c Content) clone() Content {
 	out := Content{Assets: append([]Asset{}, c.Assets...)}
-	if c.Scene != nil {
-		scene := *c.Scene
-		scene.Objects = append([]SceneObject{}, c.Scene.Objects...)
-		out.Scene = &scene
-	}
 	if c.Game != nil {
 		game := *c.Game
 		game.Files = maps.Clone(c.Game.Files) // nil stays nil

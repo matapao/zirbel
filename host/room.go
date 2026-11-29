@@ -49,7 +49,7 @@ func newRoom(release *Release, solo bool, access string, development bool) *Room
 	return &Room{
 		ID: hex.EncodeToString(randomBytes(6)), Session: hex.EncodeToString(randomBytes(6)), Invite: secret(), DocumentKey: secret(),
 		InviteExpires: now.Add(inviteLifetime), Release: release, Solo: solo, Access: access, Development: development, Started: now,
-		sim: newSimulation(release, solo), seats: map[string]*seat{}, pending: map[string]ticket{}, activity: now,
+		sim: newSimulation(release), seats: map[string]*seat{}, pending: map[string]ticket{}, activity: now,
 	}
 }
 func encode(value any) []byte {
@@ -318,10 +318,6 @@ func (r *Room) Message(id string, peer Peer, input clientMessage) {
 	if rejection := r.sim.apply(id, input.Action); rejection != "" {
 		peer.Send(errorMessage("invalid-action", rejection))
 		r.snapshot(s)
-		return
-	}
-	if _, ok := r.sim.(*tessellate); ok {
-		r.broadcast()
 	}
 }
 func (r *Room) Disconnected(id string, peer Peer) {

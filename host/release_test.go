@@ -14,7 +14,8 @@ import (
 var hexHash = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // A release file from outside (zirbel-host --import, the editor's import), as
-// ParseRelease and Verify check it: what they refuse is the client's mistake,
+// ParseRelease and Verify check it: what they refuse is the client's mistake (or
+// a release an earlier Zirbel made with scenes),
 // and what they take keeps every limit, names a file in the releases folder,
 // reads back the same from the bytes the host stores, and matches its hashes.
 func FuzzReleaseImport(f *testing.F) {
@@ -31,7 +32,7 @@ func FuzzReleaseImport(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		release, err := ParseRelease(data)
 		if err != nil {
-			if status(err) != http.StatusBadRequest {
+			if code := status(err); code != http.StatusBadRequest && (code != http.StatusUnprocessableEntity || !releaseWithScenes(data)) {
 				t.Fatalf("refused with %v, not a 400", err)
 			}
 			return
@@ -41,26 +42,16 @@ func FuzzReleaseImport(f *testing.F) {
 			(m.Players.Max > sharedPlayers && !isNet(m.Simulation)) {
 			t.Fatalf("a manifest past the limits: %+v", m)
 		}
-		if game := release.Game; game != nil {
-			_, page := game.Files["index.html"]
-			_, adapter := game.Files[game.Adapter]
-			if page || len(game.Files) > maxGameFiles || game.MaxPlayers < 1 || (game.MaxPlayers > sharedPlayers && !game.Net) ||
-				(game.Adapter != "" && (!game.Net || !adapter)) || contracts.Trim(game.HTML) == "" {
-				t.Fatalf("a game past the limits: %+v", game)
-			}
-			for path, hash := range game.Files {
-				if !isGameFilePath(path) || !hexHash.MatchString(hash) {
-					t.Fatalf("the game file %q (%q)", path, hash)
-				}
-			}
+		game := release.Game
+		_, page := game.Files["index.html"]
+		_, adapter := game.Files[game.Adapter]
+		if page || len(game.Files) > maxGameFiles || game.MaxPlayers < 1 || (game.MaxPlayers > sharedPlayers && !game.Net) ||
+			(game.Adapter != "" && (!game.Net || !adapter)) || contracts.Trim(game.HTML) == "" {
+			t.Fatalf("a game past the limits: %+v", game)
 		}
-		if release.Scene != nil {
-			seen := map[string]bool{}
-			for _, object := range release.Scene.Objects {
-				if seen[object.ID] {
-					t.Fatalf("the scene has object %q twice", object.ID)
-				}
-				seen[object.ID] = true
+		for path, hash := range game.Files {
+			if !isGameFilePath(path) || !hexHash.MatchString(hash) {
+				t.Fatalf("the game file %q (%q)", path, hash)
 			}
 		}
 		if path, err := (&Releases{dir: dir}).path(m.ReleaseID); err != nil || filepath.Dir(path) != dir {
@@ -76,11 +67,7 @@ func FuzzReleaseImport(f *testing.F) {
 			}
 			return
 		}
-		content := release.gameRaw
-		if len(content) == 0 {
-			content = release.SceneRaw
-		}
-		if digest(content) != release.sceneHash {
+		if digest(release.gameRaw) != release.sceneHash {
 			t.Fatal("verified with content that doesn't match its hash")
 		}
 		for name, file := range runtime {

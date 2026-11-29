@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -13,9 +12,8 @@ import (
 // packages/server/git-hook.ts, which git runs for every push before any ref
 // moves: each update must be to a branch named as an id, no deletion, a
 // fast-forward of a branch that exists (a project grant's push makes no new
-// one), and end at a commit whose tree holds a game a host can keep (a scene
-// project: a game or a scene), read under the rules every host applies
-// (git_tree.go). It reads the pushed objects in receive-pack's quarantine, so
+// one), and end at a commit whose tree holds a game a host can keep, read under
+// the rules every host applies (git_tree.go). It reads the pushed objects in receive-pack's quarantine, so
 // a refused push leaves nothing behind; the reason goes to stderr, which the
 // client shows. The git store in AGENTS.md is the design.
 
@@ -32,7 +30,7 @@ func quarantine() []string {
 
 // refuseUpdate says why an update can't be taken, or nothing when it can.
 // grant: a project grant pushes, which makes no branch.
-func refuseUpdate(repo, update string, scene bool, env []string, grant bool) (string, error) {
+func refuseUpdate(repo, update string, env []string, grant bool) (string, error) {
 	fields := strings.Split(update, " ")
 	ref := "That ref"
 	if len(fields) > 2 {
@@ -78,7 +76,7 @@ func refuseUpdate(repo, update string, scene bool, env []string, grant bool) (st
 	if len(problems) > 0 {
 		return branch + ": this isn’t a game Zirbel can keep. " + problems[0], nil
 	}
-	if content.Game == nil && (!scene || content.Scene == nil) {
+	if content.Game == nil {
 		return branch + ": there is no index.html at its top: a game needs one.", nil
 	}
 	return "", nil
@@ -91,18 +89,6 @@ func gitHook(input io.Reader) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// The project comes from the repository's directory name, the data directory from its parent's parent.
-	projectID := strings.TrimSuffix(filepath.Base(repo), ".git")
-	scene := false
-	if idPattern.MatchString(projectID) {
-		var stored struct {
-			Template any `json:"template"`
-		}
-		data, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(repo)), "projects", projectID+".json")) // #nosec G304 G703 -- the data directory's file for this repository
-		if err == nil && json.Unmarshal(data, &stored) == nil {
-			_, scene = stored.Template.(string)
-		}
-	}
 	data, err := io.ReadAll(input)
 	if err != nil {
 		return "", err
@@ -112,7 +98,7 @@ func gitHook(input io.Reader) (string, error) {
 		if update == "" {
 			continue
 		}
-		refused, err := refuseUpdate(repo, update, scene, env, grant)
+		refused, err := refuseUpdate(repo, update, env, grant)
 		if err != nil || refused != "" {
 			return refused, err
 		}

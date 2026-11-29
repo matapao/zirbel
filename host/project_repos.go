@@ -12,10 +12,8 @@ import (
 // a commit one of its branches reaches.
 
 type initialRevision struct {
-	scene    *Scene
 	game     *Game
 	assets   []Asset
-	template string
 	upstream string
 	label    string
 }
@@ -28,7 +26,7 @@ func (s *Projects) createRevision(title string, initial initialRevision, author 
 	if err != nil {
 		return nil, err
 	}
-	first := Content{Scene: initial.scene, Game: initial.game, Assets: initial.assets}
+	first := Content{Game: initial.game, Assets: initial.assets}
 	if first.Assets == nil {
 		first.Assets = []Asset{}
 	}
@@ -41,7 +39,7 @@ func (s *Projects) createRevision(title string, initial initialRevision, author 
 		stream.commit("refs/heads/main", commitSpec{author: author, time: seconds(), message: commitMessage(initial.label)}, changes)
 		_, err = stream.run(repo)
 		return hashes, err
-	}, projectMeta{title: name, template: initial.template, upstream: initial.upstream}, newID())
+	}, projectMeta{title: name, upstream: initial.upstream}, newID())
 }
 
 // createRepository makes a new project whose repository fill writes, made
@@ -72,7 +70,7 @@ func (s *Projects) adopt(making string, hashes [][2]string, meta projectMeta, id
 	if err := s.history.learn(repo, hashes); err != nil {
 		return nil, err
 	}
-	if err := s.save(&storedProject{Version: 2, ID: id, Title: meta.title, Template: meta.template, Notes: []Note{},
+	if err := s.save(&storedProject{Version: 2, ID: id, Title: meta.title, Notes: []Note{},
 		Attachments: []Attachment{}, Upstream: meta.upstream, Imported: meta.imported, Source: meta.source}); err != nil {
 		return nil, err
 	}
@@ -135,7 +133,7 @@ func (s *Projects) revision(projectID, revisionID string) (*Revision, error) {
 	if err != nil {
 		return nil, err
 	}
-	meta.Scene, meta.Game, meta.Assets = content.Scene, content.Game, content.Assets
+	meta.Game, meta.Assets = content.Game, content.Assets
 	return &meta, nil
 }
 

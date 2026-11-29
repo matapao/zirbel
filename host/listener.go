@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -208,14 +207,9 @@ func (l *Listener) serve(w http.ResponseWriter, r *http.Request) error {
 		}
 		info := struct {
 			summary
-			Scene           json.RawMessage `json:"scene,omitempty"`
-			RegisterObjects *bool           `json:"registerObjects,omitempty"`
-			GameURL         string          `json:"gameUrl,omitempty"`
-		}{summary: room.Summary(), Scene: room.Release.SceneRaw}
-		if game := room.Release.Game; game != nil {
-			info.RegisterObjects = game.RegisterObjects
-			info.GameURL = gamePath(room)
-		}
+			RegisterObjects *bool  `json:"registerObjects,omitempty"`
+			GameURL         string `json:"gameUrl"`
+		}{summary: room.Summary(), RegisterObjects: room.Release.Game.RegisterObjects, GameURL: gamePath(room)}
 		reply(w, http.StatusOK, info)
 		return nil
 	case route == "rooms" && r.Method == http.MethodPost && len(parts) == 1 && parts[0] == "reserve":

@@ -23,7 +23,7 @@ var embedded embed.FS
 // Fixed mirrors the runtime list in packages/core/releases.ts. Every file in
 // chunks/ is also part of the runtime, as in the Node host.
 var Fixed = []string{
-	"player.html", "player.js", "garden-3d.js", "garden-3d.js.LEGAL.txt", "player.css",
+	"player.html", "player.js", "player.css",
 	"game-sdk.js", "three.module.js", "three-license.txt", "zod-license.txt",
 }
 

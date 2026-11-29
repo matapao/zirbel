@@ -175,7 +175,6 @@ type exportedProject struct {
 	Version     int               `json:"version"`
 	ID          string            `json:"id"`
 	Title       string            `json:"title"`
-	Template    string            `json:"template,omitempty"`
 	Branches    map[string]string `json:"branches"`
 	Upstream    string            `json:"upstream,omitempty"`
 	Imported    bool              `json:"imported,omitempty"`
@@ -215,7 +214,7 @@ func (s *Projects) exportRevisions(p *Project) ([]Revision, error) {
 		if !ids[revision.RestoredFrom] {
 			revision.RestoredFrom = ""
 		}
-		revision.Scene, revision.Game, revision.Assets = content.Scene, content.Game, content.Assets
+		revision.Game, revision.Assets = content.Game, content.Assets
 		revisions = append(revisions, revision)
 		ids[revision.ID] = true
 	}
@@ -246,7 +245,7 @@ func (s *Projects) Export(projectID string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	bundle := exportedBundle{exportedProject{p.Version, p.ID, p.Title, p.Template, p.Branches, p.Upstream, p.Imported, revisions,
+	bundle := exportedBundle{exportedProject{p.Version, p.ID, p.Title, p.Branches, p.Upstream, p.Imported, revisions,
 		[]Note{}, []Attachment{}}, map[string]string{}}
 	data, err := jsJSON(bundle)
 	if err != nil {
@@ -263,8 +262,14 @@ func (s *Projects) Export(projectID string) ([]byte, error) {
 	return jsJSON(bundle)
 }
 
-// Import makes a new project from a bundle, its revisions as commits by who asked.
+// Import makes a new project from a bundle, its revisions as commits by who
+// asked. One made with scenes is refused, and its notes' references are dropped
+// (older_data.go).
 func (s *Projects) Import(data []byte, author ident) (*Project, error) {
+	data, err := currentBundle(data)
+	if err != nil {
+		return nil, err
+	}
 	var bundle projectBundle
 	if err := decodeContract("project-bundle", data, &bundle); err != nil {
 		return nil, err
@@ -278,9 +283,6 @@ func (s *Projects) Import(data []byte, author ident) (*Project, error) {
 	}
 	ids := map[string]bool{}
 	for _, revision := range source.Revisions {
-		if source.Template != "" && revision.Scene == nil && revision.Game == nil {
-			return nil, fail(http.StatusUnprocessableEntity, "The imported legacy revision is missing its scene.")
-		}
 		validParent := revision.Parent == nil
 		if len(ids) > 0 {
 			validParent = revision.Parent != nil && ids[*revision.Parent]
@@ -341,5 +343,5 @@ func (s *Projects) Import(data []byte, author ident) (*Project, error) {
 			_, err = updateRefs(repo, updates)
 		}
 		return hashes, err
-	}, projectMeta{title: source.Title, template: source.Template, upstream: source.Upstream, imported: true}, newID())
+	}, projectMeta{title: source.Title, upstream: source.Upstream, imported: true}, newID())
 }

@@ -50,7 +50,6 @@ type Manifest struct {
 	GameID         string            `json:"gameId"`
 	SourceRevision string            `json:"sourceRevision"`
 	Title          string            `json:"title"`
-	Template       string            `json:"template"` // empty for an authored game
 	Simulation     *string           `json:"simulation"`
 	Players        playerRange       `json:"players"`
 	Capabilities   []string          `json:"capabilities"`
@@ -60,27 +59,7 @@ type Manifest struct {
 }
 
 // Field order follows the Zod schemas in packages/sdk: JSON.stringify of a
-// parsed game or scene is what release hashes cover, and Go must match it.
-type SceneObject struct {
-	ID          string  `json:"id"`
-	Kind        string  `json:"kind"`
-	Name        string  `json:"name"`
-	X           float64 `json:"x"`
-	Y           float64 `json:"y"`
-	Size        float64 `json:"size"`
-	Color       string  `json:"color"`
-	Description *string `json:"description,omitempty"`
-	Health      *int    `json:"health,omitempty"`
-	Power       *int    `json:"power,omitempty"`
-	Requires    *string `json:"requires,omitempty"`
-}
-
-type Scene struct {
-	ID         string        `json:"id"`
-	Background string        `json:"background"`
-	Objects    []SceneObject `json:"objects"`
-}
-
+// parsed game is what release hashes cover, and Go must match it.
 type Game struct {
 	HTML            string            `json:"html"`
 	MaxPlayers      int               `json:"maxPlayers"`
@@ -91,12 +70,10 @@ type Game struct {
 	Files           map[string]string `json:"files,omitempty"` // a built game's files by path, beside index.html
 }
 
-// Release keeps the raw manifest and scene so responses carry them unchanged.
+// Release keeps the raw manifest and game so responses carry them unchanged.
 type Release struct {
 	Manifest    Manifest
 	ManifestRaw json.RawMessage
-	Scene       *Scene
-	SceneRaw    json.RawMessage
 	Game        *Game
 	gameRaw     json.RawMessage
 	sceneHash   string
@@ -107,7 +84,6 @@ type Release struct {
 
 type wireRelease struct {
 	Manifest  json.RawMessage   `json:"manifest"`
-	Scene     json.RawMessage   `json:"scene"`
 	Game      json.RawMessage   `json:"game"`
 	SceneHash string            `json:"sceneHash"`
 	Files     map[string]string `json:"files"`
@@ -125,8 +101,12 @@ func (e *HTTPError) Error() string { return e.Message }
 func fail(status int, message string) error { return &HTTPError{status, message} }
 
 // ParseRelease validates a release against contracts/release.schema.json and
-// the refinements that JSON Schema cannot express.
+// the refinements that JSON Schema cannot express. One made with scenes is
+// refused first (older_data.go).
 func ParseRelease(data []byte) (*Release, error) {
+	if releaseWithScenes(data) {
+		return nil, fail(http.StatusUnprocessableEntity, "This release was made with scenes, which Zirbel no longer plays.")
+	}
 	if err := checkContract("release", data); err != nil {
 		return nil, err
 	}
@@ -138,49 +118,32 @@ func ParseRelease(data []byte) (*Release, error) {
 	if err := json.Unmarshal(compact.Bytes(), &wire); err != nil {
 		return nil, fail(http.StatusBadRequest, "Invalid release.")
 	}
-	release := &Release{ManifestRaw: wire.Manifest, SceneRaw: wire.Scene, gameRaw: wire.Game,
+	release := &Release{ManifestRaw: wire.Manifest, gameRaw: wire.Game,
 		sceneHash: wire.SceneHash, files: wire.Files, Assets: wire.Assets, canonical: compact.Bytes()}
 	if err := json.Unmarshal(wire.Manifest, &release.Manifest); err != nil {
 		return nil, fail(http.StatusBadRequest, "Invalid release manifest.")
 	}
-	if len(wire.Scene) > 0 {
-		release.Scene = &Scene{}
-		if err := json.Unmarshal(wire.Scene, release.Scene); err != nil {
-			return nil, fail(http.StatusBadRequest, "Invalid scene.")
-		}
+	// The schema requires the game.
+	game := &Game{MaxPlayers: 1}
+	if err := json.Unmarshal(wire.Game, game); err != nil {
+		return nil, fail(http.StatusBadRequest, "Invalid game.")
 	}
-	if len(wire.Game) > 0 {
-		release.Game = &Game{MaxPlayers: 1}
-		if err := json.Unmarshal(wire.Game, release.Game); err != nil {
-			return nil, fail(http.StatusBadRequest, "Invalid game.")
-		}
-	}
+	release.Game = game
 	// The schema checks lengths, trims and URLs; these are Zod refinements.
-	if game := release.Game; game != nil {
-		if _, entry := game.Files["index.html"]; entry || len(game.Files) > maxGameFiles {
-			return nil, fail(http.StatusBadRequest, "game.files · Provide up to 1000 files besides index.html.")
-		}
-		if err := withinPlayers(game); err != nil {
-			return nil, err
-		}
-		if err := ownAdapter(game); err != nil {
-			return nil, err
-		}
+	if _, entry := game.Files["index.html"]; entry || len(game.Files) > maxGameFiles {
+		return nil, fail(http.StatusBadRequest, "game.files · Provide up to 1000 files besides index.html.")
+	}
+	if err := withinPlayers(game); err != nil {
+		return nil, err
+	}
+	if err := ownAdapter(game); err != nil {
+		return nil, err
 	}
 	if m := release.Manifest; m.Players.Min > m.Players.Max {
 		return nil, fail(http.StatusBadRequest, "manifest.players · min exceeds max")
 	}
 	if m := release.Manifest; m.Players.Max > sharedPlayers && !isNet(m.Simulation) {
 		return nil, fail(http.StatusBadRequest, "manifest.players.max · A release for more than 4 players needs net.")
-	}
-	if release.Scene != nil {
-		seen := map[string]bool{}
-		for _, object := range release.Scene.Objects {
-			if seen[object.ID] {
-				return nil, fail(http.StatusBadRequest, "scene.objects · Object IDs must be unique.")
-			}
-			seen[object.ID] = true
-		}
 	}
 	return release, nil
 }
@@ -191,31 +154,16 @@ type settings struct {
 	capabilities string
 }
 
-// templates mirrors packages/games/templates.ts.
-var templates = map[string]settings{
-	"blank":         {nil, 1, ""},
-	"mosslight":     {new("mosslight-v1"), 4, "multiplayer"},
-	"tessellate":    {new("tessellate-v1"), 2, "multiplayer"},
-	"lantern-quest": {nil, 1, "webgl"},
-	"orbit-garden":  {nil, 1, "webgl"},
-}
-
-// runtimeSettings mirrors runtimeSettings in packages/core/releases.ts: an
-// authored game declares its own players, a scene project runs its template.
-func runtimeSettings(template string, game *Game) (settings, error) {
-	if game != nil {
-		if game.Net {
-			return settings{new(netSimulation), game.MaxPlayers, "multiplayer"}, nil
-		}
-		if game.MaxPlayers > 1 {
-			return settings{new("shared-state-v1"), game.MaxPlayers, "multiplayer"}, nil
-		}
-		return settings{nil, game.MaxPlayers, ""}, nil
+// runtimeSettings mirrors runtimeSettings in packages/core/releases.ts: a game
+// declares its own players, and its netcode or shared state for several.
+func runtimeSettings(game *Game) settings {
+	if game.Net {
+		return settings{new(netSimulation), game.MaxPlayers, "multiplayer"}
 	}
-	if found, ok := templates[template]; ok {
-		return found, nil
+	if game.MaxPlayers > 1 {
+		return settings{new("shared-state-v1"), game.MaxPlayers, "multiplayer"}
 	}
-	return settings{}, fail(http.StatusUnprocessableEntity, "This project has no game source yet.")
+	return settings{nil, game.MaxPlayers, ""}
 }
 
 func digest(data []byte) string {
@@ -227,24 +175,14 @@ func digest(data []byte) string {
 // runtime build and every delivered asset must match.
 func Verify(release *Release, runtime map[string]*webfiles.File) error {
 	m := release.Manifest
-	if release.Game == nil && release.Scene == nil {
-		return fail(http.StatusUnprocessableEntity, "The release has no playable content.")
-	}
-	want, err := runtimeSettings(m.Template, release.Game)
-	if err != nil {
-		return err
-	}
+	want := runtimeSettings(release.Game)
 	if !sameSimulation(m.Simulation, want.simulation) || m.Players.Max != want.max || m.Players.Min != 1 ||
 		strings.Join(m.Capabilities, ",") != want.capabilities {
 		return fail(http.StatusUnprocessableEntity, "The package declares unsupported game capabilities.")
 	}
-	// The Node host hashes JSON.stringify of the parsed game or scene. Zirbel
-	// writes releases with JSON.stringify, so the compact bytes are the same.
-	content := release.gameRaw
-	if len(content) == 0 {
-		content = release.SceneRaw
-	}
-	if digest(content) != release.sceneHash {
+	// The Node host hashes JSON.stringify of the parsed game. Zirbel writes
+	// releases with JSON.stringify, so the compact bytes are the same.
+	if digest(release.gameRaw) != release.sceneHash {
 		return fail(http.StatusUnprocessableEntity, "The game content hash does not match.")
 	}
 	if len(release.files) != len(runtime) || len(m.Files) != len(runtime) {

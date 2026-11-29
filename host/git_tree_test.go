@@ -74,7 +74,6 @@ func TestATreeIsReadUnderTheRulesEveryHostApplies(t *testing.T) {
 			entry(gameJSON, "100644")}, map[string]string{"index.html": "<p>", gameJSON: `{"maxPlayers":8}`}),
 		".zirbel/game.json is not one Zirbel reads.": problem([]treeEntry{entry("index.html", "100644"), entry(gameJSON, "100644")},
 			map[string]string{"index.html": "<p>", gameJSON: `{"maxPlayers":2,"other":1}`}),
-		".zirbel/scene.json is not a scene Zirbel reads.": problem([]treeEntry{entry(sceneJSON, "100644")}, map[string]string{sceneJSON: "{}"}),
 		"The bytes of these assets are missing: A.": problem([]treeEntry{entry(assetsJSON, "100644")}, map[string]string{assetsJSON: `[{"id":"a",` +
 			`"name":"A","author":"A","source":"https://example.org/a","license":"CC0-1.0","credit":"","hash":"` + strings.Repeat("b", 64) +
 			`","media":"image/png"}]`}),
@@ -83,11 +82,13 @@ func TestATreeIsReadUnderTheRulesEveryHostApplies(t *testing.T) {
 			t.Errorf("said %q, want %q", got, want)
 		}
 	}
-	// What isn't the game's stays out of it; the game is index.html and its files, its page read as TextDecoder does.
+	// What isn't the game's stays out of it, an earlier Zirbel's .zirbel/scene.json too; the game is index.html and its
+	// files, its page read as TextDecoder does.
 	content, problems := readEntries(t, []treeEntry{entry("index.html", "100644"), entry("README.md", "100644"),
-		entry(".github/ci.yml", "100644"), entry("src/main.js", "100755")}, map[string]string{"index.html": "\uFEFF <p>x</p> "})
+		entry(".github/ci.yml", "100644"), entry("src/main.js", "100755"), entry(".zirbel/scene.json", "100644")},
+		map[string]string{"index.html": "\uFEFF <p>x</p> ", ".zirbel/scene.json": "{}"})
 	if len(problems) > 0 || content.Game == nil || content.Game.HTML != "<p>x</p>" || content.Game.MaxPlayers != 1 ||
-		len(content.Game.Files) != 1 || content.Game.Files["src/main.js"] != strings.Repeat("a", 64) || content.Scene != nil {
+		len(content.Game.Files) != 1 || content.Game.Files["src/main.js"] != strings.Repeat("a", 64) {
 		t.Errorf("the game: %+v %v", content.Game, problems)
 	}
 	// Players: zirbel.json describes a net game, and .zirbel/game.json the rest.

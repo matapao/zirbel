@@ -24,7 +24,6 @@ type manifestOut struct {
 	GameID         string            `json:"gameId"`
 	SourceRevision string            `json:"sourceRevision"`
 	Title          string            `json:"title"`
-	Template       string            `json:"template,omitempty"`
 	SDK            string            `json:"sdk"`
 	Protocol       int               `json:"protocol"`
 	Client         string            `json:"client"`
@@ -39,8 +38,7 @@ type manifestOut struct {
 
 type packaged struct {
 	Manifest  manifestOut       `json:"manifest"`
-	Game      *Game             `json:"game,omitempty"`
-	Scene     *Scene            `json:"scene,omitempty"`
+	Game      *Game             `json:"game"`
 	SceneHash string            `json:"sceneHash"`
 	Files     map[string]string `json:"files"`
 	Assets    map[string]string `json:"assets"`
@@ -94,9 +92,6 @@ func (e *Editor) source(projectID, branch, baseRevision string, draft bool, prop
 		}
 		// { ...base, ...preview }: what the staged commit holds over the head's.
 		preview := staged.Preview
-		if preview.Scene != nil {
-			revision.Scene = preview.Scene
-		}
 		if preview.Game != nil {
 			revision.Game = preview.Game
 		}
@@ -115,10 +110,10 @@ func (e *Editor) Package(projectID, branch, baseRevision string, permissions Per
 	if err != nil {
 		return nil, err
 	}
-	settings, err := runtimeSettings(p.Template, revision.Game)
-	if err != nil {
-		return nil, err
+	if revision.Game == nil {
+		return nil, fail(http.StatusUnprocessableEntity, "This project has no game source yet.")
 	}
+	settings := runtimeSettings(revision.Game)
 	credits := []credit{
 		{p.Title, "Project creator", "Original project content"},
 		{"Three.js", "Three.js authors", "MIT"},
@@ -133,15 +128,12 @@ func (e *Editor) Package(projectID, branch, baseRevision string, permissions Per
 		capabilities = strings.Split(settings.capabilities, ",")
 	}
 	content, _ := jsJSON(revision.Game)
-	if revision.Game == nil {
-		content, _ = jsJSON(revision.Scene)
-	}
 	release := packaged{
 		Manifest: manifestOut{Format: 1, ReleaseID: newID(), GameID: p.ID, SourceRevision: revision.ID, Title: p.Title,
-			Template: p.Template, SDK: "1.0.0", Protocol: protocolVersion, Client: "player.html", Simulation: settings.simulation,
+			SDK: "1.0.0", Protocol: protocolVersion, Client: "player.html", Simulation: settings.simulation,
 			Players: playerRange{1, settings.max}, Capabilities: capabilities, Permissions: permissions,
 			Assets: revision.Assets, Credits: credits, Files: hashes},
-		Game: revision.Game, Scene: revision.Scene, SceneHash: digest(content), Files: files, Assets: map[string]string{},
+		Game: revision.Game, SceneHash: digest(content), Files: files, Assets: map[string]string{},
 	}
 	delivered := revision.Assets
 	if !draft {
@@ -230,8 +222,7 @@ func (e *Editor) Remix(releaseID string, author ident) (*Project, error) {
 		}
 	}
 	return e.projects.createRevision(truncateUTF16(release.Manifest.Title+" remix", 80), initialRevision{
-		label: "Remixed release", template: release.Manifest.Template, game: release.Game, scene: release.Scene,
-		assets: release.Manifest.Assets, upstream: releaseID}, author)
+		label: "Remixed release", game: release.Game, assets: release.Manifest.Assets, upstream: releaseID}, author)
 }
 
 // ImportData imports a release sent to the editor API.

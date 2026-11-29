@@ -284,19 +284,19 @@ func (m *MCP) Handle(data []byte, credential string) (any, error) {
 	return reply, nil
 }
 
-// read is a resource's contents by its URI: a guide, or the Scene app page.
+// read is a resource's contents by its URI: a guide, or the Game app page.
 func (m *MCP) read(uri string) (map[string]string, bool) {
 	for _, guide := range m.guides {
 		if guide.URI == uri {
 			return map[string]string{"uri": uri, "mimeType": guide.MimeType, "text": guide.text}, true
 		}
 	}
-	var scene struct{ URI, MimeType string }
-	_ = json.Unmarshal(m.resource, &scene)
-	if uri != scene.URI {
+	var app struct{ URI, MimeType string }
+	_ = json.Unmarshal(m.resource, &app)
+	if uri != app.URI {
 		return nil, false
 	}
-	return map[string]string{"uri": uri, "mimeType": scene.MimeType, "text": contracts.MCPScene}, true
+	return map[string]string{"uri": uri, "mimeType": app.MimeType, "text": contracts.MCPGame}, true
 }
 
 func textResult(value any, isError bool) map[string]any {
@@ -370,8 +370,8 @@ func (m *MCP) run(g *grant, name string, raw json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return ProjectSummary{p.ID, p.Title, p.Template, p.Branches}, nil
-	case "read_scene":
+		return ProjectSummary{p.ID, p.Title, p.Branches}, nil
+	case "read_game":
 		args, err := strictArgs(raw, "branch")
 		if err != nil {
 			return nil, err
