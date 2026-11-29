@@ -9,6 +9,7 @@ import { z } from 'zod';
 import QRCode from 'qrcode';
 import { atomicWrite, newId, Projects, ZirbelError } from '../core/projects.ts';
 import { Releases } from '../core/releases.ts';
+import { setAsideLines } from '../core/older-data.ts';
 import { body, checkOrigin, fail, listen, refuseUpgrade, reply, requestUrl, secure, staticFile } from './http.ts';
 import { ChatRuns } from './chat-runs.ts';
 import { chatRequest, type ChatContext } from './chat-routes.ts';
@@ -165,7 +166,7 @@ async function start({
   }
 
   try {
-    projects.archiveLegacyPreviews();
+    for (const line of setAsideLines(root, projects.setAsideOlderData())) console.error(line);
     const migrated = projects.migrate();
     if (migrated)
       console.error(

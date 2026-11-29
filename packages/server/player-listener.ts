@@ -182,9 +182,8 @@ export async function playerListener(
           throw new ZirbelError(403, 'An invitation or current seat is required.');
         reply(response, {
           ...room.summary(),
-          scene: room.release.scene,
-          registerObjects: room.release.game?.registerObjects,
-          gameUrl: room.release.game ? gamePath(room) : undefined,
+          registerObjects: room.release.game.registerObjects,
+          gameUrl: gamePath(room),
         });
         return;
       }

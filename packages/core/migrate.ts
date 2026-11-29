@@ -120,19 +120,11 @@ export function migrateProject(projects: Projects, old: ProjectBundle) {
   projects.history.learn(repo, hashes);
   for (const proposal of rebased) projects.saveProposal(proposal);
 
-  const notes = old.notes.map((note) => ({
-    ...note,
-    references: note.references.map((reference) => ({
-      ...reference,
-      revision: commits.get(reference.revision) ?? reference.revision,
-    })),
-  }));
-  const { id, title, template, attachments, upstream, imported } = old;
+  const { id, title, notes, attachments, upstream, imported } = old;
   projects.save({
     version: 2,
     id,
     title,
-    ...(template ? { template } : {}),
     notes,
     attachments,
     ...(upstream ? { upstream } : {}),

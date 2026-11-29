@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { workspaceHistory, type Project, type Reference, type Revision } from '../sdk/contracts.ts';
+import { workspaceHistory, type Project, type Revision } from '../sdk/contracts.ts';
 import { chatControl } from '../sdk/chat-control.ts';
 import { SHARED_PLAYERS, type GameDocument, type RegisteredObject } from '../sdk/game.ts';
 import { head, ZirbelError, type Projects } from '../core/projects.ts';
@@ -82,7 +82,6 @@ export async function runHarnessChat(
   project: Project,
   base: Revision,
   request: Turn,
-  references: Reference[],
   options?: ProcessorRun,
 ): Promise<ChatReply & { task?: string }> {
   options?.signal?.throwIfAborted();
@@ -104,9 +103,7 @@ export async function runHarnessChat(
       assets: base.assets,
       registeredObjects: request.objects ?? [],
       markedIds: request.markedIds ?? [],
-      ...(project.template && !base.game ? { previousScene: base.scene } : {}),
     },
-    references,
     options,
     request.registerObjects,
   );
@@ -121,7 +118,7 @@ export async function runHarnessChat(
     );
   if (output.action !== 'reply') {
     const game = folderGame(projects, request.folder, output, base.game, request.registerObjects !== false);
-    if (output.action === 'create' && (base.game || base.scene)) {
+    if (output.action === 'create' && base.game) {
       const draft = startFromChat(projects, { title: output.title, game }, request.text, output.message, usage, [], by);
       return { ...draft, task: run.task };
     }
@@ -142,7 +139,6 @@ export async function runHarnessChat(
     text: output.message,
     branch: request.branch,
     role: 'assistant',
-    references: [],
     attachments: [],
     usage,
   });
@@ -165,7 +161,6 @@ export async function runWorkspaceChat(
     text,
     history.map(({ role, text }) => ({ role, text })),
     null,
-    [],
     options,
     registerObjects,
   );
@@ -199,7 +194,6 @@ async function askHarness(
   text: string,
   history: Array<{ role: string; text: string }>,
   game: Record<string, unknown> | null,
-  references: Reference[],
   options?: ProcessorRun,
   registerObjects = true,
 ) {
@@ -210,7 +204,6 @@ async function askHarness(
       message: text,
       game,
       registerObjects,
-      marked: references,
       recentConversation: history,
     });
   options?.signal?.throwIfAborted();

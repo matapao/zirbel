@@ -26,7 +26,6 @@ import {
   portableRelease,
   project,
   proposalInput,
-  scene,
   ServerMessage,
   spacesList,
   spacesMember,
@@ -38,7 +37,7 @@ import { gameDocument } from '../packages/sdk/game.ts';
 import { grantSchema, toolDescriptors } from '../packages/server/mcp.ts';
 import { readFileInput, writeFilesInput } from '../packages/server/mcp-files.ts';
 import { guideResources, instructions } from '../packages/server/mcp-guides.ts';
-import { sceneDocument, sceneResource } from '../packages/server/scene-app.ts';
+import { gameAppDocument, gameAppResource } from '../packages/server/game-app.ts';
 
 // Reserve is defined beside the player listener, which imports the editor's HTTP
 // helpers; restate it here rather than pull those in.
@@ -78,7 +77,6 @@ const schemas = {
   project,
   proposal: proposalInput,
   reserve,
-  scene,
   ...editor,
   'lobby-start': lobbyStart,
   'lobby-join': lobbyJoin,
@@ -136,12 +134,12 @@ for (const [name, schema] of Object.entries(schemas)) {
   generated['contracts/' + name + '.schema.json'] =
     JSON.stringify({ $id: 'https://zirbel.app/contracts/' + name + '.schema.json', ...json }, null, 2) + '\n';
 }
-// MCP: the orientation at initialize, the guides (their text is in the build), the advertised tools and the Scene app
+// MCP: the orientation at initialize, the guides (their text is in the build), the advertised tools and the Game app
 // page, served verbatim by every host.
 generated['contracts/mcp-tools.json'] =
-  JSON.stringify({ instructions, guides: guideResources, resource: sceneResource, tools: toolDescriptors }, null, 2) +
+  JSON.stringify({ instructions, guides: guideResources, resource: gameAppResource, tools: toolDescriptors }, null, 2) +
   '\n';
-generated['contracts/mcp-scene.html'] = sceneDocument;
+generated['contracts/mcp-game.html'] = gameAppDocument;
 
 const check = process.argv.includes('--check');
 let stale = false;

@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION, ServerMessage, type Manifest, type Scene, type SeatInfo } from './contracts.ts';
+import { PROTOCOL_VERSION, ServerMessage, type Manifest, type SeatInfo } from './contracts.ts';
 
 export type RoomInfo = {
   id: string;
@@ -7,7 +7,6 @@ export type RoomInfo = {
   development: boolean;
   gameUrl?: string;
   registerObjects?: boolean;
-  scene?: Scene;
   seats: SeatInfo[];
   /** A session's code, which others join it by from the lobby. */
   code?: string;

@@ -1,15 +1,7 @@
 // A room of the player service: its seats and the invitation and tickets that hold them, the simulation of a game
 // the host runs, and a net game's space, mirroring host/room.go. Rooms (rooms.ts) opens, lists and ends them.
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import {
-  legacyScene,
-  PROTOCOL_VERSION,
-  type ClientMessage,
-  type Release,
-  type SeatInfo,
-  type ServerMessage,
-} from '../sdk/contracts.ts';
-import { mosslight, tessellate, type Simulation } from '../games/simulations.ts';
+import { PROTOCOL_VERSION, type ClientMessage, type Release, type SeatInfo, type ServerMessage } from '../sdk/contracts.ts';
 import { boundedJson } from '../sdk/game.ts';
 import type { z } from 'zod';
 import { newId, ZirbelError } from './projects.ts';
@@ -41,6 +33,19 @@ const error = (code: Extract<ServerMessage, { type: 'error' }>['code'], message:
   message,
 });
 
+/** What a room runs for its game, called for its players' seats (host/simulations.go mirrors it). */
+type Simulation = {
+  add(seat: string): void;
+  remove(seat: string): void;
+  suspend(seat: string): void;
+  /** A rejection's message, or undefined when the action was taken. */
+  apply(seat: string, action: unknown): string | undefined;
+  /** Whether the state changed since the last tick. */
+  tick(dt: number): boolean;
+  snapshot(): z.core.util.JSONType;
+};
+
+/** shared-state-v1: each player's compact JSON state, which the room relays to every seat and never reads. */
 function sharedState(): Simulation {
   const states = new Map<string, z.core.util.JSONType>();
   let changed = false;
@@ -111,11 +116,7 @@ export class Room {
     this.development = development;
     this.code = code;
     this.startedBy = startedBy;
-    const kind = release.manifest.simulation;
-    if (kind === 'mosslight-v1') this.simulation = mosslight(legacyScene(release));
-    else if (kind === 'tessellate-v1') this.simulation = tessellate(solo);
-    else if (kind === 'shared-state-v1') this.simulation = sharedState();
-    else this.simulation = null;
+    this.simulation = release.manifest.simulation === 'shared-state-v1' ? sharedState() : null;
   }
 
   summary() {
@@ -272,9 +273,7 @@ export class Room {
     if (rejection) {
       peer.send(error('invalid-action', rejection));
       this.snapshot(seat);
-      return;
     }
-    if (this.release.manifest.simulation === 'tessellate-v1') this.broadcast();
   }
 
   disconnected(id: string, peer: Peer) {

@@ -9,16 +9,12 @@ import {
   asset,
   attachment,
   project,
-  scene,
-  sceneReference,
   type Asset,
   type Attachment,
   type FullRevision,
   type Note,
   type Project,
-  type Reference,
   type Revision,
-  type Template,
 } from '../sdk/contracts.ts';
 import { gameDocument, type GameDocument } from '../sdk/game.ts';
 import { ZirbelError } from './errors.ts';
@@ -38,10 +34,9 @@ import {
 } from './git.ts';
 import { ASSETS_JSON, commitMessage, treeChanges } from './git-tree.ts';
 import { History } from './history.ts';
-import { isLegacyPreview } from './legacy-previews.ts';
 import { migrateProject } from './migrate.ts';
 import { exportBundle, importBundle, withAssetFiles } from './bundles.ts';
-import { referencesFor } from './operations.ts';
+import { setAsideOlderData } from './older-data.ts';
 import {
   atomicWrite,
   newId,
@@ -95,9 +90,8 @@ export function assertCurrent(project: Pick<Project, 'branches' | 'revisions'>, 
   return current;
 }
 
-type Meta = Pick<Stored, 'title' | 'template' | 'upstream' | 'imported' | 'source'>;
+type Meta = Pick<Stored, 'title' | 'upstream' | 'imported' | 'source'>;
 const content = z.strictObject({
-  scene: scene.optional(),
   game: gameDocument.optional(),
   assets: z.array(asset).max(80),
 });
@@ -137,24 +131,15 @@ export class Projects {
 
   summaries() {
     return this.ids().map((projectId) => {
-      const { id, title, template } = this.stored(projectId);
-      return { id, title, template, branches: readBranches(this.repository(projectId)) };
+      const { id, title } = this.stored(projectId);
+      return { id, title, branches: readBranches(this.repository(projectId)) };
     });
   }
 
-  /** Moves aside the built-in starters nobody changed, before or after their migration. */
-  archiveLegacyPreviews() {
-    const withProposals = new Set(
-      readdirSync(join(this.root, 'proposals'))
-        .filter((file) => file.endsWith('.json'))
-        .map((file) => file.split('.')[0]),
-    );
-    for (const projectId of this.ids()) {
-      if (withProposals.has(projectId)) continue;
-      const raw = readData(this.path(projectId)) as { version?: unknown };
-      const found = raw.version === 1 ? project.safeParse(raw).data : this.read(projectId);
-      if (found && isLegacyPreview(found)) this.moveAside(projectId, join(this.root, 'archived-preview-projects'));
-    }
+  /** Sets aside what an earlier Zirbel made with scenes, and drops its notes' references (older-data.ts): how many
+   *  projects and releases it set aside. */
+  setAsideOlderData() {
+    return setAsideOlderData(this.root);
   }
 
   /** Makes every project still kept as a version-1 file a repository (migrate.ts). Says how many it migrated. */
@@ -182,7 +167,6 @@ export class Projects {
       version: _version,
       id,
       title,
-      template,
       notes,
       attachments,
       upstream,
@@ -200,7 +184,6 @@ export class Projects {
       version: 1,
       id,
       title,
-      ...(template ? { template } : {}),
       branches,
       revisions,
       notes,
@@ -249,18 +232,11 @@ export class Projects {
 
   createRevision(
     title: string,
-    initial: {
-      scene?: FullRevision['scene'];
-      game?: GameDocument | undefined;
-      assets: Asset[];
-      template?: Template | undefined;
-      upstream?: string;
-      label: string;
-    },
+    initial: { game?: GameDocument | undefined; assets: Asset[]; upstream?: string; label: string },
     author: Ident = OWNER,
   ) {
-    const { template, upstream } = initial;
-    const first = content.parse({ scene: initial.scene, game: initial.game, assets: initial.assets });
+    const { upstream } = initial;
+    const first = content.parse({ game: initial.game, assets: initial.assets });
     const name = titleSchema.parse(title);
     return this.createRepository(
       (repo) => {
@@ -276,7 +252,7 @@ export class Projects {
         stream.run(repo);
         return hashes;
       },
-      { title: name, ...(template ? { template } : {}), ...(upstream ? { upstream } : {}) },
+      { title: name, ...(upstream ? { upstream } : {}) },
     );
   }
 
@@ -388,25 +364,11 @@ export class Projects {
     const input = savedNote.parse(raw);
     const project = this.read(projectId);
     head(project, input.branch);
-    const references = input.references.map((reference) => {
-      let revision: FullRevision;
-      try {
-        revision = this.revision(projectId, reference.revision);
-      } catch {
-        throw new ZirbelError(404, 'Note refers to a missing revision.');
-      }
-      return referencesFor(revision, [reference])[0]!;
-    });
     if (input.attachments.some((id) => !project.attachments.some((item) => item.id === id)))
       throw new ZirbelError(404, 'Note refers to a missing attachment.');
-    const next: Note = { ...input, id: newId(), date: now(), references };
+    const next: Note = { ...input, id: newId(), date: now() };
     this.update(projectId, (current) => ({ ...current, notes: [...current.notes, next] }));
     return next;
-  }
-
-  select(projectId: string, branch: string, baseRevision: string, raw: unknown): Reference[] {
-    const current = assertCurrent(this.read(projectId), branch, baseRevision);
-    return referencesFor(current, z.array(sceneReference).max(32).parse(raw));
   }
 
   addMedia(projectId: string, metadata: Omit<Attachment, 'id'>, bytes: Buffer) {

@@ -8,7 +8,7 @@ import { atomicWrite, digest, head, newId, readData, safeId, ZirbelError, type P
 import { secret } from '../core/room.ts';
 import { guideResources, instructions } from './mcp-guides.ts';
 import { readFileInput, readGameFile, stageFiles, writeFilesInput } from './mcp-files.ts';
-import { sceneDocument, sceneResource } from './scene-app.ts';
+import { gameAppDocument, gameAppResource } from './game-app.ts';
 import type { Ident } from '../core/git.ts';
 import { grantAuthor } from './authors.ts';
 
@@ -49,16 +49,16 @@ const empty = z.strictObject({});
 const proposalId = z.strictObject({ proposalId: id });
 const tools = [
   tool('read_project', 'Read this project and its branch heads.', 'read', empty, (projects, projectId) => {
-    const { id, title, template, branches } = projects.read(projectId);
-    return { id, title, template, branches };
+    const { id, title, branches } = projects.read(projectId);
+    return { id, title, branches };
   }),
   tool(
-    'read_scene',
+    'read_game',
     'Read the game source, assets and exact revision.',
     'read',
     z.strictObject({ branch: id.default('main') }),
     (projects, projectId, args) => head(projects.read(projectId), args.branch),
-    sceneResource.uri,
+    gameAppResource.uri,
   ),
   tool('list_revisions', 'List revision metadata.', 'read', empty, (projects, projectId) =>
     projects.read(projectId).revisions.map(({ id, parent, restoredFrom, label, date, author }) => ({
@@ -116,7 +116,7 @@ const tools = [
   ),
   tool(
     'preview_proposal',
-    'Read the candidate scene for a staged proposal.',
+    'Read the candidate game for a staged proposal.',
     'read',
     proposalId,
     (projects, projectId, args) => projects.preview(projectId, args.proposalId),
@@ -130,8 +130,8 @@ const tools = [
 // read this from contracts/mcp-tools.json.
 export const toolDescriptors = tools.map(({ access, descriptor }) => ({ access, descriptor }));
 
-/** The scene document, when a URI names it. */
-const sceneText = (uri: unknown) => (uri === sceneResource.uri ? sceneDocument : undefined);
+/** The game app's document, when a URI names it. */
+const gameAppText = (uri: unknown) => (uri === gameAppResource.uri ? gameAppDocument : undefined);
 
 export class Mcp {
   private readonly projects: Projects;
@@ -219,13 +219,13 @@ export class Mcp {
       };
     }
     if (method === 'ping') return { ...response, result: {} };
-    if (method === 'resources/list') return { ...response, result: { resources: [...guideResources, sceneResource] } };
+    if (method === 'resources/list') return { ...response, result: { resources: [...guideResources, gameAppResource] } };
     if (method === 'resources/read') {
       const uri = params?.uri;
       const guide = guideResources.find((item) => item.uri === uri);
-      const text = guide ? this.guides.get(guide.uri) : sceneText(uri);
+      const text = guide ? this.guides.get(guide.uri) : gameAppText(uri);
       if (text === undefined) return { ...response, error: { code: -32002, message: 'Resource not found.' } };
-      const { mimeType } = guide ?? sceneResource;
+      const { mimeType } = guide ?? gameAppResource;
       return { ...response, result: { contents: [{ uri, mimeType, text }] } };
     }
     if (method === 'tools/list') {

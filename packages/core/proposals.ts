@@ -52,8 +52,6 @@ export function submitProposal(
   const request = (withFiles ? storedProposalInput : proposalInput).parse(input);
   const project = projects.read(projectId);
   const base = assertCurrent(project, request.branch, request.baseRevision);
-  if (!project.template && request.operations.some(({ op }) => !['writeGame', 'addAsset', 'removeAsset'].includes(op)))
-    throw new ZirbelError(422, 'Edit the game source to change its objects or behavior.');
   // Bounds what a proposal-only MCP grant can stage; it cannot move the head to reset this.
   if (projects.proposals(projectId, request.branch).length >= 50)
     throw new ZirbelError(429, 'Apply or discard pending proposals before staging more.');

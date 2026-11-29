@@ -20,11 +20,15 @@ const base64 = z
   .max(PORTABLE_FILE_LIMIT)
   .regex(/^[A-Za-z0-9+/]*={0,2}$/);
 
-// The body of POST /api/projects/import-game: a built folder, each file as base64.
+// The body of POST /api/projects/import-game: a built folder, each file as base64 by its path. Its hidden paths (a
+// segment starting with a dot, such as a repository's own folder or .DS_Store) are left out; the others must be game
+// paths.
 export const gameFolder = z.strictObject({
   title: z.string().trim().min(1).max(80).optional(),
-  files: z.record(gameFilePath, base64),
+  files: z.record(z.string().max(1024), base64),
 });
+const gameFiles = z.record(gameFilePath, base64);
+const hidden = (path: string) => path.split('/').some((segment) => segment.startsWith('.'));
 
 // A built folder can carry zirbel.json, the earlier Zirbel's description of a game. players.max above
 // 1 there says the game brings its own netcode: it plays in a space of the spaces kernel, with up to
@@ -61,8 +65,15 @@ export function describedGame(
   };
 }
 
+/** A new project from a built folder, and the hidden paths it left out (skipped, sorted), when there were any. */
 export function importGameFolder(projects: Projects, raw: unknown, author?: Ident) {
-  const { title, files } = gameFolder.parse(raw);
+  const folder = gameFolder.parse(raw);
+  const { title } = folder;
+  const paths = Object.keys(folder.files);
+  const skipped = paths.filter(hidden).sort();
+  const files = gameFiles.parse(
+    Object.fromEntries(paths.filter((path) => !hidden(path)).map((path) => [path, folder.files[path]])),
+  );
   const entry = files['index.html'];
   if (entry === undefined) throw new ZirbelError(422, 'A game folder needs an index.html at its top.');
   if (Object.keys(files).length > MAX_GAME_FILES + 1)
@@ -80,7 +91,7 @@ export function importGameFolder(projects: Projects, raw: unknown, author?: Iden
   for (const path of Object.keys(files).sort()) {
     if (path !== 'index.html') stored[path] = projects.storeAsset(Buffer.from(files[path]!, 'base64'));
   }
-  return projects.createRevision(
+  const project = projects.createRevision(
     title ?? 'Imported game',
     {
       game: { html, ...describedGame(files['zirbel.json'], (path) => Object.hasOwn(stored, path)), files: stored },
@@ -89,4 +100,5 @@ export function importGameFolder(projects: Projects, raw: unknown, author?: Iden
     },
     author,
   );
+  return skipped.length ? { ...project, skipped } : project;
 }

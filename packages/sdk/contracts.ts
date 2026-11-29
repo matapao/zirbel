@@ -5,45 +5,8 @@ import { z } from 'zod';
 export const SDK_VERSION = '1.0.0';
 export const PROTOCOL_VERSION = 1;
 export const PORTABLE_FILE_LIMIT = 48_000_000;
-export const WORLD = { width: 960, height: 600 };
 export const id = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,79}$/);
 export const hash = z.string().regex(/^[a-f0-9]{64}$/);
-const color = z.string().regex(/^#[a-fA-F0-9]{6}$/);
-const template = z.enum(['blank', 'mosslight', 'tessellate', 'orbit-garden', 'lantern-quest']);
-const objectKind = z.enum([
-  'tree',
-  'rock',
-  'crystal',
-  'campfire',
-  'cabin',
-  'water',
-  'bridge',
-  'spawn',
-  'placeholder',
-  'npc',
-  'enemy',
-]);
-export const sceneObject = z.strictObject({
-  id,
-  kind: objectKind,
-  name: z.string().trim().min(1).max(80),
-  x: z.number().min(0).max(WORLD.width),
-  y: z.number().min(0).max(WORLD.height),
-  size: z.number().min(8).max(340),
-  color,
-  description: z.string().max(2000).optional(),
-  health: z.number().int().min(1).max(100).optional(),
-  power: z.number().int().min(1).max(20).optional(),
-  requires: id.optional(),
-});
-export const scene = z.strictObject({
-  id,
-  background: color,
-  objects: z
-    .array(sceneObject)
-    .max(160)
-    .refine((objects) => new Set(objects.map((item) => item.id)).size === objects.length, 'Object IDs must be unique.'),
-});
 export const asset = z.strictObject({
   id,
   name: z.string().min(1).max(140),
@@ -57,40 +20,15 @@ export const asset = z.strictObject({
   hash,
   media: z.enum(['image/png', 'image/jpeg', 'image/webp']),
 });
-export const sceneReference = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('instance'), sceneId: id, revision: id, object: sceneObject }),
-  z.strictObject({
-    type: z.literal('region'),
-    sceneId: id,
-    revision: id,
-    bounds: z
-      .strictObject({
-        x: z.number().min(0).max(WORLD.width),
-        y: z.number().min(0).max(WORLD.height),
-        width: z.number().positive().max(WORLD.width),
-        height: z.number().positive().max(WORLD.height),
-      })
-      .refine((box) => box.x + box.width <= WORLD.width && box.y + box.height <= WORLD.height),
-    objects: z.array(sceneObject).max(160),
-  }),
-]);
-const change = sceneObject
-  .omit({ id: true, kind: true })
-  .partial()
-  .refine((changes) => Object.keys(changes).length > 0, 'Provide at least one property.');
-const sceneOperations = [
-  z.strictObject({ op: z.literal('add'), object: sceneObject }),
-  z.strictObject({ op: z.literal('update'), id, changes: change }),
-  z.strictObject({ op: z.literal('remove'), id }),
-  z.strictObject({ op: z.literal('background'), color }),
+// What a proposal may do: writeGame replaces the game with one document, never with files, which only arrive with
+// their bytes (an import, or a harness turn's own folder).
+const assetOperations = [
   z.strictObject({ op: z.literal('addAsset'), asset }),
   z.strictObject({ op: z.literal('removeAsset'), id }),
 ] as const;
-// What a proposal may do: writeGame replaces the game with one document, never with files, which only arrive with
-// their bytes (an import, or a harness turn's own folder).
 const operation = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('writeGame'), game: editableGame }),
-  ...sceneOperations,
+  ...assetOperations,
 ]);
 export const proposalInput = z.strictObject({
   baseRevision: id,
@@ -102,7 +40,7 @@ export const proposalInput = z.strictObject({
 // the editor itself stored by their hashes.
 const storedOperation = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('writeGame'), game: gameDocument }),
-  ...sceneOperations,
+  ...assetOperations,
 ]);
 export const storedProposalInput = proposalInput.extend({ operations: z.array(storedOperation).min(1).max(160) });
 // A revision in full. Its id is its commit's hash (AGENTS.md: The git store); author: who made it, as its commit names them.
@@ -113,7 +51,6 @@ const revision = z.strictObject({
   label: z.string().min(1).max(120),
   date: z.iso.datetime(),
   author: z.string().min(1).max(120).optional(),
-  scene: scene.optional(),
   game: gameDocument.optional(),
   assets: z.array(asset).max(80),
 });
@@ -153,7 +90,6 @@ export const note = z.strictObject({
   text: z.string().trim().min(1).max(4000),
   date: z.iso.datetime(),
   branch: id,
-  references: z.array(sceneReference).max(32),
   attachments: z.array(id).max(12),
   role: z.enum(['creator', 'assistant']).optional(),
   usage: chatUsage.optional(),
@@ -183,7 +119,6 @@ export const project = z.strictObject({
   version: z.literal(1),
   id,
   title: z.string().trim().min(1).max(80),
-  template: template.optional(),
   branches: z.record(id, id),
   revisions: z.array(revision).min(1),
   notes: z.array(note),
@@ -200,16 +135,15 @@ const manifest = z
     releaseId: id,
     gameId: id,
     sourceRevision: id,
-    template: template.optional(),
     title: z.string().min(1).max(80),
     sdk: z.literal(SDK_VERSION),
     protocol: z.literal(PROTOCOL_VERSION),
     client: z.literal('player.html'),
-    simulation: z.enum(['mosslight-v1', 'tessellate-v1', 'shared-state-v1', 'net-v2']).nullable(),
+    simulation: z.enum(['shared-state-v1', 'net-v2']).nullable(),
     players: z
       .strictObject({ min: z.number().int().min(1), max: z.number().int().min(1).max(NET_PLAYERS) })
       .refine((players) => players.min <= players.max),
-    capabilities: z.array(z.enum(['multiplayer', 'webgl'])).max(2),
+    capabilities: z.array(z.enum(['multiplayer'])).max(1),
     permissions: distribution,
     assets: z.array(asset).max(80),
     credits: z.array(z.strictObject({ name: z.string(), credit: z.string(), license: z.string() })).max(90),
@@ -219,10 +153,10 @@ const manifest = z
     message: 'A release for more than 4 players needs net.',
     path: ['players', 'max'],
   });
+// sceneHash is the SHA-256 of JSON.stringify(game), named as the release format has always named it.
 export const portableRelease = z.strictObject({
   manifest,
-  scene: scene.optional(),
-  game: gameDocument.optional(),
+  game: gameDocument,
   sceneHash: hash,
   files: z.record(filename, z.string()),
   assets: z.record(hash, z.string()),
@@ -439,21 +373,13 @@ export const frontHeaders = z.object({
   'x-forwarded-for': z.string().regex(/^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f:.]{2,45}(?:%[\w.-]{1,32})?)$/),
 });
 
-export type SceneObject = z.infer<typeof sceneObject>;
-export type Scene = z.infer<typeof scene>;
-export function legacyScene(value: { scene?: Scene | undefined }) {
-  if (!value.scene) throw new Error('This legacy project has no scene.');
-  return value.scene;
-}
-export type Template = z.infer<typeof template>;
 export type Asset = z.infer<typeof asset>;
 export type Attachment = z.infer<typeof attachment>;
-export type Reference = z.infer<typeof sceneReference>;
 export type ChatUsage = z.infer<typeof chatUsage>;
 export type Note = z.infer<typeof note>;
 export type ActivityEntry = z.infer<typeof activityEntry>;
 export type Operation = z.infer<typeof storedOperation>;
-/** A revision as a project lists it: only a branch's head carries its content (scene, game, assets). */
+/** A revision as a project lists it: only a branch's head carries its content (game, assets). */
 export type Revision = Omit<z.infer<typeof revision>, 'assets'> & { assets?: Asset[] };
 /** A revision with its content. */
 export type FullRevision = z.infer<typeof revision>;

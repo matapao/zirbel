@@ -1,10 +1,10 @@
 // A revision's tree: the game's folder as a client sees it after git clone (index.html and its files at the top, and
-// the game's own zirbel.json), with the host's own files under .zirbel/ (the document's own fields, an older project's
-// scene, imported assets), and anything else kept as it is. readTree reads one into a revision's content under the
+// the game's own zirbel.json), with the host's own files under .zirbel/ (the document's own fields, imported assets),
+// and anything else kept as it is. readTree reads one into a revision's content under the
 // rules every host applies; treeChanges writes content over a base tree, touching only what the host manages.
 // The git store in AGENTS.md is the design; the Go host follows it.
 import { z } from 'zod';
-import { asset, PORTABLE_FILE_LIMIT, scene, type Asset, type Scene } from '../sdk/contracts.ts';
+import { asset, PORTABLE_FILE_LIMIT, type Asset } from '../sdk/contracts.ts';
 import {
   gameDocument,
   gameFilePath,
@@ -16,8 +16,8 @@ import {
 import { describedGame, GAME_BYTES } from './game-files.ts';
 import { blobId, identName, type CommitInfo, type Entry, type FastImport } from './git.ts';
 
-/** A revision's content: an older project's scene, the game, and the imported assets. */
-export type Content = { scene?: Scene | undefined; game?: GameDocument | undefined; assets: Asset[] };
+/** A revision's content: the game, and the imported assets. */
+export type Content = { game?: GameDocument | undefined; assets: Asset[] };
 /** A revision as history lists it. */
 export type RevisionMeta = {
   id: string;
@@ -31,7 +31,6 @@ export type RevisionMeta = {
 /** Entries a tree may hold before it is plainly not a game. */
 export const TREE_ENTRIES = 4 * MAX_GAME_FILES;
 const GAME_JSON = '.zirbel/game.json';
-const SCENE_JSON = '.zirbel/scene.json';
 export const ASSETS_JSON = '.zirbel/assets.json';
 const ASSET_DIRECTORY = '.zirbel/assets/';
 const EXTENSIONS: Record<Asset['media'], string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
@@ -95,7 +94,7 @@ export function readTree(entries: Entry[], source: TreeSource): { content: Conte
     return { content, problems: ['It is larger than ' + PORTABLE_FILE_LIMIT / 1e6 + ' MB.'] };
   const problems: string[] = [];
   const at = new Map(entries.map((entry) => [entry.path, entry]));
-  const small = ['index.html', 'zirbel.json', GAME_JSON, SCENE_JSON, ASSETS_JSON]
+  const small = ['index.html', 'zirbel.json', GAME_JSON, ASSETS_JSON]
     .map((path) => at.get(path))
     .filter(regular);
   const bytes = source.bytes(small.map(({ oid }) => oid));
@@ -108,12 +107,6 @@ export function readTree(entries: Entry[], source: TreeSource): { content: Conte
   if (regular(index)) {
     const game = readGame(entries, index, of, source, problems);
     if (game) content.game = game;
-  }
-  const sceneFile = of(SCENE_JSON);
-  if (sceneFile) {
-    const found = parsed(scene, sceneFile);
-    if (found) content.scene = found;
-    else problems.push(SCENE_JSON + ' is not a scene Zirbel reads.');
   }
   const assetsFile = of(ASSETS_JSON);
   if (assetsFile) {
@@ -132,7 +125,6 @@ export function readTree(entries: Entry[], source: TreeSource): { content: Conte
   }
   return {
     content: {
-      ...(content.scene ? { scene: content.scene } : {}),
       ...(content.game ? { game: content.game } : {}),
       assets: content.assets,
     },
@@ -250,8 +242,6 @@ export function treeChanges(
     if (own) write(GAME_JSON, json(own));
     else remove(GAME_JSON);
   }
-  if (next.scene) write(SCENE_JSON, json(next.scene));
-  else remove(SCENE_JSON);
   const wanted = new Map(next.assets.map((item) => [assetPath(item), item]));
   for (const { path } of base) if (path.startsWith(ASSET_DIRECTORY) && !wanted.has(path)) remove(path);
   for (const [path, item] of wanted) if (!at.has(path)) write(path, read(item.hash));

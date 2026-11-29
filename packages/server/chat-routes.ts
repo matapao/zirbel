@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { ThreadView } from '../sdk/chat-stream.ts';
 import { id, workspaceHistory, type Asset } from '../sdk/contracts.ts';
 import { objectRegistry, type GameDocument } from '../sdk/game.ts';
-import { head, newId, safeId, ZirbelError, type Projects } from '../core/projects.ts';
+import { assertCurrent, newId, safeId, ZirbelError, type Projects } from '../core/projects.ts';
 import type { ActivityStore } from './activity-log.ts';
 import { streamTurn, type ChatRuns } from './chat-runs.ts';
 import { runHarnessChat, runWorkspaceChat } from './harness-chat.ts';
@@ -67,7 +67,6 @@ const workspaceInput = z.strictObject({
 });
 const promptInput = z.object({ branch: id.default('main'), baseRevision: id }).extend({
   text,
-  references: z.array(z.unknown()).max(32).default([]),
   attachments: z.array(id).max(12).default([]),
   proposalId: id.optional(),
   provider: processorId,
@@ -200,10 +199,9 @@ export async function projectChat(
   const method = request.method;
   if (action === 'prompt' && method === 'POST' && !tail) {
     const input = promptInput.parse(await body(request));
-    if (input.attachments.length) throw new ZirbelError(422, 'Harness chat accepts text and marked references.');
-    const references = projects.select(projectId, input.branch, input.baseRevision, input.references);
+    if (input.attachments.length) throw new ZirbelError(422, 'Harness chat accepts text and marked objects.');
     const project = projects.read(projectId);
-    const base = head(project, input.branch);
+    const base = assertCurrent(project, input.branch, input.baseRevision);
     const key = projectThread(projectId, input.branch);
     if (chat.running(key))
       throw new ZirbelError(409, 'A turn is already running in this thread. Stop it, or wait for it to end.');
@@ -213,7 +211,6 @@ export async function projectChat(
       text: input.text,
       branch: input.branch,
       role: 'creator',
-      references,
       attachments: [],
     });
     const turn = chat.start(key, { name, text: input.text, note }, async (run, turn) => {
@@ -227,7 +224,7 @@ export async function projectChat(
           toolsFor(ctx, project.title, base.game, base.assets),
           run.signal,
           (harness, folder) =>
-            runHarnessChat(harness, input.provider, projects, project, base, { ...input, folder, author }, references, {
+            runHarnessChat(harness, input.provider, projects, project, base, { ...input, folder, author }, {
               ...run,
               selection: input.modelSettings,
             }),

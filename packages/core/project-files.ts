@@ -42,7 +42,6 @@ export const storedProject = z.strictObject({
   version: z.literal(2),
   id,
   title: titleSchema,
-  template: project.shape.template,
   notes: z.array(note),
   attachments: z.array(attachment),
   upstream: id.optional(),

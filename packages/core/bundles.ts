@@ -8,6 +8,7 @@ import { updateRefs, type Ident } from './git.ts';
 import { revisionMeta } from './git-tree.ts';
 import { logCommits } from './history.ts';
 import { writeRevisions } from './migrate.ts';
+import { currentBundle } from './older-data.ts';
 import { projectBundle, type Projects } from './projects.ts';
 
 function checkDeliveryRights(asset: Asset) {
@@ -100,7 +101,7 @@ export function exportBundle(projects: Projects, projectId: string) {
   const revisions: FullRevision[] = [];
   for (const info of logCommits(repo, [...new Set(Object.values(accepted.branches))]).reverse()) {
     const { id, parent, restoredFrom, label, date, author } = revisionMeta(info);
-    const { scene, game, assets } = projects.history.content(repo, info.id);
+    const { game, assets } = projects.history.content(repo, info.id);
     // A bundle's history has one root: a second root of an imported history follows the revision before it.
     const kept = parent && ids.has(parent) ? parent : (revisions.at(-1)?.id ?? null);
     revisions.push({
@@ -110,7 +111,6 @@ export function exportBundle(projects: Projects, projectId: string) {
       label,
       date,
       author,
-      ...(scene ? { scene } : {}),
       ...(game ? { game } : {}),
       assets,
     });
@@ -126,12 +126,10 @@ export function exportBundle(projects: Projects, projectId: string) {
 
 /** A new project from a bundle, its revisions as commits. */
 export function importBundle(projects: Projects, raw: unknown, author?: Ident) {
-  const bundle = projectBundle.parse(raw);
+  const bundle = projectBundle.parse(currentBundle(raw));
   const source = bundle.project;
   const ids = new Set<string>();
   for (const revision of source.revisions) {
-    if (source.template && !revision.scene && !revision.game)
-      throw new ZirbelError(422, 'The imported legacy revision is missing its scene.');
     const validParent =
       ids.size === 0 ? revision.parent === null : revision.parent !== null && ids.has(revision.parent);
     if (ids.has(revision.id) || !validParent || (revision.restoredFrom && !ids.has(revision.restoredFrom)))
@@ -152,7 +150,7 @@ export function importBundle(projects: Projects, raw: unknown, author?: Ident) {
   if (Object.keys(bundle.assets).length !== assets.size)
     throw new ZirbelError(422, 'The package contains undeclared assets.');
   for (const bytes of assets.values()) projects.storeAsset(bytes);
-  const { title, template, upstream } = source;
+  const { title, upstream } = source;
   return projects.createRepository(
     (repo) => {
       const { commits, hashes } = writeRevisions(repo, source.revisions, (hash) => projects.readAsset(hash), author);
@@ -165,6 +163,6 @@ export function importBundle(projects: Projects, raw: unknown, author?: Ident) {
       );
       return hashes;
     },
-    { title, ...(template ? { template } : {}), ...(upstream ? { upstream } : {}), imported: true },
+    { title, ...(upstream ? { upstream } : {}), imported: true },
   );
 }

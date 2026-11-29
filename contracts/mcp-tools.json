@@ -48,8 +48,8 @@
     }
   ],
   "resource": {
-    "uri": "ui://zirbel/scene",
-    "name": "Scene",
+    "uri": "ui://zirbel/game",
+    "name": "Game",
     "mimeType": "text/html;profile=mcp-app"
   },
   "tools": [
@@ -79,7 +79,7 @@
     {
       "access": "read",
       "descriptor": {
-        "name": "read_scene",
+        "name": "read_game",
         "description": "Read the game source, assets and exact revision.",
         "annotations": {
           "readOnlyHint": true
@@ -98,7 +98,7 @@
         },
         "_meta": {
           "ui": {
-            "resourceUri": "ui://zirbel/scene",
+            "resourceUri": "ui://zirbel/game",
             "visibility": [
               "model",
               "app"
@@ -361,200 +361,6 @@
                         "properties": {
                           "op": {
                             "type": "string",
-                            "const": "add"
-                          },
-                          "object": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$"
-                              },
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "tree",
-                                  "rock",
-                                  "crystal",
-                                  "campfire",
-                                  "cabin",
-                                  "water",
-                                  "bridge",
-                                  "spawn",
-                                  "placeholder",
-                                  "npc",
-                                  "enemy"
-                                ]
-                              },
-                              "name": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 80
-                              },
-                              "x": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 960
-                              },
-                              "y": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 600
-                              },
-                              "size": {
-                                "type": "number",
-                                "minimum": 8,
-                                "maximum": 340
-                              },
-                              "color": {
-                                "type": "string",
-                                "pattern": "^#[a-fA-F0-9]{6}$"
-                              },
-                              "description": {
-                                "type": "string",
-                                "maxLength": 2000
-                              },
-                              "health": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 100
-                              },
-                              "power": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 20
-                              },
-                              "requires": {
-                                "type": "string",
-                                "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "kind",
-                              "name",
-                              "x",
-                              "y",
-                              "size",
-                              "color"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "required": [
-                          "op",
-                          "object"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "op": {
-                            "type": "string",
-                            "const": "update"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$"
-                          },
-                          "changes": {
-                            "type": "object",
-                            "properties": {
-                              "name": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 80
-                              },
-                              "x": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 960
-                              },
-                              "y": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 600
-                              },
-                              "size": {
-                                "type": "number",
-                                "minimum": 8,
-                                "maximum": 340
-                              },
-                              "color": {
-                                "type": "string",
-                                "pattern": "^#[a-fA-F0-9]{6}$"
-                              },
-                              "description": {
-                                "type": "string",
-                                "maxLength": 2000
-                              },
-                              "health": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 100
-                              },
-                              "power": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 20
-                              },
-                              "requires": {
-                                "type": "string",
-                                "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$"
-                              }
-                            },
-                            "additionalProperties": false
-                          }
-                        },
-                        "required": [
-                          "op",
-                          "id",
-                          "changes"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "op": {
-                            "type": "string",
-                            "const": "remove"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$"
-                          }
-                        },
-                        "required": [
-                          "op",
-                          "id"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "op": {
-                            "type": "string",
-                            "const": "background"
-                          },
-                          "color": {
-                            "type": "string",
-                            "pattern": "^#[a-fA-F0-9]{6}$"
-                          }
-                        },
-                        "required": [
-                          "op",
-                          "color"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "op": {
-                            "type": "string",
                             "const": "addAsset"
                           },
                           "asset": {
@@ -673,7 +479,7 @@
       "access": "read",
       "descriptor": {
         "name": "preview_proposal",
-        "description": "Read the candidate scene for a staged proposal.",
+        "description": "Read the candidate game for a staged proposal.",
         "annotations": {
           "readOnlyHint": true
         },

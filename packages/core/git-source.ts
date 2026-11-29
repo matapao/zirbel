@@ -151,10 +151,10 @@ async function fetchSource(repo: string, url: string, ref?: string) {
 }
 
 /** Problems a commit's tree has as a game's head, as a push's check reads them: the first, or none. */
-function checkHead(projects: Projects, repo: string, commit: string, scene = false) {
+function checkHead(projects: Projects, repo: string, commit: string) {
   const { content, problems } = projects.history.read(repo, commit);
   if (problems.length) return problems[0]!;
-  if (!content.game && !(scene && content.scene)) return 'There is no index.html at its top: a game needs one.';
+  if (!content.game) return 'There is no index.html at its top: a game needs one.';
   return undefined;
 }
 
@@ -221,7 +221,7 @@ export async function updateFromSource(projects: Projects, projectId: string, ra
     }
     next = commitTree(repo, tree!, [current.id, fetched], author, now(), commitMessage('Update from source'));
   }
-  const problem = checkHead(projects, repo, next, Boolean(project.template));
+  const problem = checkHead(projects, repo, next);
   if (problem) throw new ZirbelError(422, 'The updated game isn’t one Zirbel can keep. ' + problem);
   projects.advance(projectId, branch, current.id, next);
   return { updated: true, project: projects.read(projectId) };
