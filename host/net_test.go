@@ -29,11 +29,11 @@ func TestABuiltFolderForSeveralPlayersImportsAsANetGame(t *testing.T) {
 			files["zirbel.json"] = encoded(*manifest)
 		}
 		data, _ := json.Marshal(map[string]any{"title": "Derby", "files": files})
-		project, err := store.ImportGameFolder(data, ownerIdent)
+		imported, err := store.ImportGameFolder(data, ownerIdent)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return project
+		return imported.Project
 	}
 	game := func(manifest *string) *Game {
 		t.Helper()

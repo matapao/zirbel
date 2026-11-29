@@ -34,7 +34,7 @@ func TestAGameNamesItsKeysInZirbelJSON(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		revision, err := head(project, "main")
+		revision, err := head(project.Project, "main")
 		if err != nil || revision.Game == nil {
 			t.Fatal("no game", err)
 		}

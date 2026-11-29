@@ -21,11 +21,11 @@ func TestANetGameNamesItsAdapterInZirbelJSON(t *testing.T) {
 		files := map[string]string{"index.html": encoded("<!doctype html><canvas></canvas>"), "net/adapter.js": encoded("export {}"),
 			"net/adapter.mjs": encoded("export {}"), "models/hero.glb": encoded("glTF"), "zirbel.json": encoded(manifest)}
 		data, _ := json.Marshal(map[string]any{"files": files})
-		project, err := store.ImportGameFolder(data, ownerIdent)
+		imported, err := store.ImportGameFolder(data, ownerIdent)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return project
+		return imported.Project
 	}
 	game := func(manifest string) *Game {
 		t.Helper()

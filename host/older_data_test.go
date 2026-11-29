@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,7 +14,7 @@ import (
 
 // What an earlier Zirbel kept with scenes goes aside at start, as
 // packages/core/older-data.ts sets it aside; a bundle or a release made with
-// scenes is refused.
+// scenes is refused, and a game folder's hidden paths are left out.
 
 func writeData(t *testing.T, path, text string) {
 	t.Helper()
@@ -132,5 +134,48 @@ func TestBundlesAndReleasesMadeWithScenesAreRefused(t *testing.T) {
 	}
 	if _, err := ParseRelease(bytes.Replace(release, []byte(`"game":`), []byte(`"other":`), 1)); status(err) != http.StatusBadRequest {
 		t.Errorf("a release without its game: %v", err)
+	}
+}
+
+func TestAGameFolderLeavesOutItsHiddenPaths(t *testing.T) {
+	store, err := NewProjects(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	encode := func(text string) string { return base64.StdEncoding.EncodeToString([]byte(text)) }
+	files := map[string]string{"index.html": encode("<canvas></canvas>"), "main.js": encode("1"), ".DS_Store": encode("x"),
+		".git/config": encode("x"), "assets/.cache/a.js": encode("x"), "assets/.env": encode("x")}
+	data, _ := json.Marshal(map[string]any{"title": "Hidden", "files": files})
+	imported, err := store.ImportGameFolder(data, ownerIdent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(imported.Skipped, " ") != ".DS_Store .git/config assets/.cache/a.js assets/.env" {
+		t.Errorf("skipped %v", imported.Skipped)
+	}
+	revision := mustHead(t, imported.Project)
+	if revision.Game == nil || len(revision.Game.Files) != 1 || revision.Game.Files["main.js"] == "" {
+		t.Errorf("the game: %+v", revision.Game)
+	}
+	answer, _ := jsJSON(imported)
+	if !bytes.HasSuffix(answer, []byte(`,"skipped":[".DS_Store",".git/config","assets/.cache/a.js","assets/.env"]}`)) {
+		t.Errorf("the answer: %s", answer)
+	}
+	// Without hidden paths the answer is the project alone; a path that isn't hidden must be a game path.
+	data, _ = json.Marshal(map[string]any{"files": map[string]string{"index.html": encode("<p>")}})
+	if plain, err := store.ImportGameFolder(data, ownerIdent); err != nil || len(plain.Skipped) != 0 {
+		t.Errorf("a folder without hidden paths: %+v %v", plain, err)
+	} else if answer, _ := jsJSON(plain); bytes.Contains(answer, []byte("skipped")) {
+		t.Errorf("the answer named skipped paths: %s", answer)
+	}
+	for _, path := range []string{"bad file.exe", "a/b.unknown"} {
+		data, _ = json.Marshal(map[string]any{"files": map[string]string{"index.html": encode("<p>"), path: encode("x")}})
+		if _, err := store.ImportGameFolder(data, ownerIdent); status(err) != http.StatusBadRequest {
+			t.Errorf("%s: %v", path, err)
+		}
+	}
+	data, _ = json.Marshal(map[string]any{"files": map[string]string{".hidden/index.html": encode("<p>")}})
+	if _, err := store.ImportGameFolder(data, ownerIdent); status(err) != http.StatusUnprocessableEntity {
+		t.Errorf("a folder whose index.html is hidden: %v", err)
 	}
 }

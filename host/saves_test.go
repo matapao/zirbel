@@ -69,7 +69,7 @@ func TestEverySaveIsACommitByWhoAsked(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := store.repository(project.ID)
-	first := mustHead(t, project)
+	first := mustHead(t, project.Project)
 	if !commitPattern.MatchString(first.ID) || first.Author != "Ada x" || first.Game.MaxPlayers != 8 || !first.Game.Net ||
 		strings.Join(paths(t, repo, first.ID), " ") != "index.html net/adapter.mjs zirbel.json" {
 		t.Fatalf("the import: %+v %v", first, paths(t, repo, first.ID))

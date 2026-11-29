@@ -164,14 +164,42 @@ func gameFileBytes(hash string, encoded map[string]string) ([]byte, error) {
 	return bytes, nil
 }
 
-// ImportGameFolder mirrors importGameFolder in packages/core/game-files.ts.
-func (s *Projects) ImportGameFolder(data []byte, author ident) (*Project, error) {
+// importedGame is the answer to a game folder's import: the new project, and
+// the hidden paths it left out, when there were any.
+type importedGame struct {
+	*Project
+	Skipped []string `json:"skipped,omitempty"`
+}
+
+// hiddenPath is whether a path of a folder is hidden: a segment of it starts
+// with a dot, such as a repository's own folder or .DS_Store.
+func hiddenPath(path string) bool {
+	for segment := range strings.SplitSeq(path, "/") {
+		if strings.HasPrefix(segment, ".") {
+			return true
+		}
+	}
+	return false
+}
+
+// ImportGameFolder mirrors importGameFolder in packages/core/game-files.ts: a
+// built folder's hidden paths are left out, and the others must be game paths.
+func (s *Projects) ImportGameFolder(data []byte, author ident) (*importedGame, error) {
 	var input struct {
 		Title *string           `json:"title"`
 		Files map[string]string `json:"files"`
 	}
 	if err := decodeContract("game-folder", data, &input); err != nil {
 		return nil, err
+	}
+	skipped := []string{}
+	for _, name := range sortedKeys(input.Files) {
+		if hiddenPath(name) {
+			skipped = append(skipped, name)
+			delete(input.Files, name)
+		} else if !isGameFilePath(name) {
+			return nil, fail(http.StatusBadRequest, "files · Invalid key in record")
+		}
 	}
 	if _, ok := input.Files["index.html"]; !ok {
 		return nil, fail(http.StatusUnprocessableEntity, "A game folder needs an index.html at its top.")
@@ -213,5 +241,9 @@ func (s *Projects) ImportGameFolder(data []byte, author ident) (*Project, error)
 	players, adapter := describedGame(manifest, described, stored)
 	game := &Game{HTML: html, MaxPlayers: players, Net: players > 1, Adapter: adapter, Controls: describedControls(manifest, described),
 		Files: stored}
-	return s.createRevision(title, initialRevision{game: game, assets: []Asset{}, label: "Imported game folder"}, author)
+	project, err := s.createRevision(title, initialRevision{game: game, assets: []Asset{}, label: "Imported game folder"}, author)
+	if err != nil {
+		return nil, err
+	}
+	return &importedGame{project, skipped}, nil
 }
