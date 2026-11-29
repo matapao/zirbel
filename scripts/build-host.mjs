@@ -9,8 +9,6 @@ import { gzipSync, constants } from 'node:zlib';
 const runtime = [
   'player.html',
   'player.js',
-  'garden-3d.js',
-  'garden-3d.js.LEGAL.txt',
   'player.css',
   'game-sdk.js',
   'three.module.js',

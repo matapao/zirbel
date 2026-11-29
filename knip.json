@@ -4,12 +4,12 @@
     ".": {
       "entry": [
         "packages/server/cli.ts",
-        "packages/web/{workspace,player,game-sdk,garden-3d,lobby,tv,pad}.ts",
+        "packages/web/{workspace,player,game-sdk,lobby,tv,pad}.ts",
         "test/*.{ts,mjs}"
       ],
       "ignore": ["deps/**"],
       "project": ["packages/**/*.ts", "scripts/**/*.mjs", "test/**/*.{ts,mjs}"],
-      "ignoreDependencies": ["@openai/codex-sdk"],
+      "ignoreDependencies": ["@openai/codex-sdk", "three"],
       "ignoreBinaries": ["go", "ruff", "rundll32.exe", "xdg-open"]
     },
     "desktop": {

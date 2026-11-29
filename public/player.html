@@ -23,7 +23,6 @@
         <form id="join-form" hidden>
           <p class="eyebrow">ZIRBEL · PRIVATE ROOM</p>
           <h1 id="lobby-title"></h1>
-          <p id="lobby-description"></p>
           <label
             >Display name <input name="name" maxlength="24" required placeholder="Explorer" autocomplete="nickname"
           /></label>
@@ -39,29 +38,7 @@
         <p id="message" role="status">Opening the game…</p>
         <a id="to-lobby" href="/" hidden>Back to the lobby</a>
       </section>
-      <section class="game" id="game" hidden>
-        <canvas id="view" width="960" height="600" aria-label="Game view"></canvas>
-        <div id="board" hidden aria-label="Tessellate board"></div>
-        <div id="touch" aria-label="Movement controls" hidden>
-          <button type="button" aria-label="Move up" data-key="ArrowUp">↑</button>
-          <button type="button" aria-label="Move left" data-key="ArrowLeft">←</button>
-          <button type="button" aria-label="Move down" data-key="ArrowDown">↓</button>
-          <button type="button" aria-label="Move right" data-key="ArrowRight">→</button>
-        </div>
-        <section id="quest-panel" aria-label="Quest" hidden>
-          <p id="quest-message" role="status"></p>
-          <div id="quest-controls">
-            <button id="interact" type="button">Interact (E)</button>
-            <button id="attack" type="button" hidden>Attack</button>
-            <button id="guard" type="button" hidden>Guard</button>
-            <button id="restart-quest" type="button" hidden>Try again</button>
-          </div>
-        </section>
-        <footer>
-          <span id="instructions"></span><strong id="score" role="status"></strong
-          ><button id="reset" type="button" hidden>New round</button>
-        </footer>
-      </section>
+      <section class="game" id="game" hidden></section>
       <section id="tv-pad" class="tv-pad" aria-labelledby="tv-pad-title" hidden>
         <h1 id="tv-pad-title">Your game is on the TV</h1>
         <p>This page is its controller now.</p>

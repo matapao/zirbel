@@ -1,16 +1,10 @@
-// The player page: a room's game for one seat (a built-in game drawn here, or an authored one in its frame:
-// player-frame.ts), its lobby and join form, a net game's space, its controllers and Show on TV.
-import { legacyScene, type SeatInfo } from '../sdk/contracts.ts';
+// The player page: a room's game for one seat, in its sandboxed frame (player-frame.ts), its lobby and join form, a net
+// game's space, its controllers and Show on TV.
+import type { SeatInfo } from '../sdk/contracts.ts';
 import { RoomClient, fetchRoom, type RoomInfo } from '../sdk/client.ts';
-import { mossState, tileState } from '../games/simulations.ts';
-import { templates } from '../games/templates.ts';
-import { drawScene } from './scene.ts';
 import { screenControllers, type Controllers } from './controllers.ts';
 import { fromTv, TV_PAGE } from './tv-return.ts';
-import { buildBoard, renderBoard } from './player-board.ts';
 import { gameFrame } from './player-frame.ts';
-import { controls, keys, motion } from './player-keys.ts';
-import { lanternQuest } from './player-quest.ts';
 import { handOver, joinSpace, spaceLink, type PageSpace, type Role } from './player-space.ts';
 
 function byId<T extends HTMLElement>(id: string) {
@@ -27,20 +21,12 @@ const soloMessage = byId('message');
 const lobby = byId('lobby');
 const game = byId('game');
 const form = byId<HTMLFormElement>('join-form');
-const canvas = byId<HTMLCanvasElement>('view');
-const board = byId('board');
-const score = byId('score');
 const error = byId('error');
-const reset = byId<HTMLButtonElement>('reset');
 const connection = byId('connection');
 let info: RoomInfo;
 let client: RoomClient | undefined;
 let seat: SeatInfo | undefined;
-let moss: ReturnType<typeof mossState.parse> | undefined;
-let tile: ReturnType<typeof tileState.parse> | undefined;
 let seats: SeatInfo[] = [];
-let frame = 0;
-let disposeGarden: (() => void) | undefined;
 let ready = false;
 // The seat's own credential, which Show on TV hands to the box's screen, and the page's controllers once its game starts.
 let seatCredential: string | undefined;
@@ -49,7 +35,6 @@ let controllers: Controllers | undefined;
 // TV gave its member to the TV.
 let space: PageSpace | undefined;
 let handedOver = false;
-const quest = lanternQuest({ byId, canvas, score });
 
 function saved() {
   try {
@@ -65,48 +50,6 @@ function remember(credential?: string) {
   } catch {
     /* Sessions can still play when browser storage is disabled. */
   }
-}
-
-function move(key: string, down: boolean) {
-  if (
-    !controls.includes(key) ||
-    (!quest.playing() && info?.manifest.template !== 'mosslight') ||
-    seat?.role !== 'player'
-  )
-    return;
-  if (keys.has(key) === down) return;
-  if (down) keys.add(key);
-  else keys.delete(key);
-  movement();
-}
-
-function movement() {
-  if (!quest.playing()) client?.send({ type: 'move', ...motion() });
-}
-
-window.addEventListener('keydown', (event) => {
-  const key = event.key.toLowerCase();
-  if (key === 'e' && !event.repeat) quest.interact();
-  if (!game.hidden && controls.includes(key)) {
-    event.preventDefault();
-    move(key, true);
-  }
-});
-window.addEventListener('keyup', (event) => move(event.key.toLowerCase(), false));
-window.addEventListener('blur', () => {
-  if (keys.size) {
-    keys.clear();
-    movement();
-  }
-});
-for (const button of document.querySelectorAll<HTMLButtonElement>('#touch button')) {
-  const key = button.dataset.key!.toLowerCase();
-  button.addEventListener('pointerdown', (event) => {
-    button.setPointerCapture(event.pointerId);
-    move(key, true);
-  });
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    button.addEventListener(name, () => move(key, false));
 }
 
 byId('full').addEventListener('click', () => {
@@ -198,7 +141,6 @@ function leaveRoom(message = 'You left the room.') {
   showLobby(message);
 }
 byId('leave').addEventListener('click', () => leaveRoom());
-reset.addEventListener('click', () => client?.send({ type: 'reset' }));
 
 const authored = gameFrame({
   room,
@@ -212,11 +154,6 @@ const authored = gameFrame({
 
 function showLobby(message = '') {
   authored.close();
-  keys.clear();
-  cancelAnimationFrame(frame);
-  disposeGarden?.();
-  disposeGarden = undefined;
-  quest.stop();
   ready = false;
   game.hidden = true;
   lobby.hidden = false;
@@ -227,13 +164,8 @@ function showLobby(message = '') {
   byId('leave').hidden = true;
 }
 
-/** The board as the room last had it, once a state has come. */
-function showBoard() {
-  if (tile) renderBoard({ board, score, reset }, tile, seats, seat);
-}
-
-async function showGame() {
-  if (ready) return;
+function showGame() {
+  if (ready || !info.gameUrl) return;
   ready = true;
   lobby.hidden = true;
   game.hidden = false;
@@ -241,58 +173,8 @@ async function showGame() {
   // In the editor the game fills its pane, without the player's own title bar.
   if (info.solo && window.parent !== window && new URLSearchParams(location.search).has('preview'))
     document.body.dataset.preview = '';
-  if (info.gameUrl) {
-    canvas.hidden = true;
-    game.querySelector('footer')!.hidden = true;
-    startControllers();
-    authored.open(game, info.gameUrl);
-    return;
-  }
-  switch (info.manifest.template) {
-    case 'tessellate':
-      canvas.hidden = true;
-      board.hidden = false;
-      board.style.setProperty('--board-surface', legacyScene(info).background);
-      byId('instructions').textContent = 'Connect three tiles in a line.';
-      buildBoard(board, (cell) => client?.send({ type: 'place', cell }));
-      showBoard();
-      break;
-    case 'lantern-quest':
-      await quest.show(legacyScene(info));
-      break;
-    case 'orbit-garden': {
-      byId('instructions').textContent = 'Drag to orbit · scroll to zoom';
-      try {
-        const { showGarden } = await import('./garden-3d.ts');
-        disposeGarden = showGarden(canvas, legacyScene(info));
-      } catch {
-        const ctx = canvas.getContext('2d');
-        if (ctx) drawScene(ctx, legacyScene(info));
-        score.textContent = '3D rendering is unavailable on this device.';
-      }
-      break;
-    }
-    default: {
-      const hasSimulation = info.manifest.template === 'mosslight';
-      byId('touch').hidden = !hasSimulation || seat?.role === 'spectator';
-      const movementTip = matchMedia('(pointer: coarse)').matches ? 'Use the arrows' : 'Move with WASD or arrow keys';
-      byId('instructions').textContent = hasSimulation
-        ? movementTip + ' · gather the valley lights'
-        : 'Local scene preview';
-      const ctx = canvas.getContext('2d')!;
-      function render(time: number) {
-        drawScene(ctx, legacyScene(info), {
-          time,
-          blank: !hasSimulation,
-          collected: new Set(moss?.collected),
-          explorers: hasSimulation ? (moss?.explorers ?? []) : undefined,
-          currentSeat: seat?.id,
-        });
-        frame = requestAnimationFrame(render);
-      }
-      frame = requestAnimationFrame(render);
-    }
-  }
+  startControllers();
+  authored.open(game, info.gameUrl);
 }
 
 const ENDED: Record<string, string> = {
@@ -332,7 +214,7 @@ async function enterSpace(asked?: { name: string; role: Role }) {
     form.hidden = true;
   });
   connection.textContent = '';
-  void showGame();
+  showGame();
 }
 
 function connect(credential: string) {
@@ -347,30 +229,13 @@ function connect(credential: string) {
           seatCredential = message.resume;
           remember(message.resume);
           error.textContent = '';
-          if (keys.size) movement();
           authored.update();
-          void showGame();
+          showGame();
           break;
-        case 'snapshot': {
+        case 'snapshot':
           seats = message.seats;
-          if (info.gameUrl) {
-            authored.states(message.state);
-            break;
-          }
-          const mossUpdate = mossState.safeParse(message.state);
-          if (mossUpdate.success && info.manifest.simulation === 'mosslight-v1') {
-            moss = mossUpdate.data;
-            score.textContent = moss.finished
-              ? 'All lights collected!'
-              : moss.collected.length + ' / ' + moss.total + ' lights';
-          }
-          const tileUpdate = tileState.safeParse(message.state);
-          if (tileUpdate.success && info.manifest.simulation === 'tessellate-v1') {
-            tile = tileUpdate.data;
-            showBoard();
-          }
+          authored.states(message.state);
           break;
-        }
         case 'closed':
           remember();
           showLobby(message.message);
@@ -433,8 +298,6 @@ function describe() {
   document.title = info.manifest.title + ' · Zirbel';
   byId('game-title').textContent = info.manifest.title;
   byId('lobby-title').textContent = info.manifest.title;
-  byId('lobby-description').textContent =
-    info.gameUrl || !info.manifest.template ? '' : templates[info.manifest.template].description;
   byId('badge').textContent = badgeText(info);
 }
 

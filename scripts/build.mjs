@@ -166,7 +166,7 @@ await Promise.all([
   // The player runtime ships inside every release and on the LAN listener, so
   // build it apart from the editor: editor-only code never lands in chunks/.
   build({
-    entryPoints: { player: 'packages/web/player.ts', 'garden-3d': 'packages/web/garden-3d.ts' },
+    entryPoints: { player: 'packages/web/player.ts' },
     bundle: true,
     splitting: true,
     platform: 'browser',
