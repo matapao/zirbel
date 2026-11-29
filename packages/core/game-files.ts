@@ -27,7 +27,7 @@ export const gameFolder = z.strictObject({
   title: z.string().trim().min(1).max(80).optional(),
   files: z.record(z.string().max(1024), base64),
 });
-const gameFiles = z.record(gameFilePath, base64);
+const keptFolder = gameFolder.extend({ files: z.record(gameFilePath, base64) });
 const hidden = (path: string) => path.split('/').some((segment) => segment.startsWith('.'));
 
 // A built folder can carry zirbel.json, the earlier Zirbel's description of a game. players.max above
@@ -71,9 +71,10 @@ export function importGameFolder(projects: Projects, raw: unknown, author?: Iden
   const { title } = folder;
   const paths = Object.keys(folder.files);
   const skipped = paths.filter(hidden).sort();
-  const files = gameFiles.parse(
-    Object.fromEntries(paths.filter((path) => !hidden(path)).map((path) => [path, folder.files[path]])),
-  );
+  const { files } = keptFolder.parse({
+    ...folder,
+    files: Object.fromEntries(paths.filter((path) => !hidden(path)).map((path) => [path, folder.files[path]])),
+  });
   const entry = files['index.html'];
   if (entry === undefined) throw new ZirbelError(422, 'A game folder needs an index.html at its top.');
   if (Object.keys(files).length > MAX_GAME_FILES + 1)

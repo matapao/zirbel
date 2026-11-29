@@ -35,7 +35,6 @@ export function finishChatEdit(
     text: message + (review ? ' Compare it before and after, then apply or discard it.' : ' Saved as a new revision.'),
     branch: proposal.branch,
     role: 'assistant',
-    references: [],
     attachments: [],
     usage,
   });
@@ -52,7 +51,7 @@ export function applyChatControl(
   const { text, branch } = request;
   const context = { projectId: project.id, branch };
   const say = (message: string) =>
-    projects.addNote(project.id, { text: message, branch, role: 'assistant', references: [], attachments: [], usage });
+    projects.addNote(project.id, { text: message, branch, role: 'assistant', attachments: [], usage });
   const control = chatControl(text);
   if (!control) return undefined;
   if (control.action === 'undo') {
@@ -98,13 +97,12 @@ export function startFromChat(
 ): ChatReply {
   const newProject = projects.createGame(draft.title, draft.game, author);
   for (const note of history)
-    projects.addNote(newProject.id, { ...note, branch: 'main', references: [], attachments: [] });
-  projects.addNote(newProject.id, { text, branch: 'main', role: 'creator', references: [], attachments: [] });
+    projects.addNote(newProject.id, { ...note, branch: 'main', attachments: [] });
+  projects.addNote(newProject.id, { text, branch: 'main', role: 'creator', attachments: [] });
   projects.addNote(newProject.id, {
     text: message,
     branch: 'main',
     role: 'assistant',
-    references: [],
     attachments: [],
     usage,
   });
