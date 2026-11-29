@@ -1,55 +1,111 @@
-/* Desk: two quiet panes from the layout library, its title bars and shelf left out. */
+/* Desk: two quiet panes and the line between them (split.ts), or one after the other in a narrow window. */
 #desk {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
   padding: 0 0.5rem 0.5rem;
 }
-#desk .vindu-shell {
-  height: 100%;
+#desk .split {
+  position: relative;
   width: 100%;
-  --vindu-bar-height: 0px;
+  height: 100%;
+  overflow: hidden;
+  outline: none;
+  background: var(--app);
+  color: var(--ink);
+  font:
+    13px/1.45 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+#desk .split-area {
+  position: absolute;
+  inset: 0;
   background: var(--app);
 }
-#desk .vindu-desk {
-  background: var(--app);
+#desk .split[data-mode='single'] .split-area {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
 }
-#desk .vindu-bar,
-#desk .vindu-pane-head,
-#desk .vindu-empty {
-  display: none !important;
+#desk .split[data-mode='stacked'] .split-area {
+  overflow-y: auto;
 }
-#desk .vindu-pane {
+#desk .split-pane {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: clip;
   border: 1px solid var(--line);
   border-radius: 0.8rem;
+  background: var(--pane);
 }
-#desk .vindu-pane-body {
-  padding: 0 !important;
-  overflow: hidden;
+#desk .split[data-mode='single'] .split-pane {
+  position: relative;
 }
-#desk .vindu-line {
-  border-radius: 1rem;
-  background: transparent;
-}
-#desk .vindu-line:is(:hover, :focus-visible, .is-drag) {
-  background: var(--hover);
-}
-#desk .vindu-shell[data-mode='stacked'] .vindu-desk {
-  background: var(--app);
-}
-#desk .vindu-shell[data-mode='stacked'] .vindu-pane {
+#desk .split[data-mode='stacked'] .split-pane {
+  position: relative;
   margin-bottom: 0.5rem;
 }
-#desk .vindu-shell[data-mode='stacked'] .stage {
+#desk .split-pane-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+#desk .split-pane-body:focus {
+  outline: none;
+}
+#desk .split[data-mode='stacked'] .split-pane-body {
+  height: 60vh;
+}
+#desk .split-line {
+  position: absolute;
+  z-index: 2;
+  outline: none;
+  touch-action: none;
+  cursor: col-resize;
+  border-radius: 1rem;
+  background: transparent;
+  transition: background-color 0.1s;
+}
+/* A wider grip than the line it is on. */
+#desk .split-line::before {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+}
+#desk .split-line:hover {
+  transition-delay: 0.25s;
+}
+#desk .split-line:is(:hover, :focus-visible, .is-drag) {
+  background: var(--hover);
+}
+#desk .split-line:is(:focus-visible, .is-drag) {
+  transition-delay: 0s;
+}
+#desk .split.is-dragging {
+  user-select: none;
+  -webkit-user-select: none;
+}
+#desk .split.is-dragging iframe {
+  pointer-events: none;
+}
+#desk .split[data-mode='stacked'] .stage {
   height: 62dvh;
 }
-#desk .vindu-shell[data-mode='stacked'] .thread {
+#desk .split[data-mode='stacked'] .thread {
   min-height: 75dvh;
 }
-#desk[data-empty] .vindu-shell[data-mode='stacked'] .thread {
+#desk[data-empty] .split[data-mode='stacked'] .thread {
   min-height: calc(100dvh - 4.5rem);
 }
-#desk[data-empty] .vindu-pane {
+#desk[data-empty] .split-pane {
   border-color: transparent;
   background: var(--app);
 }

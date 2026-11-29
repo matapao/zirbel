@@ -9,7 +9,7 @@
     "pnpm": ">=12.22.0 <13"
   },
   "scripts": {
-    "deps": "pnpm --dir deps/vindu install --frozen-lockfile --pm-on-fail=ignore && pnpm --dir deps/vindu run --pm-on-fail=ignore build && pnpm --dir deps/skalet/core install --frozen-lockfile && pnpm --dir deps/skalet/core run build && pnpm --dir deps/skalet/ui install --frozen-lockfile && pnpm --dir deps/skalet/ui run build && pnpm --dir deps/skalet/sdk install --frozen-lockfile && pnpm --dir deps/skalet/sdk run build && node deps/skalet/scripts/build-binaries.mjs",
+    "deps": "pnpm --dir deps/skalet/core install --frozen-lockfile && pnpm --dir deps/skalet/core run build && pnpm --dir deps/skalet/ui install --frozen-lockfile && pnpm --dir deps/skalet/ui run build && pnpm --dir deps/skalet/sdk install --frozen-lockfile && pnpm --dir deps/skalet/sdk run build && node deps/skalet/scripts/build-binaries.mjs",
     "build": "node scripts/build.mjs",
     "build:host": "node scripts/build-host.mjs",
     "contracts": "node scripts/contracts.ts",
@@ -33,7 +33,6 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.330",
-    "@matapao/vindu": "link:deps/vindu",
     "@openai/codex-sdk": "0.171.0",
     "esbuild": "0.28.2",
     "qrcode": "1.5.4",

@@ -81,7 +81,7 @@ test('chat creates and edits an original executable game with a live inspector',
   await game.locator('#counter[data-seat="player"]').waitFor();
   // The game runs in the middle, with the thread beside it.
   const [stage, thread] = await Promise.all(
-    ['game', 'thread'].map((view) => page.locator(`.vindu-pane[data-view="${view}"]`).boundingBox()),
+    ['game', 'thread'].map((view) => page.locator(`.split-pane[data-view="${view}"]`).boundingBox()),
   );
   assert.ok(stage && thread && stage.x + stage.width <= thread.x && stage.width > thread.width * 2);
   assert.equal(await page.locator('#game-source').isVisible(), false);

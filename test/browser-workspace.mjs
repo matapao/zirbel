@@ -88,14 +88,30 @@ test(
     await ui.edit.click();
     await ui.game.getByRole('button', { name: '15', exact: true }).waitFor();
     // The thread folds away, and the game takes the whole desk.
-    const width = async () => (await page.locator('.vindu-pane[data-view="game"]').boundingBox())?.width ?? 0;
+    const width = async () => (await page.locator('.split-pane[data-view="game"]').boundingBox())?.width ?? 0;
     const split = await width();
     await page.getByRole('button', { name: 'Hide thread' }).click();
-    await page.locator('.vindu-pane[data-view="thread"]').waitFor({ state: 'hidden' });
+    await page.locator('.split-pane[data-view="thread"]').waitFor({ state: 'hidden' });
     assert.ok((await width()) > split);
     await page.getByRole('button', { name: 'Thread', exact: true }).click();
-    await page.locator('.vindu-pane[data-view="thread"]').waitFor();
+    await page.locator('.split-pane[data-view="thread"]').waitFor();
     assert.equal(Math.round(await width()), Math.round(split));
+    // The line between them moves by its keys and by a drag, and Enter evens the two.
+    const line = page.getByRole('separator', { name: 'Resize the game and the thread' });
+    await line.focus();
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(Math.round(await width()), Math.round(split) - 24);
+    const grip = await line.boundingBox();
+    assert.ok(grip);
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2 - 100, grip.y + grip.height / 2, { steps: 4 });
+    await page.mouse.up();
+    assert.equal(Math.round(await width()), Math.round(split) - 124);
+    await line.focus();
+    await page.keyboard.press('Enter');
+    const thread = (await page.locator('.split-pane[data-view="thread"]').boundingBox())?.width ?? 0;
+    assert.ok(Math.abs((await width()) - thread) <= 1);
     await ui.game.getByRole('button', { name: '15', exact: true }).waitFor();
     assert.deepEqual(errors, []);
   },

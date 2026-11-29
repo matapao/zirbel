@@ -18,9 +18,8 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
     ignore:
-      # The two link: dependencies are submodules in deps/; the gitsubmodule entry below updates them.
+      # The SDK, a link: dependency, is a submodule in deps/; the gitsubmodule entry below updates it.
       - dependency-name: skalet
-      - dependency-name: '@matapao/vindu'
       # Node 26 is the runtime (.nvmrc, engines), so its types stay on 26.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
