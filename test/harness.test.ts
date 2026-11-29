@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { head } from '../packages/core/projects.ts';
-import { rights, legacyProject, install, tempDir } from './helpers.ts';
+import { rights, install, tempDir } from './helpers.ts';
 import { fakeHarnesses } from './fake-harnesses.ts';
 
 /** A turn's working folder whose game/ holds these files, as a harness would leave it. */
@@ -30,7 +30,7 @@ function harnessReply(message: string) {
 test('a harness provider runs each harness through the same chat path', async (t) => {
   const { runHarnessChat } = await import('../packages/server/harness-chat.ts');
   const { projects } = install(t);
-  const project = legacyProject(projects, 'blank', 'Untitled project');
+  const project = projects.createGame('Open game', { html: '<p>open</p>', maxPlayers: 1 });
   const requests: { processor: string; prompt: string }[] = [];
   const folder = folderWith(t, {
     'index.html': '<canvas></canvas><script>zirbel.register("prism", { facets: 7 })</script>',
@@ -61,7 +61,6 @@ test('a harness provider runs each harness through the same chat path', async (t
       current,
       head(current, 'main'),
       { text, branch: 'main', folder },
-      [],
     );
   };
   const question = await send('codex', 'simple 3D game using three.js');
@@ -170,7 +169,6 @@ test('a create or edit reply carries no HTML: the editor keeps the folder’s ga
       current,
       head(current, 'main'),
       { text, branch: 'main', folder: at },
-      [],
     );
   };
   await send('Build it.');

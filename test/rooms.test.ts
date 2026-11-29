@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { head } from '../packages/core/projects.ts';
 import { Rooms } from '../packages/core/rooms.ts';
-import { rights, legacyProject, install, joinRoom } from './helpers.ts';
+import { rights, install, joinRoom, sharedGame } from './helpers.ts';
 
 test('a full host closes the oldest unwatched solo playtest instead of refusing', (t) => {
   const { projects, releases } = install(t);
-  const project = legacyProject(projects, 'mosslight');
+  const project = sharedGame(projects, 'Valley', 4);
   const rooms = new Rooms();
   t.after(() => rooms.dispose());
   const release = releases.package(project.id, 'main', rights, false);
@@ -25,7 +25,7 @@ test('a full host closes the oldest unwatched solo playtest instead of refusing'
 
 test('a development room pins the revision and admits only invited guests', (t) => {
   const { projects, releases } = install(t);
-  const project = legacyProject(projects, 'mosslight');
+  const project = sharedGame(projects, 'Valley', 4);
   const initial = head(project, 'main');
   const rooms = new Rooms();
   t.after(() => rooms.dispose());
@@ -37,7 +37,7 @@ test('a development room pins the revision and admits only invited guests', (t) 
   assert.equal(room.mayView(room.invite), true);
   assert.throws(() => room.reserve('wrong', 'Stranger', 'player'), /invitation/);
   const player = joinRoom(room, room.reserve(room.invite, 'Ada', 'player'));
-  player.send(1, { type: 'move', x: 1, y: 0 });
+  player.send(1, { x: 1, y: 0 });
   for (let i = 0; i < 5; i++) room.step();
   const snapshot = player.messages.at(-1);
   assert.equal(snapshot?.type, 'snapshot');
@@ -51,7 +51,7 @@ test('a development room pins the revision and admits only invited guests', (t) 
     branch: 'main',
     baseRevision: initial.id,
     label: 'Edit while hosting',
-    operations: [{ op: 'update', id: 'campfire', changes: { color: '#fafafa' } }],
+    operations: [{ op: 'writeGame', game: { html: '<p>edited</p>', maxPlayers: 4 } }],
   });
   projects.commit(project.id, draft.proposal.id);
   assert.equal(room.release.manifest.sourceRevision, initial.id);
@@ -61,10 +61,10 @@ test('a development room pins the revision and admits only invited guests', (t) 
   assert.equal(restored.messages.at(-1)?.type, 'closed');
 });
 
-test('two independent stores run the same release and enforce the turn-based rules', (t) => {
+test('two independent stores run the same release, and its rooms share state alike', (t) => {
   const a = install(t);
   const b = install(t);
-  const project = legacyProject(a.projects, 'tessellate');
+  const project = sharedGame(a.projects, 'Tiles', 2);
   const original = a.releases.package(project.id, 'main', rights, true);
   const imported = b.releases.import(JSON.parse(JSON.stringify(original)));
   assert.deepEqual(imported.manifest, original.manifest);
@@ -76,24 +76,25 @@ test('two independent stores run the same release and enforce the turn-based rul
     for (const host of hosts) host.dispose();
   });
   const [left, right] = [hosts[0]!.create(original, false), hosts[1]!.create(imported, false)];
+  const states = [];
   for (const room of [left, right]) {
     const alice = joinRoom(room, room.reserve(room.invite, 'Alice', 'player'));
     const bob = joinRoom(room, room.reserve(room.invite, 'Bob', 'player'));
     const viewer = joinRoom(room, room.reserve(room.invite, 'Viewer', 'spectator'));
     assert.throws(() => room.reserve(room.invite, 'Full', 'player'), /seats are reserved/);
-    bob.send(1, { type: 'place', cell: 3 });
+    bob.send(1, { text: 'x'.repeat(5000) });
     assert.ok(bob.messages.some((entry) => entry.type === 'error' && entry.code === 'invalid-action'));
-    viewer.send(1, { type: 'place', cell: 3 });
+    viewer.send(1, { cell: 3 });
     assert.ok(viewer.messages.some((entry) => entry.type === 'error' && entry.code === 'forbidden'));
-    alice.send(1, { type: 'place', cell: 0 });
-    bob.send(2, { type: 'place', cell: 3 });
-    alice.send(2, { type: 'place', cell: 1 });
-    bob.send(3, { type: 'place', cell: 4 });
-    alice.send(3, { type: 'place', cell: 2 });
+    alice.send(1, { cell: 0 });
+    bob.send(2, { cell: 3 });
+    room.step();
     const last = alice.messages.at(-1);
     assert.equal(last?.type, 'snapshot');
-    assert.equal((last.state as { winner: string }).winner, alice.id);
+    assert.deepEqual(last.state, { [alice.id]: { cell: 0 }, [bob.id]: { cell: 3 } });
+    states.push(Object.values(last.state as Record<string, unknown>));
   }
+  assert.deepEqual(states[0], states[1]);
 });
 
 test('authored multiplayer snapshots attribute arbitrary state to the sending seat', (t) => {
@@ -278,7 +279,6 @@ test('the player runtime in releases contains no editor code', () => {
     }
   };
   visit('player.js');
-  visit('garden-3d.js');
   const shipped = readdirSync('dist/web/chunks')
     .filter((file) => file.endsWith('.js'))
     .map((file) => 'chunks/' + file);

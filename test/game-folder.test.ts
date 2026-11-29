@@ -32,9 +32,16 @@ test('a built folder imports as a game whose files are stored by hash', (t) => {
         typeof status === 'number' ? error.status === status : status.test(error.message),
     );
   refuses({ 'assets/main.js': folder['assets/main.js'] }, 422); // no index.html
-  refuses({ ...folder, '.hidden/x.js': base64('x') }, /files/);
   refuses({ ...folder, 'assets/MAIN.JS': base64('x') }, /files/);
-  refuses({ ...folder, '../escape.js': base64('x') }, /files/);
+  refuses({ ...folder, 'notes.exe': base64('x') }, /files/);
+  // Hidden paths, any segment starting with a dot, are left out unread and named: a build's or a copy's leftovers.
+  const hidden = ['.git/config', '.DS_Store', 'assets/.cache/a.bin', '../escape.js'];
+  const kept = importGameFolder(projects, {
+    files: { ...folder, ...Object.fromEntries(hidden.map((path) => [path, base64('x')])) },
+  });
+  assert.deepEqual('skipped' in kept && kept.skipped, [...hidden].sort());
+  assert.deepEqual(Object.keys(head(kept, 'main').game!.files!), ['assets/main.js', 'models/hero.glb']);
+  assert.equal(Object.hasOwn(project, 'skipped'), false);
   refuses({ ...folder, 'assets/odd.js': 'abc' }, 400); // base64 without its padding
   refuses({ 'index.html': base64(new Uint8Array([0xff, 0xfe])) }, 422); // not UTF-8
 });
@@ -392,7 +399,6 @@ test('a harness edit of a net game keeps the adapter its game/zirbel.json names,
       current,
       head(current, 'main'),
       { text: 'Edit it.', branch: 'main', folder },
-      [],
     );
     return head(projects.read(project.id), 'main').game!;
   };

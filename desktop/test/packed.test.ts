@@ -107,11 +107,7 @@ test('the packed app, started from its bundle', { timeout: 10 * 60_000 }, async 
   await t.test('the packed app is hardened as from desktop/', async () => {
     await checkHardening(app, page);
     await checkWayOut(app, page);
-    const child = await openPlaytest(
-      app,
-      page,
-      JSON.parse(fs.readFileSync(path.join(REPO, 'test', 'fixtures', 'moon-tiles.zirbel-project.json'), 'utf8')),
-    );
+    const child = await openPlaytest(app, page);
     await checkHardening(app, child);
     await child.close();
   });

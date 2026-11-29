@@ -5,7 +5,7 @@ import { head, type Projects } from '../packages/core/projects.ts';
 import { Mcp } from '../packages/server/mcp.ts';
 import { stageFiles, writeFilesInput } from '../packages/server/mcp-files.ts';
 import { GAME_BYTES } from '../packages/server/turn-folder.ts';
-import { install, legacyProject } from './helpers.ts';
+import { install } from './helpers.ts';
 
 const base64 = (data: string | Uint8Array) => Buffer.from(data).toString('base64');
 const glb = new Uint8Array([103, 108, 84, 70, 2, 0, 0, 0xff]);
@@ -76,8 +76,8 @@ test("read_file gives a built game's files by path: text as text, anything else 
 });
 
 test("read_file refuses a revision without a game, and reads a one-page game's page", (t) => {
-  const legacy = connect(t, false, (projects) => legacyProject(projects, 'blank'));
-  assert.equal(legacy.refused('read_file', { path: 'index.html' }), 'This revision has no game.');
+  const empty = connect(t, false, (projects) => projects.createGame('Empty'));
+  assert.equal(empty.refused('read_file', { path: 'index.html' }), 'This revision has no game.');
   const page = connect(t, false, (projects) => projects.createGame('Page', { html: '<p>héllo</p>', maxPlayers: 1 }));
   assert.deepEqual(page.ok('read_file', { path: 'index.html' }), {
     revision: page.current(),

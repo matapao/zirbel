@@ -5,11 +5,11 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { importGameFolder } from '../packages/core/game-files.ts';
-import { FastImport, git, listTree, readObjects, resolve } from '../packages/core/git.ts';
+import { FastImport, git, listTree, resolve } from '../packages/core/git.ts';
 import { readTree, TREE_ENTRIES } from '../packages/core/git-tree.ts';
 import { head, Projects } from '../packages/core/projects.ts';
 import { versionOneData } from './git-fixtures.ts';
-import { install, legacyProject } from './helpers.ts';
+import { install } from './helpers.ts';
 
 const base64 = (text: string) => Buffer.from(text).toString('base64');
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -67,9 +67,27 @@ test('every save is a commit: the game’s folder at its top, the author who ask
   assert.equal(log(sharedRepo)[0]!.split('|')[1], 'Owner');
 });
 
-test('an older scene project keeps its scene and assets under .zirbel/', (t) => {
+test('a game keeps its imported assets under .zirbel/, and an older scene file as it is', (t) => {
   const { projects } = install(t);
-  const project = legacyProject(projects, 'mosslight');
+  const project = projects.createGame('Dotted', { html: '<p>dots</p>', maxPlayers: 1 });
+  const repo = projects.repository(project.id);
+  // A .zirbel/scene.json an earlier Zirbel wrote, which a push brings: no host reads it any longer, and none removes it.
+  const stream = new FastImport();
+  const mark = stream.commit(
+    'refs/heads/main',
+    {
+      author: { name: 'Tester', email: 't@example.org' },
+      time: 1_800_000_000,
+      message: 'An old scene\n',
+      from: project.branches.main,
+    },
+    [['M', '100644', stream.blob(Buffer.from('{"id":"main"}')), '.zirbel/scene.json']],
+  );
+  const pushed = stream.run(repo).get(mark)!;
+  const read = projects.read(project.id);
+  assert.equal(head(read, 'main').id, pushed);
+  assert.deepEqual(head(read, 'main').game, { html: '<p>dots</p>', maxPlayers: 1 });
+  assert.equal(Object.hasOwn(head(read, 'main'), 'scene'), false);
   const hash = projects.storeAsset(Buffer.from(png, 'base64'));
   const asset = {
     id: 'dot',
@@ -83,22 +101,17 @@ test('an older scene project keeps its scene and assets under .zirbel/', (t) => 
   };
   const { proposal } = projects.submit(project.id, {
     branch: 'main',
-    baseRevision: project.branches.main,
+    baseRevision: pushed,
     label: 'Add a dot',
-    operations: [
-      { op: 'addAsset', asset },
-      { op: 'background', color: '#112233' },
-    ],
+    operations: [{ op: 'addAsset', asset }],
   });
   const { revision } = projects.commit(project.id, proposal.id);
-  const repo = projects.repository(project.id);
   assert.deepEqual(tree(repo, revision.id), [
     '.zirbel/assets.json',
     '.zirbel/assets/' + hash + '.png',
     '.zirbel/scene.json',
+    'index.html',
   ]);
-  assert.deepEqual(JSON.parse(blob(repo, revision.id, '.zirbel/scene.json')), revision.scene);
-  assert.equal(revision.scene?.background, '#112233');
   assert.deepEqual(revision.assets, [asset]);
   // Removing the asset takes its bytes out of the tree too.
   const removed = projects.submit(project.id, {
@@ -107,7 +120,21 @@ test('an older scene project keeps its scene and assets under .zirbel/', (t) => 
     label: 'No dot',
     operations: [{ op: 'removeAsset', id: 'dot' }],
   });
-  assert.deepEqual(tree(repo, projects.commit(project.id, removed.proposal.id).revision.id), ['.zirbel/scene.json']);
+  assert.deepEqual(tree(repo, projects.commit(project.id, removed.proposal.id).revision.id), [
+    '.zirbel/scene.json',
+    'index.html',
+  ]);
+  // A scene's operations are no proposal's.
+  assert.throws(
+    () =>
+      projects.submit(project.id, {
+        branch: 'main',
+        baseRevision: projects.read(project.id).branches.main,
+        label: 'Paint',
+        operations: [{ op: 'background', color: '#112233' }],
+      }),
+    /Invalid discriminator value/,
+  );
 });
 
 test('what the host doesn’t manage stays in the tree, and a proposal is a commit on a ref of its own', (t) => {
@@ -274,7 +301,10 @@ test('a tree a game can’t be is read as what it is, its problems said', () => 
     }).problems[0]!,
     /more than 4 players to a game without net/,
   );
-  assert.match(read([entry('.zirbel/scene.json')], { '.zirbel/scene.json': '{}' }).problems[0]!, /not a scene/);
+  assert.deepEqual(read([entry('.zirbel/scene.json')], { '.zirbel/scene.json': '{}' }), {
+    content: { assets: [] },
+    problems: [],
+  });
   assert.match(
     read([entry('.zirbel/assets.json')], {
       '.zirbel/assets.json': JSON.stringify([
@@ -304,14 +334,18 @@ test('a tree a game can’t be is read as what it is, its problems said', () => 
 
 test('version-1 projects become repositories once, to the same commits, with the old files kept aside', (t) => {
   const { root } = install(t);
-  const { fixtures, game, proposal } = versionOneData(root);
+  const { scenes, game, proposal } = versionOneData(root);
   const projects = new Projects(root);
-  assert.equal(projects.migrate(), 4);
+  // What was made with scenes goes aside first, and the notes left lose their references.
+  assert.deepEqual(projects.setAsideOlderData(), { projects: 2, releases: 1 });
+  assert.deepEqual(projects.setAsideOlderData(), { projects: 0, releases: 0 }, 'once');
+  for (const id of scenes) assert.ok(existsSync(join(root, 'scene-projects', id + '.json')), id);
+  assert.ok(existsSync(join(root, 'scene-projects', 'scene-two.git', 'HEAD')));
+  assert.ok(existsSync(join(root, 'scene-releases', 'scene-release.json')));
+  assert.equal(projects.migrate(), 1);
   assert.equal(projects.migrate(), 0, 'a version-2 project stays as it is');
-  for (const id of [...fixtures, game.id]) {
-    assert.ok(existsSync(join(root, 'migrated-projects', id + '.json')));
-    assert.equal(JSON.parse(readFileSync(join(root, 'projects', id + '.json'), 'utf8')).version, 2);
-  }
+  assert.ok(existsSync(join(root, 'migrated-projects', game.id + '.json')));
+  assert.equal(JSON.parse(readFileSync(join(root, 'projects', game.id + '.json'), 'utf8')).version, 2);
   const migrated = projects.read(game.id);
   assert.deepEqual(
     migrated.revisions.map(({ label, date, author }) => [label, date, author]),
@@ -334,10 +368,10 @@ test('version-1 projects become repositories once, to the same commits, with the
   assert.equal(pending?.id, proposal.id);
   assert.equal(pending?.baseRevision, restored!.id);
   assert.deepEqual(projects.preview(game.id, proposal.id).preview.game, { html: '<p>pending</p>', maxPlayers: 1 });
-  // A note's reference names its revision's commit.
-  const fen = projects.read(fixtures[0]!);
-  assert.equal(fen.notes[0]!.references[0]!.revision, fen.branches.main);
-  assert.equal(head(fen, 'main').scene?.id, fen.notes[0]!.references[0]!.sceneId);
+  // The note is kept, without the references an earlier Zirbel kept a scene's marks in.
+  assert.deepEqual(migrated.notes, [
+    { id: 'note-1', text: 'Here', date: '2026-01-02T00:00:00.000Z', branch: 'main', attachments: [] },
+  ]);
 
   // A migration that ended before its last step runs again to the very same commits.
   copyFileSync(join(root, 'migrated-projects', game.id + '.json'), join(root, 'projects', game.id + '.json'));
@@ -349,14 +383,21 @@ test('version-1 projects become repositories once, to the same commits, with the
 
 test('a bundle imports as commits and exports back, every revision in full', (t) => {
   const { projects } = install(t);
-  const bundle = JSON.parse(
-    readFileSync(new URL('fixtures/hollow-crown.zirbel-project.json', import.meta.url), 'utf8'),
-  );
-  const imported = projects.import(bundle, { name: 'Importer', email: 'owner@zirbel.invalid' });
+  const source = projects.createGame('Bundled', { html: '<p>bundled</p>', maxPlayers: 2 });
+  const bundle = projects.export(source.id);
+  // A bundle an earlier Zirbel wrote kept its notes' references: they are dropped.
+  const older = {
+    ...bundle,
+    project: {
+      ...bundle.project,
+      notes: [{ id: 'n', text: 'Hi', date: '2026-01-02T00:00:00.000Z', branch: 'main', attachments: [], references: [] }],
+    },
+  };
+  const imported = projects.import(older, { name: 'Importer', email: 'owner@zirbel.invalid' });
   const revision = head(imported, 'main');
   assert.match(revision.id, /^[0-9a-f]{40}$/);
   assert.equal(revision.author, 'Importer');
-  assert.deepEqual(revision.scene, bundle.project.revisions[0].scene);
+  assert.deepEqual(revision.game, { html: '<p>bundled</p>', maxPlayers: 2 });
   const exported = projects.export(imported.id);
   assert.deepEqual(
     exported.project.revisions.map(({ id }) => id),
@@ -364,12 +405,17 @@ test('a bundle imports as commits and exports back, every revision in full', (t)
   );
   assert.equal(exported.project.revisions[0]!.author, 'Importer');
   const copy = projects.import(exported);
-  assert.deepEqual(head(copy, 'main').scene, revision.scene);
+  assert.deepEqual(head(copy, 'main').game, revision.game);
   assert.equal(head(copy, 'main').author, 'Importer', 'a bundle keeps who made each revision');
   // The proposal ref namespace and the source stay the host's: a bundle carries neither.
   assert.equal(Object.hasOwn(exported.project, 'source'), false);
-  const blobs = readObjects(projects.repository(copy.id), [head(copy, 'main').id + ':.zirbel/scene.json']);
-  assert.deepEqual(JSON.parse([...blobs.values()][0]!.toString('utf8')), revision.scene);
+  // A project made with scenes is no bundle Zirbel imports.
+  const scene = (project: object) => () => projects.import({ ...bundle, project: { ...bundle.project, ...project } });
+  assert.throws(scene({ template: 'mosslight' }), /made with scenes/);
+  assert.throws(
+    scene({ revisions: bundle.project.revisions.map((item) => ({ ...item, scene: { id: 'main' } })) }),
+    /made with scenes/,
+  );
 });
 
 // Two histories a version-1 file can hold: a branch forked from an early revision after a restore (the import ref then

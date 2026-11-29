@@ -17,7 +17,7 @@ import {
 import { Rooms } from '../packages/core/rooms.ts';
 import { Players } from '../packages/server/hosting.ts';
 import { playerLink } from '../packages/web/lobby-link.ts';
-import { install, joinRoom, legacyProject, rights } from './helpers.ts';
+import { install, joinRoom, rights, sharedGame } from './helpers.ts';
 
 function lobbyFor(t: TestContext, now = Date.now) {
   const { projects, releases, root } = install(t);
@@ -29,7 +29,7 @@ function lobbyFor(t: TestContext, now = Date.now) {
     shared: publish(shared.id),
     sharedAgain: publish(shared.id),
     alone: publish(projects.createGame('Alone', { html: '<!doctype html><p>one</p>', maxPlayers: 1 }).id),
-    tiles: publish(legacyProject(projects, 'tessellate').id),
+    tiles: publish(sharedGame(projects, 'Tiles').id),
     closed: publish(projects.createGame('Closed', { html: '<p>no</p>', maxPlayers: 2 }).id, { ...rights, play: false }),
   };
   return { root, rooms, projects, releases, games, lobby: new Lobby(rooms, releases, join(root, 'lobby.json'), now) };
@@ -109,7 +109,7 @@ test('the lobby lists offered games by title and its listener’s sessions newes
   assert.deepEqual(lobby.state('lan').games, [
     { release: games.alone.releaseId, title: 'Alone', players: { min: 1, max: 1 }, multiplayer: false },
     { release: games.shared.releaseId, title: 'Shared', players: { min: 1, max: 2 }, multiplayer: true },
-    { release: games.tiles.releaseId, title: 'Tessellate', players: { min: 1, max: 2 }, multiplayer: true },
+    { release: games.tiles.releaseId, title: 'Tiles', players: { min: 1, max: 2 }, multiplayer: true },
   ]);
   const first = await lobby.start('lan', '192.168.1.20', games.shared.releaseId, 'Ada');
   const second = await lobby.start('lan', '192.168.1.21', games.tiles.releaseId, 'Bo');
@@ -128,7 +128,7 @@ test('the lobby lists offered games by title and its listener’s sessions newes
   );
   assert.deepEqual(state.sessions[1], {
     id: second.room.session,
-    title: 'Tessellate',
+    title: 'Tiles',
     players: 0,
     max: 2,
     started: new Date(second.room.started).toISOString(),

@@ -8,7 +8,7 @@ go.sum linguist-generated=true -diff
 # The JSON Schemas, the MCP server's tools and its Scene app page, written by `pnpm contracts` from the Zod schemas.
 contracts/*.schema.json linguist-generated=true
 contracts/mcp-tools.json linguist-generated=true
-contracts/mcp-scene.html linguist-generated=true
+contracts/mcp-game.html linguist-generated=true
 # The player runtime the Go host embeds, copied there by `pnpm build:host`.
 host/webfiles/web/** linguist-generated=true
 
@@ -22,5 +22,3 @@ skills/zirbel-multiplayer/SKILL.md content
 packages/net/README.md content
 
 # Data kept by hand that is not code (a catalog, a fixture): no line limit. One line per path, with what it is.
-# Exported projects (.zirbel-project.json) that the import, migration and contract tests read.
-test/fixtures/*.zirbel-project.json data

@@ -1,6 +1,5 @@
 // The editor contract's scripted session, which runs against each host, and the client it calls the editor API with:
-// projects, proposals, scenes, imports, releases, rooms, MCP and refusals.
-import { readFileSync } from 'node:fs';
+// projects, proposals, imports, releases, rooms, MCP and refusals.
 import { rights } from './helpers.ts';
 
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -163,76 +162,59 @@ export async function session(editor: string) {
   const asset = body<{ proposal: { id: string } }>(await record(upload(' https://example.com/50%off.png ')));
   await record(post('/api/projects/' + id + '/apply/' + asset.proposal.id));
 
-  // A built-in scene project: every scene operation.
-  const bundle = JSON.parse(readFileSync('test/fixtures/firefly-fen.zirbel-project.json', 'utf8')) as unknown;
-  const legacy = body<{ id: string; branches: { main: string }; revisions: { scene?: { id: string } }[] }>(
-    await record(post('/api/projects/import', bundle)),
+  // A game bundle an earlier Zirbel wrote, its note with the references a scene's marks were kept in, imports; one made
+  // with scenes, from a template or with a scene in a revision, doesn't.
+  const revision = {
+    id: 'r1',
+    parent: null,
+    label: 'Created with harness',
+    date: '2026-01-01T10:00:00.000Z',
+    game: { html: '<canvas></canvas>', maxPlayers: 2 },
+    assets: [],
+  };
+  const older = {
+    version: 1,
+    id: 'older-game',
+    title: 'Older game',
+    branches: { main: 'r1' },
+    revisions: [revision],
+    notes: [{ id: 'n1', text: 'Hi', date: '2026-01-01T10:00:00.000Z', branch: 'main', references: [], attachments: [] }],
+    attachments: [],
+  };
+  await record(post('/api/projects/import', { project: { ...older, template: 'mosslight' }, assets: {} }));
+  await record(
+    post('/api/projects/import', {
+      project: { ...older, revisions: [{ ...revision, scene: { id: 'main', background: '#203020', objects: [] } }] },
+      assets: {},
+    }),
   );
-  const sceneOps = body<{ proposal: { id: string } }>(
-    await record(
-      post('/api/projects/' + legacy.id + '/proposals', {
-        baseRevision: legacy.branches.main,
-        branch: 'main',
-        label: 'Rearrange',
-        operations: [
-          { op: 'background', color: '#112233' },
-          {
-            op: 'add',
-            object: { id: 'stone', kind: 'rock', name: '  Stone ', x: 10, y: 20, size: 30, color: '#808080' },
-          },
-          { op: 'update', id: 'campfire', changes: { x: 450.5, name: ' Fire ' } },
-          { op: 'remove', id: 'footbridge' },
-        ],
-      }),
-    ),
+  const legacy = body<{ id: string; branches: { main: string } }>(
+    await record(post('/api/projects/import', { project: older, assets: {} })),
   );
-  await record(post('/api/projects/' + legacy.id + '/apply/' + sceneOps.proposal.id, { fork: 'variant' }));
-  await record(get('/api/projects/' + legacy.id));
+  // A scene's operations, and a note's references, are refused.
   await record(
     post('/api/projects/' + legacy.id + '/proposals', {
       baseRevision: legacy.branches.main,
       branch: 'main',
-      label: 'Clash',
-      operations: [{ op: 'remove', id: 'no-such-object' }],
+      label: 'Rearrange',
+      operations: [{ op: 'background', color: '#112233' }],
     }),
   );
-  // An update needs a change; numbers read as JavaScript reads them (5.0 is an integer, -0 is 0).
   await record(
-    post('/api/projects/' + legacy.id + '/proposals', {
-      baseRevision: legacy.branches.main,
-      branch: 'main',
-      label: 'Nothing',
-      operations: [{ op: 'update', id: 'campfire', changes: {} }],
-    }),
+    post('/api/projects/' + legacy.id + '/notes', { text: 'Here', branch: 'main', attachments: [], references: [] }),
   );
-  await record(get('/api/projects/' + legacy.id + '/proposals?branch=main'));
+  // Numbers read as JavaScript reads them (2.0 is an integer).
   await record(
     raw(
       '/api/projects/' + legacy.id + '/proposals',
       '{"baseRevision":"' +
         legacy.branches.main +
         '","branch":"main",' +
-        '"label":"Numbers","operations":[{"op":"update","id":"campfire","changes":{"health":5.0,"x":-0}}]}',
+        '"label":"Numbers","operations":[{"op":"writeGame","game":{"html":"<p>two</p>","maxPlayers":2.0}}]}',
     ),
   );
-  // Region references must stay inside the 960 by 600 world.
-  const region = (bounds: object) =>
-    post('/api/projects/' + legacy.id + '/notes', {
-      text: 'Here',
-      branch: 'main',
-      attachments: [],
-      references: [
-        {
-          type: 'region',
-          sceneId: legacy.revisions[0]!.scene!.id,
-          revision: legacy.branches.main,
-          bounds,
-          objects: [],
-        },
-      ],
-    });
-  await record(region({ x: 900, y: 500, width: 900, height: 500 }));
-  await record(region({ x: 0, y: 0, width: 960, height: 600 }));
+  await record(get('/api/projects/' + legacy.id + '/proposals?branch=main'));
+  await record(get('/api/projects/' + legacy.id));
 
   const exported = await record(get('/api/projects/' + id + '/export'));
   await record(post('/api/projects/import', exported.body));
@@ -254,10 +236,15 @@ export async function session(editor: string) {
   await record(post('/api/projects/' + id + '/playtest', { branch: 'main' }));
   await record(post('/api/releases/' + manifest.releaseId + '/play'));
   // After the release list, whose order each host takes from its directory listing.
-  const template = body<{ releaseId: string }>(
+  const shared = body<{ releaseId: string }>(
     await record(post('/api/projects/' + legacy.id + '/release', { branch: 'main', permissions: rights })),
   );
-  const templateRelease = await record(get('/api/releases/' + template.releaseId + '/download'));
+  const sharedRelease = await record(get('/api/releases/' + shared.releaseId + '/download'));
+  // A release made with scenes is refused.
+  const sceneRelease = sharedRelease.body as { manifest: object };
+  await record(
+    post('/api/releases/import', { ...sceneRelease, manifest: { ...sceneRelease.manifest, template: 'tessellate' } }),
+  );
 
   // MCP with a proposal-only grant, then a revoked one.
   const grant = body<{ id: string; token: string }>(
@@ -268,7 +255,7 @@ export async function session(editor: string) {
     call('POST', '/mcp', message, { authorization: 'Bearer ' + token, origin: '' });
   await record(mcp({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }));
   await record(mcp({ jsonrpc: '2.0', id: 2, method: 'tools/list' }));
-  await record(mcp({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'read_scene', arguments: {} } }));
+  await record(mcp({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'read_game', arguments: {} } }));
   await record(mcp({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'list_revisions', arguments: {} } }));
   const head = body<{ branches: { main: string } }>(await get('/api/projects/' + id)).branches.main;
   const staged = await record(
@@ -299,7 +286,7 @@ export async function session(editor: string) {
       params: { name: 'apply_proposal', arguments: { proposalId: stagedId } },
     }),
   );
-  await record(mcp({ jsonrpc: '2.0', id: 7, method: 'resources/read', params: { uri: 'ui://zirbel/scene' } }));
+  await record(mcp({ jsonrpc: '2.0', id: 7, method: 'resources/read', params: { uri: 'ui://zirbel/game' } }));
   await record(mcp({ jsonrpc: '2.0', method: 'notifications/initialized' }));
   await record(mcp({ jsonrpc: '2.0', id: 8, method: 'nope' }));
   await record(post('/api/projects/' + id + '/grants/' + grant.id));
@@ -313,7 +300,13 @@ export async function session(editor: string) {
     'fonts/face.woff2': encode('wOF2'),
   };
   await record(post('/api/projects/import-game', { files: { 'assets/main.js': folder['assets/main.js'] } }));
-  await record(post('/api/projects/import-game', { files: { ...folder, '.hidden/x.js': encode('x') } }));
+  // Its hidden paths are left out, and named; any other path a game can't have is refused.
+  await record(
+    post('/api/projects/import-game', {
+      files: { ...folder, '.hidden/x.js': encode('x'), '.DS_Store': encode('x'), 'assets/.cache/a.bin': encode('x') },
+    }),
+  );
+  await record(post('/api/projects/import-game', { files: { ...folder, 'notes.exe': encode('x') } }));
   const built = body<{ id: string; branches: { main: string } }>(
     await record(post('/api/projects/import-game', { title: 'Built', files: folder })),
   );
@@ -424,7 +417,7 @@ export async function session(editor: string) {
   return {
     steps,
     release: release.body,
-    templateRelease: templateRelease.body,
+    sharedRelease: sharedRelease.body,
     builtRelease: builtRelease.body,
     netRelease: netRelease.body,
     keysRelease: keysRelease.body,

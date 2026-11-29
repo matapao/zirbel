@@ -4,8 +4,7 @@ deps/
 host/webfiles/web/
 contracts/*.schema.json
 contracts/mcp-tools.json
-contracts/mcp-scene.html
-test/fixtures/
+contracts/mcp-game.html
 pnpm-lock.yaml
 *.go
 # the Markdown the product serves (.gitattributes `content`), kept as it is written;

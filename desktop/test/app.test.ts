@@ -3,7 +3,6 @@
 //   pnpm build (in the repository), then pnpm build && pnpm test here
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -15,7 +14,6 @@ import { alive, claim, folders, launchEnv, removeFolders, until } from './suppor
 const ELECTRON = createRequire(import.meta.url)('electron') as unknown as string;
 const DESKTOP = path.join(import.meta.dirname, '..', '..');
 const SERVER = path.join(DESKTOP, '..', 'dist', 'server.mjs');
-const EXAMPLE = path.join(DESKTOP, '..', 'test', 'fixtures', 'moon-tiles.zirbel-project.json');
 const made = folders('zirbel-desktop-app-');
 const env = launchEnv(made);
 // Chromium's fake camera and microphone, so that on a machine without them (CI's runners) asking for them still reaches
@@ -73,7 +71,7 @@ test('the desktop app, run from desktop/ on the checkout’s built dist/', { tim
   );
 
   await t.test('a playtest opens in a child window on a loopback player origin, hardened the same way', async () => {
-    const child = await openPlaytest(app, page, JSON.parse(readFileSync(EXAMPLE, 'utf8')));
+    const child = await openPlaytest(app, page);
     await checkHardening(app, child);
     await child.close();
   });

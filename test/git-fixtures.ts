@@ -1,7 +1,7 @@
 // Fixtures for the git store's tests: the git program run as a client would, a game's source as a local bare repository
 // (fetched over file://, never the network), and a data folder kept the way Zirbel kept projects before git.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { devNull } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -83,7 +83,8 @@ export function sourceRepository(root: string, files: Record<string, string>) {
 }
 
 /** A data folder as Zirbel kept it before git: version-1 project files with every revision in full, the game files
- *  and assets by their hashes, a pending proposal. The three fixture projects, and a game with history. */
+ *  and assets by their hashes, a pending proposal: a game with history, a note and a proposal, and what an earlier
+ *  Zirbel made with scenes (scenes: the projects' ids). */
 export function versionOneData(data: string) {
   for (const name of ['projects', 'assets', 'proposals']) mkdirSync(join(data, name), { recursive: true, mode: 0o700 });
   const store = (bytes: Buffer) => {
@@ -91,37 +92,41 @@ export function versionOneData(data: string) {
     writeFileSync(join(data, 'assets', hash), bytes);
     return hash;
   };
-  const fixtures = ['firefly-fen', 'hollow-crown', 'moon-tiles'].map((name) => {
-    const bundle = JSON.parse(
-      readFileSync(new URL('fixtures/' + name + '.zirbel-project.json', import.meta.url), 'utf8'),
-    ) as { project: { id: string; revisions: { id: string; scene: { id: string } }[] } };
-    return bundle.project;
-  });
-  // A note on the first fixture marks a region of its scene, in the revision it was made on.
-  const fen = fixtures[0]!;
-  const noted = {
-    ...fen,
-    notes: [
-      {
-        id: 'note-1',
-        text: 'Here',
-        date: '2026-01-02T00:00:00.000Z',
-        branch: 'main',
-        attachments: [],
-        references: [
-          {
-            type: 'region',
-            sceneId: fen.revisions[0]!.scene.id,
-            revision: fen.revisions[0]!.id,
-            bounds: { x: 0, y: 0, width: 10, height: 10 },
-            objects: [],
-          },
-        ],
-      },
-    ],
-  };
-  for (const project of [noted, ...fixtures.slice(1)])
-    writeFileSync(join(data, 'projects', project.id + '.json'), JSON.stringify(project));
+  // What an earlier Zirbel made with scenes, which both hosts set aside: a version-1 project whose revision is a scene,
+  // a version-2 one with its repository, named by its template, and a release.
+  const scenes = ['scene-one', 'scene-two'];
+  writeFileSync(
+    join(data, 'projects', 'scene-one.json'),
+    JSON.stringify({
+      version: 1,
+      id: 'scene-one',
+      title: 'Valley',
+      branches: { main: 'r1' },
+      revisions: [
+        {
+          id: 'r1',
+          parent: null,
+          label: 'Initial scene',
+          date: '2026-01-01T09:00:00.000Z',
+          scene: { id: 'main', background: '#203020', objects: [] },
+          assets: [],
+        },
+      ],
+      notes: [],
+      attachments: [],
+    }),
+  );
+  writeFileSync(
+    join(data, 'projects', 'scene-two.json'),
+    JSON.stringify({ version: 2, id: 'scene-two', title: 'Tiles', template: 'tessellate', notes: [], attachments: [] }),
+  );
+  mkdirSync(join(data, 'git', 'scene-two.git'), { recursive: true });
+  writeFileSync(join(data, 'git', 'scene-two.git', 'HEAD'), 'ref: refs/heads/main\n');
+  mkdirSync(join(data, 'releases'), { recursive: true, mode: 0o700 });
+  writeFileSync(
+    join(data, 'releases', 'scene-release.json'),
+    JSON.stringify({ manifest: { releaseId: 'scene-release', template: 'tessellate' }, scene: {} }),
+  );
 
   const script = store(Buffer.from('document.title = "v2"'));
   const png = Buffer.from(
@@ -176,7 +181,10 @@ export function versionOneData(data: string) {
         game: { html: '<p>variant</p>', maxPlayers: 1, registerObjects: false },
       },
     ],
-    notes: [],
+    // A note as an earlier Zirbel kept it, with the references a scene's marks were kept in.
+    notes: [
+      { id: 'note-1', text: 'Here', date: '2026-01-02T00:00:00.000Z', branch: 'main', attachments: [], references: [] },
+    ],
     attachments: [],
   };
   writeFileSync(join(data, 'projects', game.id + '.json'), JSON.stringify(game));
@@ -190,5 +198,5 @@ export function versionOneData(data: string) {
     operations: [{ op: 'writeGame', game: { html: '<p>pending</p>' } }],
   };
   writeFileSync(join(data, 'proposals', game.id + '.' + proposal.id + '.json'), JSON.stringify(proposal));
-  return { fixtures: fixtures.map(({ id }) => id), game, proposal };
+  return { scenes, game, proposal };
 }

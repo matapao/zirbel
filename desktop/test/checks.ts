@@ -73,9 +73,10 @@ export async function checkWayOut(app: ElectronApplication, page: Page) {
   assert.equal(await windows(app), count, 'no window opened for any of them');
 }
 
-/** A playtest of an example project, opened as the editor opens a game: a blank window, then the player's address. */
-export async function openPlaytest(app: ElectronApplication, page: Page, project: unknown): Promise<Page> {
-  const link = await page.evaluate(async (example) => {
+/** A playtest of an example game, imported as a built folder and opened as the editor opens a game: a blank window,
+ *  then the player's address. */
+export async function openPlaytest(app: ElectronApplication, page: Page): Promise<Page> {
+  const link = await page.evaluate(async () => {
     const post = async (path: string, body: unknown) => {
       const response = await fetch(path, {
         method: 'POST',
@@ -85,9 +86,10 @@ export async function openPlaytest(app: ElectronApplication, page: Page, project
       if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
       return (await response.json()) as Record<string, unknown>;
     };
-    const imported = await post('/api/projects/import', example);
+    const files = { 'index.html': btoa('<!doctype html><title>Example</title><p>An example game</p>') };
+    const imported = await post('/api/projects/import-game', { title: 'Example', files });
     return String((await post(`/api/projects/${String(imported.id)}/playtest`, { branch: 'main' })).link);
-  }, project);
+  });
   const player = new URL(link);
   assert.equal(player.hostname, '127.0.0.1');
   assert.notEqual(player.origin, new URL(page.url()).origin, "the player's own origin");

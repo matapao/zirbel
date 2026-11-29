@@ -83,7 +83,7 @@ async function session(editor: string) {
 
   // Download: the head's revision lists the files, and read_file reads each from that revision.
   const base = built.branches.main;
-  await tool(proposing, 'read_scene', {});
+  await tool(proposing, 'read_game', {});
   for (const path of ['index.html', 'src/main.js', 'models/hero.glb'])
     await tool(proposing, 'read_file', { path, revision: base });
   await tool(proposing, 'read_file', { path: 'missing.js' });

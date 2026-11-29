@@ -8,7 +8,7 @@ import { importGameFolder } from '../packages/core/game-files.ts';
 import { Projects } from '../packages/core/projects.ts';
 import { Releases } from '../packages/core/releases.ts';
 import type { Release } from '../packages/sdk/contracts.ts';
-import { launch, legacyProject, rights, tempDir } from './helpers.ts';
+import { launch, rights, tempDir } from './helpers.ts';
 
 // A built game: a document, a module script, models beside it, and its TypeScript source.
 export const builtFiles = {
@@ -32,8 +32,6 @@ export function fixtures(t: TestContext) {
   return {
     root,
     shared: write('shared', releases.package(shared.id, 'main', rights, false)),
-    tiles: write('tiles', releases.package(legacyProject(projects, 'tessellate').id, 'main', rights, false)),
-    moss: write('moss', releases.package(legacyProject(projects, 'mosslight').id, 'main', rights, false)),
     built: write(
       'built',
       releases.package(

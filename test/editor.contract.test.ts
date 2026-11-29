@@ -36,9 +36,9 @@ function normalizer() {
       .replace(/\/join\/[a-f0-9]{12}#[\w-]{32}/g, '/join/<room>#<invite>')
       .replace(/\.[\w-]{32}$/, '.<token>');
   const walk = (value: unknown, key = ''): unknown => {
-    // The Scene app page embeds Function.toString() of its script, which each
+    // The Game app page embeds Function.toString() of its script, which each
     // TypeScript stripper formats differently; compare its markup only.
-    if (typeof value === 'string' && value.startsWith('<!doctype html>') && value.includes('id="scene"'))
+    if (typeof value === 'string' && value.startsWith('<!doctype html>') && value.includes('id="game-app"'))
       return value.slice(0, value.indexOf('<script>'));
     if (typeof value === 'string') return /^[a-f0-9]{12}$/.test(value) && key === 'id' ? '<room>' : text(value);
     if (typeof value === 'number' && key === 'expires') return '<expires>';
@@ -95,19 +95,19 @@ test('every editor runs the scripted session, both answer it identically, and ea
       ['node', 'go'],
       ['go', 'node'],
     ] as const) {
-      const { release, templateRelease, builtRelease, netRelease, keysRelease } = results.get(from)!;
+      const { release, sharedRelease, builtRelease, netRelease, keysRelease } = results.get(from)!;
       const target = await start(to);
       const api = client(target.editor);
-      for (const item of [release, templateRelease, builtRelease, netRelease, keysRelease]) {
+      for (const item of [release, sharedRelease, builtRelease, netRelease, keysRelease]) {
         const imported = await api.post('/api/releases/import', item);
         assert.equal(imported.status, 201, from + ' -> ' + to + ': ' + JSON.stringify(imported.body));
       }
       // The other host may write the release's keys in another order; it is still the same package.
-      const { releaseId } = (templateRelease as { manifest: { releaseId: string } }).manifest;
+      const { releaseId } = (sharedRelease as { manifest: { releaseId: string } }).manifest;
       const copy = (await api.get('/api/releases/' + releaseId + '/download')).body;
       await target.stop();
       const origin = await start(from);
-      for (const item of [templateRelease, copy]) {
+      for (const item of [sharedRelease, copy]) {
         const imported = await client(origin.editor).post('/api/releases/import', item);
         assert.equal(imported.status, 201, to + ' copy -> ' + from + ': ' + JSON.stringify(imported.body));
       }

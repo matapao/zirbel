@@ -12,18 +12,12 @@ import { importGameFolder } from '../packages/core/game-files.ts';
 import { Projects } from '../packages/core/projects.ts';
 import { Releases } from '../packages/core/releases.ts';
 import type { Peer, Room } from '../packages/core/room.ts';
-import { starterScene, templates } from '../packages/games/templates.ts';
-import type { Template } from '../packages/sdk/contracts.ts';
 
 export const rights = { play: true, download: true, remix: true };
 
-export function legacyProject(
-  projects: Projects,
-  template: Template,
-  title = templates[template].title,
-  initial = { scene: starterScene(template), assets: [], label: 'Initial scene' },
-) {
-  return projects.createRevision(title, { template, ...initial });
+/** A game whose players share state (shared-state-v1), as a harness or an import makes one; one player's plays alone. */
+export function sharedGame(projects: Projects, title: string, maxPlayers = 2) {
+  return projects.createGame(title, { html: '<!doctype html><p>' + title + '</p>', maxPlayers });
 }
 
 // A temporary directory that is removed when the test ends.

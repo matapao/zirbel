@@ -27,6 +27,7 @@ type Project = {
   title: string;
   branches: Record<string, string>;
   revisions: Revision[];
+  notes: unknown[];
   source?: { url: string; ref?: string };
 };
 
@@ -327,14 +328,24 @@ async function sources({ ok, call }: Editor, work: string) {
   );
 }
 
-/** The version-1 projects of a data folder, repositories from the start, once. */
+/** The version-1 projects of a data folder, repositories from the start, once; what was made with scenes set aside. */
 async function migration(t: TestContext, command: string[], root: string) {
   const data = join(root, 'data');
-  const { fixtures, game, proposal } = versionOneData(data);
+  const { scenes, game, proposal } = versionOneData(data);
   const first = await startEditor(t, command, data);
-  const summaries = await first.ok<{ id: string }[]>('GET', '/api/projects');
-  assert.deepEqual(summaries.map(({ id }) => id).sort(), [...fixtures, game.id].sort());
+  const summaries = await first.ok<{ id: string; branches: Record<string, string> }[]>('GET', '/api/projects');
+  assert.deepEqual(summaries, [{ id: game.id, title: game.title, branches: summaries[0]!.branches }]);
+  for (const id of scenes) {
+    assert.ok(existsSync(join(data, 'scene-projects', id + '.json')), id);
+    assert.equal(existsSync(join(data, 'projects', id + '.json')), false, id);
+  }
+  assert.ok(existsSync(join(data, 'scene-projects', 'scene-two.git', 'HEAD')));
+  assert.ok(existsSync(join(data, 'scene-releases', 'scene-release.json')));
+  assert.deepEqual(await first.ok<unknown[]>('GET', '/api/releases'), []);
   const migrated = await first.ok<Project>('GET', '/api/projects/' + game.id);
+  assert.deepEqual(migrated.notes, [
+    { id: 'note-1', text: 'Here', date: '2026-01-02T00:00:00.000Z', branch: 'main', attachments: [] },
+  ]);
   assert.deepEqual(
     migrated.revisions.map(({ label, date, author }) => [label, date, author]),
     game.revisions.map(({ label, date }) => [label, date, 'Zirbel']),
@@ -355,16 +366,12 @@ async function migration(t: TestContext, command: string[], root: string) {
     pending.map(({ id, baseRevision }) => [id, baseRevision]),
     [[proposal.id, restored!.id]],
   );
-  for (const id of [...fixtures, game.id]) {
-    assert.ok(existsSync(join(data, 'migrated-projects', id + '.json')), id);
-    assert.ok(existsSync(join(data, 'git', id + '.git', 'HEAD')), id);
-  }
-  const heads: Record<string, Record<string, string>> = {};
-  for (const id of [...fixtures, game.id]) heads[id] = (await first.ok<Project>('GET', '/api/projects/' + id)).branches;
+  assert.ok(existsSync(join(data, 'migrated-projects', game.id + '.json')));
+  assert.ok(existsSync(join(data, 'git', game.id + '.git', 'HEAD')));
+  const heads = { [game.id]: migrated.branches };
   await first.stop();
   const again = await startEditor(t, command, data);
-  for (const id of [...fixtures, game.id])
-    assert.deepEqual((await again.ok<Project>('GET', '/api/projects/' + id)).branches, heads[id]);
+  assert.deepEqual((await again.ok<Project>('GET', '/api/projects/' + game.id)).branches, heads[game.id]);
   await again.stop();
   return heads;
 }

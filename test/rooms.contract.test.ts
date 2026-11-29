@@ -185,79 +185,31 @@ for (const host of hosts) {
     assert.equal(await a.closed, 4001);
   });
 
-  test(host.name + ' host runs the built-in tile and valley games', async (t) => {
+  test(host.name + ' host keeps a shared game’s actions to its players', async (t) => {
     const data = fixtures(t);
     const { player, rooms } = await startHost(t, host.command, [
       '--data',
       join(data.root, 'data'),
       '--import',
-      data.tiles.file,
-      '--import',
-      data.moss.file,
+      data.shared.file,
       '--release',
-      data.tiles.id,
-      '--release',
-      data.moss.id,
+      data.shared.id,
     ]);
-    const tilesLink = rooms[0]!.link;
-    const tilesRoom = tilesLink.split('/join/')[1]!.split('#')[0]!;
-    const first = await reserveSeat(player, tilesLink, 'Ada');
-    const second = await reserveSeat(player, tilesLink, 'Bo');
-    const a = socket(player, tilesRoom);
-    const b = socket(player, tilesRoom);
-    t.after(() => {
-      a.ws.terminate();
-      b.ws.terminate();
-    });
-    await Promise.all([a.opened, b.opened]);
-    a.send({ type: 'hello', version: 1, credential: first.ticket, releaseId: data.tiles.id });
-    const seatA = ((await a.next((message) => message.type === 'welcome')).seat as { id: string }).id;
-    b.send({ type: 'hello', version: 1, credential: second.ticket, releaseId: data.tiles.id });
-    await b.next((message) => message.type === 'welcome');
-    a.send({ type: 'action', sequence: 1, action: { type: 'place', cell: 4 } });
-    const placed = await b.next(
-      (message) => message.type === 'snapshot' && (message.state as { board: (string | null)[] }).board[4] === seatA,
-    );
-    assert.notEqual((placed.state as { turn: string }).turn, seatA);
-    a.send({ type: 'action', sequence: 2, action: { type: 'place', cell: 0 } });
-    assert.equal((await a.next((message) => message.type === 'error')).message, 'Wait for your turn.');
-    b.send({ type: 'action', sequence: 1, action: { type: 'place', cell: null } });
-    assert.equal((await b.next((message) => message.type === 'error')).message, 'Choose an open tile.');
-
-    const mossLink = rooms[1]!.link;
-    const mossRoom = mossLink.split('/join/')[1]!.split('#')[0]!;
-    const explorer = await reserveSeat(player, mossLink, 'Cy');
-    const c = socket(player, mossRoom);
-    t.after(() => c.ws.terminate());
-    await c.opened;
-    c.send({ type: 'hello', version: 1, credential: explorer.ticket, releaseId: data.moss.id });
-    await c.next((message) => message.type === 'welcome');
-    const start = await c.next((message) => message.type === 'snapshot');
-    const x = (start.state as { explorers: { x: number }[] }).explorers[0]!.x;
-    c.send({ type: 'action', sequence: 1, action: { type: 'move', x: 1, y: 0 } });
-    const moved = await c.next(
-      (message) => message.type === 'snapshot' && (message.state as { explorers: { x: number }[] }).explorers[0]!.x > x,
-    );
-    assert.ok((moved.state as { explorers: { x: number }[] }).explorers[0]!.x > x);
-    c.send({ type: 'action', sequence: 2, action: { type: 'move', x: 5, y: 0 } });
-    assert.equal((await c.next((message) => message.type === 'error')).code, 'invalid-action');
-    c.send({ type: 'action', sequence: 3, action: { type: 'move', x: null, y: null } });
-    assert.equal((await c.next((message) => message.type === 'error')).code, 'invalid-action');
-
+    const link = rooms[0]!.link;
     // Spectators cannot act, and binary frames end the connection.
-    const [mossId, mossInvite] = mossLink.split('/join/')[1]!.split('#') as [string, string];
-    const watch = await fetch(player + '/rooms/' + mossId + '/reserve', {
+    const [roomId, invite] = link.split('/join/')[1]!.split('#') as [string, string];
+    const watch = await fetch(player + '/rooms/' + roomId + '/reserve', {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: player },
-      body: JSON.stringify({ invite: mossInvite, name: 'Eye', role: 'spectator' }),
+      body: JSON.stringify({ invite, name: 'Eye', role: 'spectator' }),
     });
     const { ticket } = (await watch.json()) as { ticket: string };
-    const s = socket(player, mossRoom);
+    const s = socket(player, roomId);
     t.after(() => s.ws.terminate());
     await s.opened;
-    s.send({ type: 'hello', version: 1, credential: ticket, releaseId: data.moss.id });
+    s.send({ type: 'hello', version: 1, credential: ticket, releaseId: data.shared.id });
     await s.next((message) => message.type === 'welcome');
-    s.send({ type: 'action', sequence: 1, action: { type: 'move', x: 1, y: 0 } });
+    s.send({ type: 'action', sequence: 1, action: { x: 1 } });
     assert.equal((await s.next((message) => message.type === 'error')).code, 'forbidden');
     s.ws.send(Buffer.from([1, 2, 3]), { binary: true });
     assert.equal(await s.closed, 1008);

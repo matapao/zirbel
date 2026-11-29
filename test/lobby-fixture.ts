@@ -1,12 +1,12 @@
-// For the lobby contract: releases to offer (of a two-player game twice, a one-player game, the tile game and one that
-// may not be played) and the editor started with them, with its player listener.
+// For the lobby contract: releases to offer (of a two-player game twice, a one-player game, another two-player game
+// and one that may not be played) and the editor started with them, with its player listener.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { Projects } from '../packages/core/projects.ts';
 import { Releases } from '../packages/core/releases.ts';
 import type { Release } from '../packages/sdk/contracts.ts';
-import { launch, legacyProject, rights, tempDir } from './helpers.ts';
+import { launch, rights, tempDir } from './helpers.ts';
 
 export function fixtures(t: TestContext) {
   const root = tempDir(t, 'zirbel-lobby-');
@@ -25,7 +25,7 @@ export function fixtures(t: TestContext) {
     shared: write('shared', releases.package(shared, 'main', rights, false)),
     again: write('again', releases.package(shared, 'main', rights, false)),
     alone: write('alone', releases.package(game('Alone', 1), 'main', rights, false)),
-    tiles: write('tiles', releases.package(legacyProject(projects, 'tessellate').id, 'main', rights, false)),
+    tiles: write('tiles', releases.package(game('Tiles', 2), 'main', rights, false)),
     closed: write('closed', releases.package(game('Closed', 2), 'main', { ...rights, play: false }, false)),
   };
   return {
