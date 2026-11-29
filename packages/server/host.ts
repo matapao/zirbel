@@ -1,5 +1,4 @@
-import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { newId, Projects } from '../core/projects.ts';
@@ -27,9 +26,10 @@ const { values } = parseArgs({
 });
 
 async function start() {
-  // Under a host that runs apps, its data folder and its player listener behind its front (app-host.ts).
+  // Under a host that runs apps, its data folder, its player listener behind its front and its spaces kernel; on its
+  // own, its own data folder (app-host.ts).
   const hosted = appHost();
-  const root = resolve(values.data ?? hosted.data ?? process.env.ZIRBEL_DATA ?? join(homedir(), '.zirbel'));
+  const root = resolve(values.data ?? hosted.data);
   const playerPort = readPort(values['player-port'] ?? process.env.ZIRBEL_PLAYER_PORT ?? '4174');
   const lanHost = readLanHost(values['player-host'] ?? process.env.ZIRBEL_LAN_HOST);
   const boot = newId();
@@ -38,7 +38,7 @@ async function start() {
     playerPort,
     lanHost,
     spacesBinary: values['spaces-binary'] || process.env.ZIRBEL_SPACES_BINARY || undefined,
-    hosted: { player: hosted.player, token: hosted.token },
+    hosted: { player: hosted.player, token: hosted.token, spaces: hosted.spaces },
   });
   const claim = claimDirectory(root, { pid: process.pid, port: 0, boot, editor: false });
   if (!claim.owner) throw new Error('This project directory is owned by process ' + claim.pid + '.');

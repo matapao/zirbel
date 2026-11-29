@@ -1,12 +1,13 @@
 // An editor that a program started ends when that program goes away, even when it was killed: through the IPC
 // channel it was started with (as the desktop app starts it), or its stdin with ZIRBEL_EXIT_WITH_STDIN=1 (or
-// SKALET_EXIT_WITH_STDIN=1, as a host that runs apps says it).
+// SKALET_EXIT_WITH_STDIN=1, as a host that runs apps says it when it starts Zirbel as one of its apps).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
+import { freePorts, hostIdentity } from './fake-front.ts';
 import { tempDir } from './helpers.ts';
 
 const SERVER = resolve('dist/server.mjs');
@@ -42,16 +43,33 @@ setInterval(() => {}, 1000);`;
   return { parent, data };
 }
 
+/** What a host that runs apps gives Zirbel, asking it to end with its stdin. */
+async function hosted(root: string) {
+  const [editor = 0, player = 0] = await freePorts(2);
+  return {
+    ...hostIdentity(join(root, 'app')),
+    SKALET_APP_DATA: join(root, 'app-data'),
+    SKALET_APP_PRIVATE: join(root, 'account'),
+    SKALET_LISTEN_EDITOR: '127.0.0.1:' + editor,
+    SKALET_URL_EDITOR: 'http://127.0.0.1:' + editor,
+    SKALET_LISTEN_PLAYER: '127.0.0.1:' + player,
+    SKALET_URL_PLAYER: 'http://127.0.0.1:' + player,
+    SKALET_PROXY_TOKEN: 'the-runs-proxy-token-0123456789',
+    SKALET_EXIT_WITH_STDIN: '1',
+  };
+}
+
 for (const [way, stdio, env] of [
-  ['its IPC channel closes', "['ignore', 'pipe', 'inherit', 'ipc']", {}],
-  ['its stdin ends, when asked to', "['pipe', 'pipe', 'inherit']", { ZIRBEL_EXIT_WITH_STDIN: '1' }],
-  ['its stdin ends, as a host that runs apps asks', "['pipe', 'pipe', 'inherit']", { SKALET_EXIT_WITH_STDIN: '1' }],
+  ['its IPC channel closes', "['ignore', 'pipe', 'inherit', 'ipc']", async () => ({})],
+  ['its stdin ends, when asked to', "['pipe', 'pipe', 'inherit']", async () => ({ ZIRBEL_EXIT_WITH_STDIN: '1' })],
+  ['its stdin ends, as a host that runs apps asks', "['pipe', 'pipe', 'inherit']", hosted],
 ] as const) {
   test(
     'the editor ends when the program that started it is killed: ' + way,
     { skip: !existsSync(SERVER) && 'pnpm build first' },
     async (t) => {
-      const { parent, data } = parentOf(stdio, env, t);
+      const given = await env(tempDir(t, 'zirbel-parent-host-'));
+      const { parent, data } = parentOf(stdio, given, t);
       const first = await createInterface({ input: parent.stdout })[Symbol.asyncIterator]().next();
       const editor = Number(first.value);
       assert.ok(alive(editor), 'the editor started');

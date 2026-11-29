@@ -15,7 +15,9 @@ import {
   NO_SPACES,
   sandboxPolicy,
   stopHost,
+  tempDir,
 } from './helpers.ts';
+import { freePorts, hostIdentity } from './fake-front.ts';
 import { alive, call, error, kernelOf, member, roomInfo, spaceLink, spacesFixtures, until } from './spaces-fixtures.ts';
 
 const hosts = hostsUnderTest();
@@ -241,12 +243,27 @@ for (const host of hosts) {
     const started = JSON.parse(
       await new Promise<string>((resolve) => createInterface({ input: given.stdout }).once('line', resolve)),
     ) as { socket: string; token: string };
+    // The rest of what such a host gives: its listeners' backends (their fronts the backends themselves here), its
+    // folders and token.
+    const place = tempDir(t, 'zirbel-hosted-kernel-');
+    const [editorPort = 0, playerPort = 0] = await freePorts(2);
     const { child, ready } = launch(
       t,
       host.command,
-      ['--host-only', '--player-port', '0', '--data', data.data, ...data.imports, '--release', data.net.id],
+      ['--host-only', '--data', data.data, ...data.imports, '--release', data.net.id],
       (line) => (typeof line.link === 'string' ? line.link : undefined),
-      { SKALET_SPACES: started.socket, SKALET_SPACES_TOKEN: started.token },
+      {
+        ...hostIdentity(place),
+        SKALET_APP_DATA: data.data,
+        SKALET_APP_PRIVATE: place,
+        SKALET_LISTEN_EDITOR: '127.0.0.1:' + editorPort,
+        SKALET_URL_EDITOR: 'http://127.0.0.1:' + editorPort,
+        SKALET_LISTEN_PLAYER: '127.0.0.1:' + playerPort,
+        SKALET_URL_PLAYER: 'http://127.0.0.1:' + playerPort,
+        SKALET_PROXY_TOKEN: 'the-runs-proxy-token-0123456789',
+        SKALET_SPACES: started.socket,
+        SKALET_SPACES_TOKEN: started.token,
+      },
     );
     // Its room's space is the given kernel's; its front answers /.skalet/*, so the host's own listener has none to pass on.
     const room = spaceLink(await ready);

@@ -83,15 +83,20 @@ const sharedAddress = (host: string) => !loopbackName(host) && isIP(host.replace
  *  the pairing page and the edit page the lobby links to, on the host name a device reached it by. */
 type BoxPlayers = { reach: PlayerReach; pair: (host: string) => string; edit: (host: string) => string };
 /** hosted: under a host that runs apps, its player listener (on loopback, from start-up, people reaching it through its
- *  front at its URL), the proxy token its fronts pass requests on with, and the owner's front, which serves the spaces
- *  kernel's modules (app-host.ts). */
+ *  front at its URL), the proxy token its fronts pass requests on with, the owner's front, which serves the spaces
+ *  kernel's modules, and its spaces kernel (app-host.ts). */
 type HostingOptions = {
   playerPort: number;
   lanHost?: string | undefined;
   qr?: (link: string) => Promise<string>;
   box?: BoxPlayers | undefined;
   spacesBinary?: string | undefined;
-  hosted?: { player?: HostedListener | undefined; token?: string | undefined; modules?: string | undefined };
+  hosted?: {
+    player?: HostedListener | undefined;
+    token?: string | undefined;
+    modules?: string | undefined;
+    spaces?: { address: string; token: string } | undefined;
+  };
 };
 
 /** How often the spaces kernel's spaces are listed: their members for the lobby, and the rooms whose space ended. */
@@ -129,6 +134,7 @@ export class Players {
       binary: spacesBinary(options.spacesBinary, join(releases.webRoot, '..')),
       manifest: join(releases.webRoot, 'skalet.json'),
       modules: options.hosted?.modules,
+      host: options.hosted?.spaces,
     });
     rooms.kernel = this.spaces;
     this.spaces.onReset(() => rooms.spaces('gone'));

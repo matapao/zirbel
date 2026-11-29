@@ -3,6 +3,23 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
+    "SKALET_APP_ID": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "SKALET_APP_VERSION": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$"
+    },
+    "SKALET_VERSION": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$"
+    },
+    "SKALET_APP_DIR": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^(?:\\/|[A-Za-z]:[\\\\/])[^\\n\\r]*$"
+    },
     "SKALET_APP_DATA": {
       "type": "string",
       "maxLength": 4096,
@@ -33,6 +50,14 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{16,256}$"
     },
+    "SKALET_SPACES": {
+      "type": "string",
+      "pattern": "^(?:unix:\\/[^\\n]{1,1000}|tcp:127\\.0\\.0\\.1:\\d{1,5})$"
+    },
+    "SKALET_SPACES_TOKEN": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{16,128}$"
+    },
     "SKALET_CLAUDE_PATH": {
       "type": "string",
       "maxLength": 4096,
@@ -43,5 +68,18 @@
       "maxLength": 4096,
       "pattern": "^(?:\\/|[A-Za-z]:[\\\\/])[^\\n\\r]*$"
     }
-  }
+  },
+  "required": [
+    "SKALET_APP_ID",
+    "SKALET_APP_VERSION",
+    "SKALET_VERSION",
+    "SKALET_APP_DIR",
+    "SKALET_APP_DATA",
+    "SKALET_APP_PRIVATE",
+    "SKALET_LISTEN_EDITOR",
+    "SKALET_URL_EDITOR",
+    "SKALET_LISTEN_PLAYER",
+    "SKALET_URL_PLAYER",
+    "SKALET_PROXY_TOKEN"
+  ]
 }

@@ -1,6 +1,6 @@
 // The spaces kernel, which carries the multiplayer of games with their own netcode. Zirbel runs it as a child (its
-// binary's `spaces` mode, with Zirbel's skalet.json), or, under a host that already runs one (SKALET_SPACES in the
-// environment), uses that host's and runs none. Zirbel's own code reaches it over its local socket (spaces-socket.ts);
+// binary's `spaces` mode, with Zirbel's skalet.json), or, under a host that already runs one (its local socket in
+// app-host.ts's spaces), uses that host's and runs none. Zirbel's own code reaches it over its local socket (spaces-socket.ts);
 // pages reach it through /.skalet/* on Zirbel's listeners, which spaces-proxy.ts forwards to the child's address. Under
 // a host, its fronts answer those paths themselves, and the editor's playtests, on a listener no front serves, get the
 // kernel's modules alone from the owner's front. The socket's address and token stay in this process: they are no
@@ -42,7 +42,10 @@ export type SpacesOptions = {
   binary?: string | undefined;
   /** Zirbel's skalet.json, whose listeners and spaces block the child serves. */
   manifest: string;
+  /** The child's environment, without the host's kernel: the process's own by default. */
   env?: NodeJS.ProcessEnv;
+  /** The kernel a host that runs apps gives: its local socket and Zirbel's token on it. */
+  host?: { address: string; token: string } | undefined;
   /** Under a host that runs the kernel, the owner's front, which serves the kernel's modules. */
   modules?: string | undefined;
 };
@@ -67,10 +70,8 @@ export class Spaces implements SpaceKernel {
    *  owner's front (modules); none while neither is there. */
   get target(): SpacesRoute {
     if (this.childRoute) return this.childRoute;
-    const { modules } = this.options;
-    return modules && (this.options.env ?? process.env).SKALET_SPACES
-      ? { http: modules, token: '', modules: true }
-      : null;
+    const { modules, host } = this.options;
+    return modules && host ? { http: modules, token: '', modules: true } : null;
   }
 
   /** Whether spaces can be opened now. */
@@ -80,12 +81,11 @@ export class Spaces implements SpaceKernel {
 
   /** Starts the kernel, or connects to the host's: resolves once the first try has succeeded or failed. */
   async start() {
-    const env = this.options.env ?? process.env;
-    if (env.SKALET_SPACES) {
-      await this.connect(env.SKALET_SPACES, env.SKALET_SPACES_TOKEN ?? '', null);
+    const { binary, host } = this.options;
+    if (host) {
+      await this.connect(host.address, host.token, null);
       return;
     }
-    const { binary } = this.options;
     if (!binary) return;
     if (!existsSync(binary)) {
       console.error('Zirbel finds no spaces kernel at ' + binary + ': games with their own netcode play alone.');

@@ -342,9 +342,11 @@ export const spacesList = z
   )
   .max(64);
 
-// A host that runs Zirbel as one of its apps (packages/server/app-host.ts): the places and addresses it gives it in the
-// environment, each checked as it comes, and the headers its front adds to every request it passes on. A listener's
-// backend is 127.0.0.1 and a port; a front's address an http URL with a host and a port; a place an absolute path.
+// A host that runs Zirbel as one of its apps (packages/server/app-host.ts): what it gives it in the environment, read only
+// when it says it started Zirbel (SKALET_APP_ID), each checked as it comes, and the headers its front adds to every
+// request it passes on. It always gives Zirbel's id and version and its own, Zirbel's folders, both listeners of
+// skalet.json and its proxy token; its spaces kernel and the runtimes' programs where it has them. A listener's backend
+// is 127.0.0.1 and a port; a front's address an http URL with a host and a port; a place an absolute path.
 const hostPort = '(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])';
 const hostName = '(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9A-Fa-f:.]{2,45}\\])';
 const hostListen = z.string().regex(new RegExp('^127\\.0\\.0\\.1:' + hostPort + '$'));
@@ -353,17 +355,21 @@ const hostPlace = z
   .string()
   .max(4096)
   .regex(/^(?:\/|[A-Za-z]:[\\/])[^\n\r]*$/);
+const hostVersion = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/);
 export const appHostEnvironment = z.object({
-  SKALET_APP_DATA: hostPlace.optional(),
-  SKALET_APP_PRIVATE: hostPlace.optional(),
-  SKALET_LISTEN_EDITOR: hostListen.optional(),
-  SKALET_URL_EDITOR: hostUrl.optional(),
-  SKALET_LISTEN_PLAYER: hostListen.optional(),
-  SKALET_URL_PLAYER: hostUrl.optional(),
-  SKALET_PROXY_TOKEN: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{16,256}$/)
-    .optional(),
+  SKALET_APP_ID: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
+  SKALET_APP_VERSION: hostVersion,
+  SKALET_VERSION: hostVersion,
+  SKALET_APP_DIR: hostPlace,
+  SKALET_APP_DATA: hostPlace,
+  SKALET_APP_PRIVATE: hostPlace,
+  SKALET_LISTEN_EDITOR: hostListen,
+  SKALET_URL_EDITOR: hostUrl,
+  SKALET_LISTEN_PLAYER: hostListen,
+  SKALET_URL_PLAYER: hostUrl,
+  SKALET_PROXY_TOKEN: z.string().regex(/^[A-Za-z0-9_-]{16,256}$/),
+  SKALET_SPACES: spacesStart.shape.socket.optional(),
+  SKALET_SPACES_TOKEN: spaceSecret.optional(),
   SKALET_CLAUDE_PATH: hostPlace.optional(),
   SKALET_CODEX_PATH: hostPlace.optional(),
 });

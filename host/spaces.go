@@ -22,7 +22,7 @@ import (
 // The spaces kernel, mirroring packages/server/spaces.ts: games with their
 // own netcode play over it. The host runs it as a child (its binary's spaces
 // mode, with Zirbel's skalet.json), or, under a host that already runs one
-// (SKALET_SPACES in the environment), uses that one and runs none. The host's
+// (its local socket in app_host.go's spaces), uses that one and runs none. The host's
 // own code reaches it over its local socket (spaces_socket.go); pages reach it
 // through /.skalet/* on the listeners, which spaces_proxy.go passes to the
 // child's address. Under a host, its fronts answer those paths themselves, and
@@ -71,8 +71,9 @@ func spacesBinary(named string) string {
 // Spaces is the kernel as the host runs or reaches it.
 type Spaces struct {
 	binary   string
-	manifest string // skalet.json, written out for the child
-	modules  string // under a host that runs the kernel, the owner's front, which serves its modules
+	manifest string      // skalet.json, written out for the child
+	modules  string      // under a host that runs the kernel, the owner's front, which serves its modules
+	host     *hostSpaces // the kernel a host that runs apps gives
 
 	mu      sync.Mutex
 	socket  *spacesSocket
@@ -88,10 +89,10 @@ type Spaces struct {
 }
 
 // startSpaces starts the kernel at the binary named, or found, for the rooms,
-// which play a net game's room over it; modules is the owner's front under a
-// host that runs apps.
-func startSpaces(rooms *Rooms, named, modules string) *Spaces {
-	spaces := &Spaces{binary: spacesBinary(named), modules: modules}
+// which play a net game's room over it; under a host that runs apps, modules
+// is its owner's front and host its kernel, which is the one.
+func startSpaces(rooms *Rooms, named, modules string, host *hostSpaces) *Spaces {
+	spaces := &Spaces{binary: spacesBinary(named), modules: modules, host: host}
 	rooms.UseSpaces(spaces)
 	spaces.Start()
 	return spaces
@@ -100,8 +101,8 @@ func startSpaces(rooms *Rooms, named, modules string) *Spaces {
 // Start starts the kernel, or connects to the host's, and returns once the
 // first try has succeeded or failed.
 func (s *Spaces) Start() {
-	if address := os.Getenv("SKALET_SPACES"); address != "" {
-		_ = s.connect(address, os.Getenv("SKALET_SPACES_TOKEN"), "")
+	if s.host != nil {
+		_ = s.connect(s.host.address, s.host.token, "")
 		return
 	}
 	if s.binary == "" {
@@ -141,7 +142,7 @@ func (s *Spaces) Available() bool {
 func (s *Spaces) Target() (address, token string, modules, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.http == "" && s.modules != "" && os.Getenv("SKALET_SPACES") != "" {
+	if s.http == "" && s.modules != "" && s.host != nil {
 		return s.modules, "", true, true
 	}
 	return s.http, s.token, false, s.http != ""

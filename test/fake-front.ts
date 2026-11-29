@@ -86,6 +86,15 @@ export async function fakeFront(t: TestContext, front: Front) {
   return { port, url: 'http://127.0.0.1:' + port };
 }
 
+/** What a host that runs apps always gives an app besides its folders, listeners and token: that it started it, the
+ *  app's id and version and its own, and the app's installed folder. */
+export const hostIdentity = (dir: string) => ({
+  SKALET_APP_ID: 'zirbel',
+  SKALET_APP_VERSION: '0.1.0',
+  SKALET_VERSION: '0.1.1',
+  SKALET_APP_DIR: dir,
+});
+
 /** Ports free on loopback now, for the backends a host gives its apps (as the host itself picks them). */
 export async function freePorts(count: number) {
   const ports: number[] = [];

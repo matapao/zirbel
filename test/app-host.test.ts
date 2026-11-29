@@ -3,41 +3,68 @@
 // the owner's front. The hosted contract (app-host.contract.test.ts) runs both hosts so.
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage } from 'node:http';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { Rooms } from '../packages/core/rooms.ts';
 import { appHost, asSent, clientAddress } from '../packages/server/app-host.ts';
 import { Players } from '../packages/server/hosting.ts';
 import { Spaces } from '../packages/server/spaces.ts';
 import { proxySpaces } from '../packages/server/spaces-proxy.ts';
-import { fakeFront, freePorts } from './fake-front.ts';
+import { fakeFront, freePorts, hostIdentity } from './fake-front.ts';
 import { install, rights } from './helpers.ts';
 
 const TOKEN = 'the-runs-proxy-token-0123456789';
 
-test('on its own Zirbel has no host; a host’s places and addresses are read as it gives them, and checked', () => {
-  assert.deepEqual(appHost({}), {
-    data: undefined,
-    account: undefined,
-    editor: undefined,
-    player: undefined,
-    token: undefined,
+/** What a host that runs apps gives Zirbel: its id and versions, its folders, both listeners and its proxy token. */
+const HOST = {
+  ...hostIdentity('/srv/host/apps/zirbel/0.1.0'),
+  SKALET_APP_DATA: '/srv/host/app-data/zirbel',
+  SKALET_APP_PRIVATE: '/home/ada/.config/host/apps/zirbel',
+  SKALET_LISTEN_EDITOR: '127.0.0.1:41001',
+  SKALET_URL_EDITOR: 'http://127.0.0.1:4110',
+  SKALET_LISTEN_PLAYER: '127.0.0.1:41002',
+  SKALET_URL_PLAYER: 'http://192.168.1.20:4111/',
+  SKALET_PROXY_TOKEN: TOKEN,
+};
+
+test('on its own Zirbel has its own places, whatever of a host’s is set; a host’s word is read whole, and checked', () => {
+  // Its own: ZIRBEL_DATA and ZIRBEL_ACCOUNT_DIR, else ~/.zirbel and its folder in the system's settings; nothing of a
+  // host's without the host saying it started Zirbel.
+  const own = appHost({});
+  assert.deepEqual(own, {
+    inHost: false,
+    data: join(homedir(), '.zirbel'),
+    account: own.account,
     exitWithStdin: false,
-    claude: undefined,
-    codex: undefined,
   });
+  assert.match(own.account, /[/\\]Zirbel$/);
+  const { SKALET_APP_ID: _, ...partial } = HOST;
+  assert.deepEqual(
+    appHost({
+      ...partial,
+      SKALET_SPACES: 'unix:/run/spaces.sock',
+      ZIRBEL_DATA: '/srv/zirbel',
+      ZIRBEL_ACCOUNT_DIR: '/srv/a',
+    }),
+    { inHost: false, data: '/srv/zirbel', account: '/srv/a', exitWithStdin: false },
+  );
+  // An empty variable is none, as ZIRBEL_* are.
+  assert.equal(appHost({ ...HOST, SKALET_APP_ID: '' }).inHost, false);
+
   const given = appHost({
-    SKALET_APP_DATA: '/srv/host/app-data/zirbel',
-    SKALET_APP_PRIVATE: '/home/ada/.config/host/apps/zirbel',
-    SKALET_LISTEN_EDITOR: '127.0.0.1:41001',
-    SKALET_URL_EDITOR: 'http://127.0.0.1:4110',
-    SKALET_LISTEN_PLAYER: '127.0.0.1:41002',
-    SKALET_URL_PLAYER: 'http://192.168.1.20:4111/',
-    SKALET_PROXY_TOKEN: TOKEN,
+    ...HOST,
     SKALET_EXIT_WITH_STDIN: '1',
+    SKALET_SPACES: 'unix:/run/host/spaces.sock',
+    SKALET_SPACES_TOKEN: 'the-kernels-token-0123456789',
+    CODEX_HOME: '/home/ada/.config/host/runtimes/codex',
     SKALET_CODEX_PATH: '/usr/local/bin/codex',
+    SKALET_CLAUDE_PATH: '/usr/local/bin/claude',
+    ZIRBEL_DATA: '/srv/zirbel',
     SKALET_SOMETHING_ELSE: 'not read',
   });
   assert.deepEqual(given, {
+    inHost: true,
     data: '/srv/host/app-data/zirbel',
     account: '/home/ada/.config/host/apps/zirbel',
     editor: { host: '127.0.0.1', port: 41001, url: 'http://127.0.0.1:4110', hostname: '127.0.0.1', urlPort: 4110 },
@@ -50,15 +77,14 @@ test('on its own Zirbel has no host; a host’s places and addresses are read as
     },
     token: TOKEN,
     exitWithStdin: true,
+    codex: { home: '/home/ada/.config/host/runtimes/codex', program: '/usr/local/bin/codex' },
+    // A runtime comes with its folder, which the host hands over with its program.
     claude: undefined,
-    codex: '/usr/local/bin/codex',
+    spaces: { address: 'unix:/run/host/spaces.sock', token: 'the-kernels-token-0123456789' },
   });
-  assert.equal(
-    appHost({ SKALET_LISTEN_PLAYER: '127.0.0.1:1', SKALET_URL_PLAYER: 'http://[fd00::5]:4111' }).player?.hostname,
-    '[fd00::5]',
-  );
-  // An empty variable is none, as ZIRBEL_* are.
-  assert.equal(appHost({ SKALET_LISTEN_EDITOR: '', SKALET_APP_DATA: '' }).editor, undefined);
+  assert.equal(appHost({ ...HOST, SKALET_URL_PLAYER: 'http://[fd00::5]:4111' }).player?.hostname, '[fd00::5]');
+  // Its kernel comes with both its socket and its token.
+  assert.equal(appHost({ ...HOST, SKALET_SPACES: 'unix:/run/host/spaces.sock' }).spaces, undefined);
   for (const [name, value] of [
     ['SKALET_LISTEN_EDITOR', '0.0.0.0:4173'],
     ['SKALET_LISTEN_EDITOR', '127.0.0.1:65536'],
@@ -68,15 +94,18 @@ test('on its own Zirbel has no host; a host’s places and addresses are read as
     ['SKALET_APP_DATA', 'relative/folder'],
     ['SKALET_PROXY_TOKEN', 'short'],
     ['SKALET_CLAUDE_PATH', 'claude'],
+    ['SKALET_SPACES', 'tcp:10.0.0.1:4000'],
+    ['SKALET_APP_ID', 'Not An Id'],
+    // Every one it always gives is needed.
+    ['SKALET_URL_EDITOR', ''],
+    ['SKALET_APP_VERSION', ''],
+    ['SKALET_PROXY_TOKEN', ''],
   ] as const)
     assert.throws(
-      () =>
-        appHost({ SKALET_LISTEN_PLAYER: '127.0.0.1:41002', SKALET_URL_PLAYER: 'http://10.0.0.1:4111', [name]: value }),
+      () => appHost({ ...HOST, [name]: value }),
       { message: "Zirbel can't use " + name + ' as its host gave it.' },
       name + '=' + value,
     );
-  // A listener's backend comes with its front.
-  assert.throws(() => appHost({ SKALET_LISTEN_EDITOR: '127.0.0.1:41001' }), /SKALET_URL_EDITOR/);
 });
 
 /** A request as a listener got it: its headers and where its connection came from. */
@@ -163,9 +192,10 @@ test('under a host the player listener is on its backend from the start, and its
 
 test('under a host that runs the kernel, a listener no front serves gets its two modules from the owner’s front', async (t) => {
   const owner = await fakeFront(t, { backend: 1, token: TOKEN, audience: 'owner', listener: 'editor' });
-  const spaces = (env: NodeJS.ProcessEnv) => new Spaces({ manifest: 'skalet.json', modules: owner.url, env });
-  assert.equal(spaces({}).target, null);
-  const route = spaces({ SKALET_SPACES: 'unix:/nowhere' }).target;
+  const spaces = (host?: { address: string; token: string }) =>
+    new Spaces({ manifest: 'skalet.json', modules: owner.url, host });
+  assert.equal(spaces().target, null);
+  const route = spaces({ address: 'unix:/nowhere', token: 'the-kernels-token-0123456789' }).target;
   assert.deepEqual(route, { http: owner.url, token: '', modules: true });
   const listener = createServer((request, response) => proxySpaces(() => route, 'player', request, response));
   await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));

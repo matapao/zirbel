@@ -8,22 +8,32 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
 
-// The host as an app of a host that runs apps, by its skalet.json, mirroring
-// packages/server/app-host.ts: the places and addresses that host gives it in
-// the environment, read where they are set. On its own none of them are, and
-// the host keeps its own (ZIRBEL_*, its defaults). Its listeners then bind the
-// backend addresses the host gave, on loopback, behind the host's fronts, which
-// check the host name, the origin and the network, answer /.skalet/* themselves
-// and pass the rest on with the run's proxy token, the host the browser named
-// and where it came from. asBrowserSent takes such a request as the browser sent it.
+// The host as an app, mirroring packages/server/app-host.ts, which reads its
+// environment through the SDK's skaletApp(): this host can't import the SDK,
+// so it reads the same variables itself, by the same rules. A host that runs
+// apps says it started Zirbel (SKALET_APP_ID), and then its environment is the
+// word, every variable it always gives required and each checked against the
+// app-host contract: its data and private folders, its listeners' loopback
+// backends and the fronts people reach them by, its proxy token, and its
+// spaces kernel where it gives both its socket and token. Without
+// SKALET_APP_ID the host runs on its own, none of those variables read, with
+// its own places (ZIRBEL_DATA or ~/.zirbel, ZIRBEL_ACCOUNT_DIR or Zirbel's
+// own), listeners and spaces kernel. Behind a host's fronts, which check the
+// host name, the origin and the network, answer /.skalet/* themselves and pass
+// the rest on with the run's proxy token, the host the browser named and where
+// it came from, asBrowserSent takes a request as the browser sent it.
 
-// appHostVariables are the variables the app-host contract checks.
-var appHostVariables = []string{"SKALET_APP_DATA", "SKALET_APP_PRIVATE", "SKALET_LISTEN_EDITOR", "SKALET_URL_EDITOR",
-	"SKALET_LISTEN_PLAYER", "SKALET_URL_PLAYER", "SKALET_PROXY_TOKEN", "SKALET_CLAUDE_PATH", "SKALET_CODEX_PATH"}
+// appHostVariables are the variables the app-host contract checks, read only
+// under a host that runs apps.
+var appHostVariables = []string{"SKALET_APP_ID", "SKALET_APP_VERSION", "SKALET_VERSION", "SKALET_APP_DIR",
+	"SKALET_APP_DATA", "SKALET_APP_PRIVATE", "SKALET_LISTEN_EDITOR", "SKALET_URL_EDITOR", "SKALET_LISTEN_PLAYER",
+	"SKALET_URL_PLAYER", "SKALET_PROXY_TOKEN", "SKALET_SPACES", "SKALET_SPACES_TOKEN", "SKALET_CLAUDE_PATH",
+	"SKALET_CODEX_PATH"}
 
 // hostedListener is a listener the host has Zirbel bind on loopback
 // (SKALET_LISTEN_<LISTENER>), and where people reach it
@@ -36,12 +46,17 @@ type hostedListener struct {
 	urlPort  int
 }
 
-// appHost is what the host gives Zirbel; empty when Zirbel runs on its own.
+// hostSpaces is a host's spaces kernel: its local socket and Zirbel's token on it.
+type hostSpaces struct{ address, token string }
+
+// appHost is what the host runs with: a host's word, or its own places.
 type appHost struct {
-	data, account  string // SKALET_APP_DATA, SKALET_APP_PRIVATE
+	inHost         bool   // a host that runs apps started it (SKALET_APP_ID)
+	data, account  string // SKALET_APP_DATA, SKALET_APP_PRIVATE; on its own ZIRBEL_DATA or ~/.zirbel, and its own
 	editor, player *hostedListener
 	token          string // SKALET_PROXY_TOKEN, on every request a front passes on
 	exitWithStdin  bool   // SKALET_EXIT_WITH_STDIN=1
+	spaces         *hostSpaces
 }
 
 // hostRefused says which of the host's variables Zirbel can't use, as the Node
@@ -71,12 +86,21 @@ func hosted(name, listen, address string) (*hostedListener, error) {
 		urlPort: urlPort}, nil
 }
 
-// readAppHost is what the host gives Zirbel in the environment, checked
-// against the app-host contract.
+// readAppHost is what the host runs with: under a host that runs apps, what
+// it gives in the environment, checked against the app-host contract; on its
+// own, its own places.
 func readAppHost() (*appHost, error) {
+	if os.Getenv("SKALET_APP_ID") == "" { // an empty one is none, as ZIRBEL_* are
+		h := &appHost{data: os.Getenv("ZIRBEL_DATA"), account: os.Getenv("ZIRBEL_ACCOUNT_DIR")}
+		if home, err := os.UserHomeDir(); err == nil {
+			h.data = firstOf(h.data, filepath.Join(home, ".zirbel"))
+			h.account = firstOf(h.account, filepath.Join(configDirectory(home), "Zirbel"))
+		}
+		return h, nil
+	}
 	given := map[string]string{}
 	for _, name := range appHostVariables {
-		if value := os.Getenv(name); value != "" { // an empty one is none, as ZIRBEL_* are
+		if value := os.Getenv(name); value != "" {
 			given[name] = value
 		}
 	}
@@ -88,17 +112,17 @@ func readAppHost() (*appHost, error) {
 		name, _, _ := strings.Cut(err.Error(), " · ")
 		return nil, hostRefused(name)
 	}
-	h := &appHost{data: given["SKALET_APP_DATA"], account: given["SKALET_APP_PRIVATE"], token: given["SKALET_PROXY_TOKEN"],
-		exitWithStdin: os.Getenv("SKALET_EXIT_WITH_STDIN") == "1"}
-	if listen := given["SKALET_LISTEN_EDITOR"]; listen != "" {
-		if h.editor, err = hosted("EDITOR", listen, given["SKALET_URL_EDITOR"]); err != nil {
-			return nil, err
-		}
+	h := &appHost{inHost: true, data: given["SKALET_APP_DATA"], account: given["SKALET_APP_PRIVATE"],
+		token: given["SKALET_PROXY_TOKEN"], exitWithStdin: os.Getenv("SKALET_EXIT_WITH_STDIN") == "1"}
+	if h.editor, err = hosted("EDITOR", given["SKALET_LISTEN_EDITOR"], given["SKALET_URL_EDITOR"]); err != nil {
+		return nil, err
 	}
-	if listen := given["SKALET_LISTEN_PLAYER"]; listen != "" {
-		if h.player, err = hosted("PLAYER", listen, given["SKALET_URL_PLAYER"]); err != nil {
-			return nil, err
-		}
+	if h.player, err = hosted("PLAYER", given["SKALET_LISTEN_PLAYER"], given["SKALET_URL_PLAYER"]); err != nil {
+		return nil, err
+	}
+	// Its kernel only with both its socket and token, as skaletApp has it.
+	if address, token := given["SKALET_SPACES"], given["SKALET_SPACES_TOKEN"]; address != "" && token != "" {
+		h.spaces = &hostSpaces{address: address, token: token}
 	}
 	return h, nil
 }

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { RunSpec } from 'skalet/core/runtime';
 import type { ChatUpdate } from '../packages/sdk/chat-stream.ts';
+import { hostIdentity } from './fake-front.ts';
 import { install } from './helpers.ts';
 
 test('standalone harnesses use existing sign-in and enable chat after provider sign-in', async (t) => {
@@ -401,7 +402,14 @@ test('on its own Zirbel’s Codex home starts with the person’s sign-in; under
   mkdirSync(join(root, 'bin'));
   writeFileSync(program, '');
   const hosted = harnessPlaces(join(root, 'host-private'), {
+    ...hostIdentity(join(root, 'app')),
+    SKALET_APP_DATA: join(root, 'host-data'),
     SKALET_APP_PRIVATE: join(root, 'host-private'),
+    SKALET_LISTEN_EDITOR: '127.0.0.1:41001',
+    SKALET_URL_EDITOR: 'http://127.0.0.1:4110',
+    SKALET_LISTEN_PLAYER: '127.0.0.1:41002',
+    SKALET_URL_PLAYER: 'http://127.0.0.1:4111',
+    SKALET_PROXY_TOKEN: 'the-runs-proxy-token-0123456789',
     CODEX_HOME: given,
     SKALET_CODEX_PATH: program,
     SKALET_CLAUDE_PATH: join(root, 'bin', 'claude-gone'),

@@ -1,7 +1,7 @@
 // The person's own Claude Code and Codex, each run through its agent's SDK by the SDK's runtime, signed in as the
 // person is. A turn works in its thread's folder (threads.ts) and continues the thread's session; without a thread it
-// gets a folder of its own that goes after it. Under a host that runs apps, which hands its harnesses over to the apps
-// that list them (app-host.ts), they run as the host keeps them: Codex in the host's home for it (CODEX_HOME), Claude
+// gets a folder of its own that goes after it. Under a host that runs apps, which hands its runtimes over to the apps
+// whose skalet.json lists them (app-host.ts), they run as the host keeps them: Codex in the host's home for it (CODEX_HOME), Claude
 // Code with its config folder (CLAUDE_CONFIG_DIR, which the runtime keeps for its runs), each program as the host found
 // it (SKALET_CODEX_PATH, SKALET_CLAUDE_PATH).
 import {
@@ -91,20 +91,25 @@ function reuseCodexSignIn(codexHome: string, env: NodeJS.ProcessEnv) {
 }
 
 /** Where the harnesses keep what they keep, in the account folder root, and how their programs are found. On Zirbel's
- *  own, Codex has a home there, which starts with the person's existing sign-in. Under a host that hands its harnesses
- *  over (it gives the account folder and CODEX_HOME), Codex runs in the host's home, signed in there, and nothing is
- *  copied; each program is the one the host found, while it is there. */
+ *  own, Codex has a home there, which starts with the person's existing sign-in, and each program is found when it is
+ *  needed. Under a host that hands its runtimes over (Codex's home in CODEX_HOME), Codex runs in the host's home,
+ *  signed in there, and nothing is copied; each program is the one the host found, while it is there. */
 export function harnessPlaces(root: string, env: NodeJS.ProcessEnv = process.env) {
   const hosted = appHost(env);
   const data = join(root, 'harnesses');
   const turns = join(root, 'turns');
-  const given = hosted.account && env.CODEX_HOME && isAbsolute(env.CODEX_HOME) ? env.CODEX_HOME : undefined;
+  const given = hosted.codex && isAbsolute(hosted.codex.home) ? hosted.codex.home : undefined;
   const codexHome = given ?? join(data, 'codex');
   for (const directory of [data, ...(given ? [] : [codexHome]), turns]) privateDirectory(directory);
   if (!given) reuseCodexSignIn(codexHome, env);
   const program = (found: string | undefined, name: AgentProgram) => () =>
     found && existsSync(found) ? found : findProgram(name);
-  return { turns, codexHome, claude: program(hosted.claude, 'claude'), codex: program(hosted.codex, 'codex') };
+  return {
+    turns,
+    codexHome,
+    claude: program(hosted.claude?.program, 'claude'),
+    codex: program(hosted.codex?.program, 'codex'),
+  };
 }
 
 /** Zirbel to the harnesses: its name, and its runs' environments without anything of a host's (its spaces kernel's

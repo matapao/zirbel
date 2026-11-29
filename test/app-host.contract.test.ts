@@ -15,7 +15,7 @@ import { createInterface } from 'node:readline';
 import { test, type TestContext } from 'node:test';
 import { promisify } from 'node:util';
 import WebSocket from 'ws';
-import { fakeFront, freePorts } from './fake-front.ts';
+import { fakeFront, freePorts, hostIdentity } from './fake-front.ts';
 import { FAKE_SPACES, hostsUnderTest, launch, stopHost, tempDir } from './helpers.ts';
 import { fixtures } from './host-fixture.ts';
 import { kernelOf } from './spaces-fixtures.ts';
@@ -88,6 +88,7 @@ async function hostedEnvironment(t: TestContext) {
   const owner = await fakeFront(t, { backend: editor, token, audience: 'owner', listener: 'editor' });
   const lan = await fakeFront(t, { backend: player, token, audience: 'lan', listener: 'player' });
   const env = {
+    ...hostIdentity(join(place, 'app')),
     SKALET_APP_DATA: join(place, 'app-data'),
     SKALET_APP_PRIVATE: join(place, 'private'),
     SKALET_LISTEN_EDITOR: '127.0.0.1:' + editor,
@@ -268,13 +269,25 @@ for (const host of hostsUnderTest()) {
 
   test(host.name + " host refuses what a host gives that it can't use", async (t) => {
     const place = tempDir(t, 'zirbel-hosted-refused-');
+    // What a host always gives, each case with one thing wrong or missing.
+    const given = {
+      ...hostIdentity(join(place, 'app')),
+      SKALET_APP_DATA: join(place, 'app-data'),
+      SKALET_APP_PRIVATE: join(place, 'private'),
+      SKALET_LISTEN_EDITOR: '127.0.0.1:41001',
+      SKALET_URL_EDITOR: 'http://127.0.0.1:41101',
+      SKALET_LISTEN_PLAYER: '127.0.0.1:41002',
+      SKALET_URL_PLAYER: 'http://127.0.0.1:41102',
+      SKALET_PROXY_TOKEN: 'the-runs-proxy-token-0123456789',
+    };
     for (const [env, name] of [
       [{ SKALET_LISTEN_EDITOR: '0.0.0.0:4173' }, 'SKALET_LISTEN_EDITOR'],
-      [{ SKALET_LISTEN_PLAYER: '127.0.0.1:4174' }, 'SKALET_URL_PLAYER'],
+      [{ SKALET_URL_PLAYER: '' }, 'SKALET_URL_PLAYER'],
       [{ SKALET_APP_DATA: 'relative/data' }, 'SKALET_APP_DATA'],
+      [{ SKALET_VERSION: '' }, 'SKALET_VERSION'],
     ] as const) {
       const child = spawn(host.command[0]!, [...host.command.slice(1), '--host-only', '--player-port', '0'], {
-        env: { ...process.env, ZIRBEL_DATA: join(place, 'data'), ...env },
+        env: { ...process.env, ZIRBEL_DATA: join(place, 'data'), ...given, ...env },
       });
       let errors = '';
       child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString('utf8')));

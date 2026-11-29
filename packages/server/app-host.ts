@@ -1,31 +1,55 @@
-// Zirbel as an app of a host that runs apps, by its skalet.json: the places and addresses that host gives it in the
-// environment, read where they are set. On its own none of them are, and Zirbel keeps its own (ZIRBEL_*, its defaults).
-// Its listeners then bind the backend addresses the host gave, on loopback, and people reach them through the host's
-// fronts: one for the owner on loopback (the editor), one for the network (the player listener), which check the host
-// name, the origin and the network, answer /.skalet/* themselves and pass the rest on with the run's proxy token, the
-// host the browser named and where it came from. asSent takes such a request as the browser sent it.
+// Zirbel as an app, through the SDK's skaletApp(): run by a host that runs apps, by its skalet.json, or on its own as a
+// web app with its own places. A host says it started Zirbel (SKALET_APP_ID), and then its environment is the word, each
+// value checked as it comes (appHostEnvironment): its data and private folders, its listeners' loopback backends and the
+// fronts people reach them by, its proxy token, its spaces kernel and the runtimes it hands over. On its own Zirbel gives
+// the SDK its own places, as it always kept them: ZIRBEL_DATA or ~/.zirbel, ZIRBEL_ACCOUNT_DIR or Zirbel's folder in the
+// system's settings. Its listeners stay its own there (flags and ZIRBEL_*, a port 0 any free one, which an app's
+// listener can't be), as do the runtimes' programs, found when a turn needs them, and its spaces kernel, its own child.
+// Behind a host's fronts, one for the owner on loopback (the editor) and one for the network (the player listener),
+// which check the host name, the origin and the network, answer /.skalet/* themselves and pass the rest on with the
+// run's proxy token, the host the browser named and where it came from, asSent takes a request as the browser sent it.
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { skaletApp } from 'skalet';
 import { appHostEnvironment, frontHeaders } from '../sdk/contracts.ts';
+
+/** Zirbel, as its skalet.json names it. */
+const ZIRBEL = { id: 'zirbel', version: '0.1.0' };
 
 /** A listener the host has Zirbel bind on loopback (SKALET_LISTEN_<LISTENER>), and where people reach it
  *  (SKALET_URL_<LISTENER>), with that URL's host name and port for the links Zirbel makes. */
 export type HostedListener = { host: string; port: number; url: string; hostname: string; urlPort: number };
+/** A runtime the host hands over: its folder (CODEX_HOME, CLAUDE_CONFIG_DIR) and its program, where it found one. */
+type HostedRuntime = { home: string; program: string | undefined };
 
 export type AppHost = {
-  /** SKALET_APP_DATA: the data folder, kept across updates. SKALET_APP_PRIVATE: the account folder, the app's alone. */
-  data?: string | undefined;
-  account?: string | undefined;
+  /** Whether a host that runs apps started Zirbel. */
+  inHost: boolean;
+  /** The data folder: the host's, kept across updates; else ZIRBEL_DATA, else ~/.zirbel. */
+  data: string;
+  /** The account folder: the host's private one, the app's alone; else ZIRBEL_ACCOUNT_DIR, else Zirbel's own. */
+  account: string;
   editor?: HostedListener | undefined;
   player?: HostedListener | undefined;
   /** SKALET_PROXY_TOKEN: what every request a front passes on carries in x-skalet-proxy. */
   token?: string | undefined;
-  /** SKALET_EXIT_WITH_STDIN=1: the host ends the app by closing its stdin. */
+  /** The host ends the app by closing its stdin (SKALET_EXIT_WITH_STDIN=1). */
   exitWithStdin: boolean;
-  /** SKALET_CLAUDE_PATH, SKALET_CODEX_PATH: the harnesses' programs, as the host found them. */
-  claude?: string | undefined;
-  codex?: string | undefined;
+  /** The runtimes the host hands over (SKALET_CODEX_PATH, SKALET_CLAUDE_PATH their programs). */
+  codex?: HostedRuntime | undefined;
+  claude?: HostedRuntime | undefined;
+  /** The host's spaces kernel: its local socket and the app's token on it. */
+  spaces?: { address: string; token: string } | undefined;
 };
+
+/** The folder this system keeps a user's app settings in. */
+function configDirectory(home: string, env: NodeJS.ProcessEnv) {
+  if (process.platform === 'darwin') return join(home, 'Library', 'Application Support');
+  if (process.platform === 'win32') return env.LOCALAPPDATA || join(home, 'AppData', 'Local');
+  return env.XDG_CONFIG_HOME || join(home, '.config');
+}
 
 /** Says which of the host's variables Zirbel can't use, as both hosts say it. */
 function refused(issues: { path: PropertyKey[] }[]) {
@@ -33,36 +57,40 @@ function refused(issues: { path: PropertyKey[] }[]) {
   return new Error("Zirbel can't use " + name + ' as its host gave it.');
 }
 
-/** A listener's backend and front, when the host gave its backend; its front comes with it. */
-function listener(name: string, listen: string | undefined, url: string | undefined): HostedListener | undefined {
-  if (!listen) return undefined;
-  if (!url) throw refused([{ path: ['SKALET_URL_' + name] }]);
-  const [host = '', port = ''] = listen.split(':');
+/** A listener's backend and its front, as the host gave them. */
+function hostedListener({ host, port }: { host: string; port: number }, url: string): HostedListener {
   const front = new URL(url);
-  return {
-    host,
-    port: Number(port),
-    url: front.origin,
-    hostname: front.hostname,
-    urlPort: Number(front.port || 80),
-  };
+  return { host, port, url: front.origin, hostname: front.hostname, urlPort: Number(front.port || 80) };
 }
 
-/** What the host gives Zirbel in env, checked: none of it when Zirbel runs on its own. */
+/** What Zirbel runs with: the host's word when a host started it, checked; else its own places. */
 export function appHost(env: NodeJS.ProcessEnv = process.env): AppHost {
-  // An empty variable is none, as ZIRBEL_* are.
-  const parsed = appHostEnvironment.safeParse(Object.fromEntries(Object.entries(env).filter(([, value]) => value)));
-  if (!parsed.success) throw refused(parsed.error.issues);
-  const given = parsed.data;
+  // An empty variable is none, as ZIRBEL_* are, and as the SDK reads them.
+  const given = Object.fromEntries(Object.entries(env).filter(([, value]) => value));
+  if (!given.SKALET_APP_ID) {
+    const home = homedir();
+    const app = skaletApp(given, {
+      ...ZIRBEL,
+      data: given.ZIRBEL_DATA ?? join(home, '.zirbel'),
+      private: given.ZIRBEL_ACCOUNT_DIR ?? join(configDirectory(home, given), 'Zirbel'),
+      listeners: {},
+    });
+    return { inHost: false, data: app.data, account: app.private, exitWithStdin: false };
+  }
+  const checked = appHostEnvironment.safeParse(given);
+  if (!checked.success) throw refused(checked.error.issues);
+  const app = skaletApp(given);
   return {
-    data: given.SKALET_APP_DATA,
-    account: given.SKALET_APP_PRIVATE,
-    editor: listener('EDITOR', given.SKALET_LISTEN_EDITOR, given.SKALET_URL_EDITOR),
-    player: listener('PLAYER', given.SKALET_LISTEN_PLAYER, given.SKALET_URL_PLAYER),
-    token: given.SKALET_PROXY_TOKEN,
-    exitWithStdin: env.SKALET_EXIT_WITH_STDIN === '1',
-    claude: given.SKALET_CLAUDE_PATH,
-    codex: given.SKALET_CODEX_PATH,
+    inHost: true,
+    data: app.data,
+    account: app.private,
+    editor: hostedListener(app.listen('editor'), app.url('editor')),
+    player: hostedListener(app.listen('player'), app.url('player')),
+    token: checked.data.SKALET_PROXY_TOKEN,
+    exitWithStdin: given.SKALET_EXIT_WITH_STDIN === '1',
+    codex: app.runtime('codex'),
+    claude: app.runtime('claude-code'),
+    spaces: app.spaces,
   };
 }
 

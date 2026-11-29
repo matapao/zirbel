@@ -1,7 +1,6 @@
 import { claimDirectory } from './service-lock.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { execFile } from 'node:child_process';
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -73,8 +72,8 @@ const { values, positionals } = parseArgs({
   },
 });
 
-// Under a host that runs apps, its places and addresses (app-host.ts): its editor listener on loopback, its player
-// listener open from start-up behind its front, its data and account folders.
+// Where Zirbel runs (app-host.ts): under a host that runs apps, its editor listener on loopback, its player listener
+// open from start-up behind its front, its data and account folders and its spaces kernel; on its own, its own places.
 const hosted = appHost();
 const port = values.port ? readPort(values.port) : (hosted.editor?.port ?? readPort(process.env.ZIRBEL_PORT ?? '4173'));
 const playerPort = readPort(values['player-port'] ?? process.env.ZIRBEL_PLAYER_PORT ?? '4174');
@@ -101,7 +100,7 @@ async function start({
   webRoot = fileURLToPath(new URL('./web/', import.meta.url)),
   account = accountDirectory(),
 }: EditorOptions) {
-  const root = resolve(values.data ?? hosted.data ?? process.env.ZIRBEL_DATA ?? join(homedir(), '.zirbel'));
+  const root = resolve(values.data ?? hosted.data);
   // Every game is a git repository (AGENTS.md: The git store): no git, no editor.
   requireGit();
   // Built before the claim so a missing build fails without holding the directory.
@@ -116,7 +115,7 @@ async function start({
     playerPort,
     lanHost,
     spacesBinary: values['spaces-binary'] || process.env.ZIRBEL_SPACES_BINARY || undefined,
-    hosted: { player: hosted.player, token: hosted.token, modules: hosted.editor?.url },
+    hosted: { player: hosted.player, token: hosted.token, modules: hosted.editor?.url, spaces: hosted.spaces },
     qr: (link) => QRCode.toDataURL(link, { margin: 2, width: 240 }),
     box: boxMode
       ? {

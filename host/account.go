@@ -12,27 +12,28 @@ import (
 
 var errNotPrivate = errors.New("zirbel account storage must be a private directory owned by this user")
 
-// accountDirectory is the folder account.ts names: the private folder a host
-// that runs apps gives (SKALET_APP_PRIVATE, checked at start: app_host.go),
-// else ZIRBEL_ACCOUNT_DIR, else Zirbel in the platform's per-user
-// configuration folder.
-func accountDirectory() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	config := firstOf(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(home, ".config"))
+// configDirectory is the platform's per-user configuration folder.
+func configDirectory(home string) string {
 	switch runtime.GOOS {
 	case "darwin":
-		config = filepath.Join(home, "Library", "Application Support")
+		return filepath.Join(home, "Library", "Application Support")
 	case "windows":
-		config = firstOf(os.Getenv("LOCALAPPDATA"), filepath.Join(home, "AppData", "Local"))
+		return firstOf(os.Getenv("LOCALAPPDATA"), filepath.Join(home, "AppData", "Local"))
 	}
-	directory := firstOf(os.Getenv("SKALET_APP_PRIVATE"), os.Getenv("ZIRBEL_ACCOUNT_DIR"), filepath.Join(config, "Zirbel"))
-	if !filepath.IsAbs(directory) {
+	return firstOf(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(home, ".config"))
+}
+
+// accountDirectory is the folder account.ts names: the private folder a host
+// that runs apps gives (app_host.go), else ZIRBEL_ACCOUNT_DIR, else Zirbel in
+// the platform's per-user configuration folder.
+func accountDirectory(hosted *appHost) (string, error) {
+	if hosted.account == "" {
+		return "", errors.New("zirbel account storage needs a home directory or ZIRBEL_ACCOUNT_DIR")
+	}
+	if !filepath.IsAbs(hosted.account) {
 		return "", errors.New("zirbel account storage requires an absolute path")
 	}
-	return directory, nil
+	return hosted.account, nil
 }
 
 // privateDirectory makes a folder only this user may use; one that isn't

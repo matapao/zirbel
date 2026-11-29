@@ -136,11 +136,13 @@ func run() error {
 	}
 	ctx := context.Background()
 	rooms := NewRooms()
-	modules := "" // under a host that runs apps, its owner's front, which serves the kernel's modules
-	if o.hosted.editor != nil {
+	// Under a host that runs apps, its owner's front, which serves the kernel's
+	// modules to the editor's playtests (host.ts's has none).
+	modules := ""
+	if o.hosted.editor != nil && !o.hostOnly {
 		modules = o.hosted.editor.url
 	}
-	spaces := startSpaces(rooms, o.spaces, modules)
+	spaces := startSpaces(rooms, o.spaces, modules, o.hosted.spaces)
 	var players *Players
 	var editorServer *http.Server
 	// Shutdown order matches the Node host: stop the editor, end rooms (players
@@ -211,7 +213,7 @@ func run() error {
 	var box *Box
 	var tokens *gitTokens
 	if o.box {
-		account, err := accountDirectory()
+		account, err := accountDirectory(o.hosted)
 		if err != nil {
 			return err
 		}

@@ -83,13 +83,8 @@ func parseOptions() (*options, error) {
 	if o.hosted, err = readAppHost(); err != nil {
 		return nil, err
 	}
-	o.root = firstOf(*data, o.hosted.data, os.Getenv("ZIRBEL_DATA"))
-	if o.root == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, fmt.Errorf("no home directory; pass --data or set ZIRBEL_DATA: %w", err)
-		}
-		o.root = filepath.Join(home, ".zirbel")
+	if o.root = firstOf(*data, o.hosted.data); o.root == "" {
+		return nil, errors.New("no home directory; pass --data or set ZIRBEL_DATA")
 	}
 	if o.root, err = filepath.Abs(o.root); err != nil {
 		return nil, err
