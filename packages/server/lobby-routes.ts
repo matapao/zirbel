@@ -25,6 +25,7 @@ const padPolicy = (host: string) =>
 /** /pad, or /pad/<code>: a phone as a controller of the screen whose code it has. */
 const PAD_PAGE = /^\/pad(?:\/[A-Za-z0-9-]{1,16})?$/;
 /** The TV page's: the lobby's, and the pads socket on this host for the screen it is. */
+// nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- plain HTTP by design
 const tvPolicy = (host: string) => PAGE_POLICY.replace("connect-src 'self'", "connect-src 'self' ws://" + host);
 /** The scripts and styles beside the lobby's, TV's and pad's pages, served by their own names. */
 const PAGE_FILES = ['/lobby.js', '/lobby.css', '/tv.js', '/tv.css', '/pad.js', '/pad.css'];

@@ -195,6 +195,7 @@ func (s *Spaces) Stop() {
 
 func (s *Spaces) spawn() {
 	// #nosec G204 -- the binary is the owner's (a flag, the environment, or the build's own); it ends by its stdin and SIGTERM, not a context
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	child := exec.CommandContext(context.Background(), s.binary, "spaces", "--manifest", s.manifest)
 	child.Env = append(withoutSpaces(os.Environ()), "SKALET_EXIT_WITH_STDIN=1")
 	child.Stderr = os.Stderr

@@ -20,6 +20,8 @@ const lobbyPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; im
 // tvPolicy is the TV page's: the lobby's, and the pads socket on this host
 // for the screen it is.
 func tvPolicy(host string) string {
+	// The LAN player is plain HTTP by design, so the screen's socket is ws: on this same host.
+	// nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
 	return strings.Replace(lobbyPolicy, "connect-src 'self'", "connect-src 'self' ws://"+host, 1)
 }
 

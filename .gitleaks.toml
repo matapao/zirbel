@@ -23,8 +23,8 @@ regexes = ['''^abcd-efgh-jkmn$''']
 [[allowlists]]
 description = "Addresses with credentials in them, which the tests check are refused"
 condition = "AND"
-paths = ['''^test/improv\.test\.ts$''', '''^desktop/test/routes\.test\.ts$''']
-regexes = ['''^(pass|secret)$''']
+paths = ['''^test/improv\.test\.ts$''', '''^desktop/test/routes\.test\.ts$''', '''^test/app-host\.test\.ts$''']
+regexes = ['''^(pass|secret|pw)$''']
 
 [[allowlists]]
 description = "The box secret the git tokens fuzz test makes up"
