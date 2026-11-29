@@ -21,7 +21,7 @@ paths = ['''^test/box(\.contract|-wifi)?\.test\.ts$''', '''^test/box-session\.ts
 regexes = ['''^abcd-efgh-jkmn$''']
 
 [[allowlists]]
-description = "Addresses with credentials in them, which the tests check are refused"
+description = "Addresses with credentials in them, which the tests check are refused (the desktop app's in the history)"
 condition = "AND"
 paths = ['''^test/improv\.test\.ts$''', '''^desktop/test/routes\.test\.ts$''', '''^test/app-host\.test\.ts$''']
 regexes = ['''^(pass|secret|pw)$''']

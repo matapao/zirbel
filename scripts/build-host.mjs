@@ -62,7 +62,7 @@ for (const target of targets.length ? targets : ['']) {
   const env = { ...process.env, CGO_ENABLED: '0' };
   if (goos) Object.assign(env, { GOOS: goos, GOARCH: goarch });
   if (goarm) env.GOARM = goarm;
-  // linux/arm/7 -> zirbel-host-linux-armv7, matching Docker's TARGETARCH + TARGETVARIANT.
+  // linux/arm/7 -> zirbel-host-linux-armv7, as the box image's build names it (pi/image/build.mjs).
   const name =
     'zirbel-host' +
     (target ? '-' + goos + '-' + goarch + (goarm ? 'v' + goarm : '') : '') +

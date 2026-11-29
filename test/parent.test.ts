@@ -1,5 +1,5 @@
 // An editor that a program started ends when that program goes away, even when it was killed: through the IPC
-// channel it was started with (as the desktop app starts it), or its stdin with ZIRBEL_EXIT_WITH_STDIN=1 (or
+// channel it was started with, or its stdin with ZIRBEL_EXIT_WITH_STDIN=1 (or
 // SKALET_EXIT_WITH_STDIN=1, as a host that runs apps says it when it starts Zirbel as one of its apps).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

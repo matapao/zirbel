@@ -1,6 +1,6 @@
 ---
 name: zirbel-multiplayer
-description: Make a web game multiplayer on Zirbel with a thin adapter over the net module's sync(), in a space of the spaces kernel every Zirbel host runs. Use when a browser game (canvas, WebGL, three.js, any framework) should play with several people on a Zirbel host, box or desktop app, while it still runs alone anywhere else; when picking a netcode mode (snapshot, predict, actions, events, lockstep) for a kind of game; when writing or reviewing a game's zirbel-adapter.js or its zirbel.json; or when testing a game with two browsers and a simulated bad network on a local Zirbel host.
+description: Make a web game multiplayer on Zirbel with a thin adapter over the net module's sync(), in a space of the spaces kernel every Zirbel host runs. Use when a browser game (canvas, WebGL, three.js, any framework) should play with several people on a Zirbel host or box, while it still runs alone anywhere else; when picking a netcode mode (snapshot, predict, actions, events, lockstep) for a kind of game; when writing or reviewing a game's zirbel-adapter.js or its zirbel.json; or when testing a game with two browsers and a simulated bad network on a local Zirbel host.
 ---
 
 # Multiplayer on Zirbel

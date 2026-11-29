@@ -21,8 +21,6 @@ host/bin/
 host/webfiles/web/*
 !host/webfiles/web/.gitkeep
 
-# The desktop app's packed builds.
-desktop/out/
 
 # The box's report, copied off a card: never part of the repository.
 zirbel-report.txt

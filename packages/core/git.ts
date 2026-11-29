@@ -31,7 +31,7 @@ export const ident = (name: string, email: string): Ident => ({ name: identName(
 /** What every git the host runs starts from; extra adds to it (a hook's quarantine, CGI variables). */
 export function gitEnvironment(extra: Record<string, string> = {}): Record<string, string> {
   const kept: Record<string, string> = {};
-  for (const key of ['PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'SystemRoot', 'ELECTRON_RUN_AS_NODE']) {
+  for (const key of ['PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'SystemRoot']) {
     const value = process.env[key];
     if (value) kept[key] = value;
   }

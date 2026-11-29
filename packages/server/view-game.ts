@@ -1,7 +1,7 @@
 // view_game: a turn's game/ as the editor runs it, seen in a real browser outside the harness's sandbox. The folder is
 // read as a turn's reply would be (turn-folder.ts), served through the editor's own player and game sandbox in a
-// temporary solo room on loopback (the same policy, no network), and rendered by a browser: the desktop app's own,
-// or an installed Chrome, Edge or Chromium (browser-cdp.ts). It returns PNG screenshots and the page's console.
+// temporary solo room on loopback (the same policy, no network), and rendered by an installed Chrome, Edge or
+// Chromium (browser-cdp.ts). It returns PNG screenshots and the page's console.
 import { z } from 'zod';
 import { digest, type Projects } from '../core/projects.ts';
 import type { Releases } from '../core/releases.ts';
@@ -51,7 +51,7 @@ export type ViewRequest = {
 };
 export type ConsoleLine = { level: string; text: string };
 type ViewResult = { images: Buffer[]; console: ConsoleLine[] } | { unavailable: string };
-/** What renders a page: the desktop app's own browser, or an installed one. */
+/** What renders a page: an installed browser, or a test's. */
 export interface Renderer {
   render(request: ViewRequest, signal: AbortSignal): Promise<ViewResult>;
 }

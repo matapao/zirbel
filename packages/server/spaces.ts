@@ -28,8 +28,8 @@ const secretPattern = /^[A-Za-z0-9_-]{16,128}$/;
 
 const binaryName = 'skalet' + (process.platform === 'win32' ? '.exe' : '');
 
-/** The binary: the one named (--spaces-binary, ZIRBEL_SPACES_BINARY), else one beside the host's program (the
- *  desktop app's, the box image's), else the one `pnpm run deps` built in the repository. */
+/** The binary: the one named (--spaces-binary, ZIRBEL_SPACES_BINARY), else one beside the host's program (the box
+ *  image's), else the one `pnpm run deps` built in the repository. */
 export function spacesBinary(named: string | undefined, dist: string) {
   if (named) return named;
   return [join(dist, binaryName), join(dist, '..', 'deps', 'skalet', 'bin', binaryName)].find((path) =>

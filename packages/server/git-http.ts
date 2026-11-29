@@ -206,7 +206,7 @@ function backend(request: IncomingMessage, response: ServerResponse, env: Record
 }
 
 /** The hooks every push runs, written at each start: pre-receive runs this editor's own check (git-hook.ts), with the
- *  Node (or the desktop app's program as Node) and the built server it runs now. */
+ *  Node and the built server it runs now. */
 export function writeHooks(root: string, server: string) {
   const directory = join(root, 'git-hooks');
   mkdirSync(directory, { recursive: true, mode: 0o700 });

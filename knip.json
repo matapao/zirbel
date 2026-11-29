@@ -11,11 +11,6 @@
       "project": ["packages/**/*.ts", "scripts/**/*.mjs", "test/**/*.{ts,mjs}"],
       "ignoreDependencies": ["@openai/codex-sdk", "three"],
       "ignoreBinaries": ["go", "ruff", "rundll32.exe", "xdg-open"]
-    },
-    "desktop": {
-      "entry": ["test/*.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.mjs"],
-      "ignoreBinaries": ["sips"]
     }
   }
 }

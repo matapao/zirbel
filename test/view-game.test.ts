@@ -1,12 +1,11 @@
 // view_game: each turn's own MCP server with that one tool, for its own folder, behind the turn's credential; the
 // game served through the player in a temporary solo room; and rendered in a real browser through the DevTools
-// protocol (skipped where no Chrome, Edge or Chromium is installed), or by the desktop app over its IPC channel.
+// protocol (skipped where no Chrome, Edge or Chromium is installed).
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { Rooms } from '../packages/core/rooms.ts';
-import { appRenderer, chooseRenderer } from '../packages/server/browser-app.ts';
 import { chromeRenderer, findBrowser, keyEvent, NO_BROWSER } from '../packages/server/browser-cdp.ts';
 import { Players } from '../packages/server/hosting.ts';
 import { TurnServers } from '../packages/server/turn-mcp.ts';
@@ -134,16 +133,7 @@ test('a turn’s MCP server has view_game alone, for its own folder, behind the 
   await assert.rejects(servers.handle(call(11, 'view_game'), credential), /has ended/);
 });
 
-test('in the desktop app, the app renders: a request and its answer over the IPC channel', async () => {
-  const sent: { id: string; request: ViewRequest }[] = [];
-  const listeners = new Set<(message: unknown) => void>();
-  const renderer = appRenderer({
-    send: (message) => sent.push(message as { id: string; request: ViewRequest }),
-    on: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  });
+test('an installed browser gets the keys as Chrome names them, and says so when there is none', async () => {
   const request: ViewRequest = {
     url: 'http://127.0.0.1:1/game/r/k/',
     origin: 'http://127.0.0.1:1',
@@ -152,26 +142,6 @@ test('in the desktop app, the app renders: a request and its answer over the IPC
     actions: [],
     captures: [0],
   };
-  const rendering = renderer.render(request, new AbortController().signal);
-  assert.deepEqual(sent[0]?.request, request);
-  for (const listener of listeners) listener({ type: 'zirbel:view-game', id: 'another', images: [] });
-  for (const listener of listeners)
-    listener({
-      type: 'zirbel:view-game',
-      id: sent[0]?.id,
-      images: [Buffer.from('png').toString('base64')],
-      console: [{ level: 'info', text: 'hi' }],
-    });
-  const result = await rendering;
-  assert.ok('images' in result);
-  assert.deepEqual([result.images[0]?.toString(), result.console], ['png', [{ level: 'info', text: 'hi' }]]);
-  assert.equal(listeners.size, 0, 'it stops listening once answered');
-  const failing = renderer.render(request, new AbortController().signal);
-  for (const listener of listeners)
-    listener({ type: 'zirbel:view-game', id: sent[1]?.id, error: 'The app could not render the game.' });
-  await assert.rejects(failing, /could not render/);
-  // Without the app's IPC channel, it is an installed browser's turn.
-  assert.notEqual(chooseRenderer({ ZIRBEL_VIEW_GAME: 'app' }), undefined);
   assert.deepEqual(keyEvent('ArrowRight'), { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 });
   assert.deepEqual(keyEvent('w'), { key: 'w', code: 'KeyW', keyCode: 87, text: 'w' });
   assert.equal(findBrowser({ ZIRBEL_BROWSER: '/no/such/browser' }), undefined);

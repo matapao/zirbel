@@ -26,8 +26,8 @@ const GO_MODULES = []; // folders with a go.mod
 const SEMGREP_LOCAL = []; // the repository's own rules, at the code's revision: they gate ('.semgrep')
 const SEMGREP_REGISTRY = ['p/default', 'p/typescript', 'p/nodejs', 'p/golang']; // Semgrep's, as they are today: --live only
 const SEMGREP_OFF = []; // rule ids turned off everywhere: prefer a `nosemgrep` line with its reason
-const DOCKERFILES = ['Dockerfile', 'Dockerfile.host'];
-const PNPM_PROJECTS = ['.', 'desktop']; // folders with a pnpm-lock.yaml of their own
+const DOCKERFILES = [];
+const PNPM_PROJECTS = ['.']; // folders with a pnpm-lock.yaml of their own
 const SHELL_SCRIPTS = [];
 // Licences a package that ships with this one may carry (SPDX). Development tools are not checked.
 const LICENCES = [

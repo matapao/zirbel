@@ -23,23 +23,6 @@ updates:
       # Node 26 is the runtime (.nvmrc, engines), so its types stay on 26.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
-  # The desktop app, a pnpm project of its own.
-  - package-ecosystem: npm
-    directory: /desktop
-    schedule:
-      interval: weekly
-      day: monday
-    cooldown:
-      default-days: 7
-    open-pull-requests-limit: 5
-    groups:
-      desktop:
-        patterns: ['*']
-        update-types: [minor, patch]
-    ignore:
-      # Electron 45 runs the app on Node 24, so its types stay on 24.
-      - dependency-name: '@types/node'
-        update-types: ['version-update:semver-major']
   - package-ecosystem: gitsubmodule
     directory: /
     schedule:
@@ -60,20 +43,6 @@ updates:
     groups:
       go:
         patterns: ['*']
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-    cooldown:
-      default-days: 7
-    groups:
-      docker:
-        patterns: ['*']
-    ignore:
-      # The image runs the same Node major as .nvmrc and engines; it moves with the project.
-      - dependency-name: node
-        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:

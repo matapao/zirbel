@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { stageEditor } from '../../desktop/scripts/stage.mjs';
+import { stageEditor } from './stage-editor.mjs';
 import { gameFilePath } from '../../packages/sdk/game.ts';
 
 const OS_LIST = 'https://downloads.raspberrypi.com/os_list_imagingutility_v4.json';

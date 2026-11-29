@@ -1,4 +1,4 @@
-// The editor as the packed app carries it (Contents/Resources/editor): the repository's built dist/, and beside it the
+// The editor as a 64-bit box carries it (/opt/zirbel, build.mjs): the repository's built dist/, and beside it the
 // packages the server still loads from node_modules at runtime. Everything else dist/server.mjs imports is bundled into
 // it; the agent SDKs stay out of dist/ (scripts/build.mjs), and the harnesses run the person's own Claude Code and
 // Codex through them. Those packages are installed from the repository's lockfile, with its supply-chain settings, for
@@ -7,9 +7,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** The packages the server resolves at runtime that go in the app: the Codex SDK, and TypeScript and esbuild with
+/** The packages the server resolves at runtime that go in the image: the Codex SDK, and TypeScript and esbuild with
  *  their platform binaries, which a harness turn's node_modules links to (turn-tools.ts). Anthropic's Agent SDK does
- *  not: it is under Anthropic's terms and goes in no image or release (scripts/check-security.mjs). The packed app
+ *  not: it is under Anthropic's terms and goes in no image or release (scripts/check-security.mjs). The box's editor
  *  fetches it the first time a Claude Code turn starts (packages/server/claude-sdk.ts). */
 const RUNTIME = ['@openai/codex-sdk', 'typescript', 'esbuild'];
 
@@ -71,7 +71,7 @@ export function stageEditor(editor, repo, { os, cpu }) {
     path.join(install, 'pnpm-workspace.yaml'),
     `${settings}\nnodeLinker: hoisted\nsupportedArchitectures:\n  os: [${os}]\n  cpu: [${cpu}]\n`,
   );
-  // The link: dependencies are bundled into dist/; their links here point nowhere and are pruned below.
+  // The link: dependency, the SDK, is bundled into dist/; its link here points nowhere and is pruned below.
   execFileSync('pnpm', ['install', '--prod', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts'], {
     cwd: install,
     stdio: 'inherit',

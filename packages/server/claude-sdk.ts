@@ -1,5 +1,5 @@
 // Anthropic's Agent SDK, which runs the person's own Claude Code. It is under Anthropic's terms and goes in no image or
-// release (scripts/build.mjs keeps it out of dist/), so an editor installed without it, as the packed desktop app is,
+// release (scripts/build.mjs keeps it out of dist/), so an editor installed without it, as a box's image is,
 // fetches it the first time a Claude Code turn starts, and only then: one installed with the editor is used as it is,
 // and one fetched before is loaded from the account folder. What comes is the version the editor was built with, from
 // the npm registry, kept only when its tarball matches the lockfile's hash. Only the SDK's own package comes: the SDK

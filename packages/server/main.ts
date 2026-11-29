@@ -18,7 +18,7 @@ import { exitWithParent } from './parent.ts';
 import { Threads } from './threads.ts';
 import { turnTools } from './turn-tools.ts';
 import { TurnServers } from './turn-mcp.ts';
-import { chooseRenderer } from './browser-app.ts';
+import { chromeRenderer } from './browser-cdp.ts';
 import { ActivityStore } from './activity-log.ts';
 import { Rooms } from '../core/rooms.ts';
 import { importReleases, Players, readLanHost, readPort, stopOnSignal } from './hosting.ts';
@@ -220,7 +220,7 @@ async function start({
     const { links, readable } = turnTools(webRoot);
     // Each turn's own MCP server, with view_game for its folder, on this loopback listener.
     const views = new TurnServers(
-      { projects, releases, rooms, playerPort: () => players.local?.port, renderer: chooseRenderer() },
+      { projects, releases, rooms, playerPort: () => players.local?.port, renderer: chromeRenderer() },
       () => editorOrigin() + '/turn-mcp',
     );
     const chatContext: ChatContext = {
