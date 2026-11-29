@@ -11,7 +11,7 @@ import (
 
 // Zirbel's skalet.json, its manifest for the spaces kernel it runs and for a
 // host that runs it as one of its apps, against that host's own schema in the
-// submodule: valid as it is, with its two listeners, its harnesses and its
+// submodule: valid as it is, with its two listeners, its runtimes and its
 // spaces, and the schema refusing what it should, so the check is one.
 func TestAppManifest(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "deps", "skalet", "schemas", "app.v0.schema.json"))
@@ -52,15 +52,15 @@ func TestAppManifest(t *testing.T) {
 	if editor["audience"] != "owner" || editor["health"] != "/api/health" || player["audience"] != "lan" || player["health"] != "/health" {
 		t.Errorf("listeners: %v", listeners)
 	}
-	if spaces, _ := manifest["spaces"].(map[string]any); spaces == nil || manifest["harnesses"] == nil {
-		t.Errorf("spaces %v, harnesses %v", manifest["spaces"], manifest["harnesses"])
+	if spaces, _ := manifest["spaces"].(map[string]any); spaces == nil || manifest["runtimes"] == nil {
+		t.Errorf("spaces %v, runtimes %v", manifest["spaces"], manifest["runtimes"])
 	}
 	for name, change := range map[string]func(map[string]any){
 		"another key": func(m map[string]any) { m["wrapper"] = true },
 		"a listener's audience": func(m map[string]any) {
 			m["listeners"] = map[string]any{"player": map[string]any{"audience": "everyone"}}
 		},
-		"a harness":   func(m map[string]any) { m["harnesses"] = []any{"another"} },
+		"a runtime":   func(m map[string]any) { m["runtimes"] = []any{"another"} },
 		"no service":  func(m map[string]any) { m["run"] = map[string]any{"service": []any{}} },
 		"no listener": func(m map[string]any) { m["listeners"] = map[string]any{} },
 	} {

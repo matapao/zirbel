@@ -48,7 +48,8 @@ jobs:
           echo "94b33791f48cd54ab35ad673a443a5c001d3e6d87effeaba9899070b700d45f3  ruff.tar.gz" | sha256sum -c -
           tar -xzf ruff.tar.gz --strip-components=1 ruff-x86_64-unknown-linux-gnu/ruff
           echo "$tools" >> "$GITHUB_PATH"
-      # The two link: dependencies are submodules in deps/, at the commits this repository records.
+      # The submodules in deps/, at the commits this repository records: the two link: dependencies, and the host's
+      # core, UI and SDK, installed and built in that order before Zirbel's install, with its spaces kernel's binary.
       - name: Build the submodule dependencies
         working-directory: zirbel
         run: pnpm run deps

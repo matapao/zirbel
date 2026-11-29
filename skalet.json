@@ -11,7 +11,7 @@
     "player": { "audience": "lan", "health": "/health" }
   },
   "open": "editor",
-  "harnesses": ["claude-code", "codex"],
+  "runtimes": ["claude-code", "codex"],
   "spaces": {
     "binary": true,
     "open": ["owner"],
