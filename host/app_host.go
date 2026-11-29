@@ -14,7 +14,7 @@ import (
 )
 
 // The host as an app, mirroring packages/server/app-host.ts, which reads its
-// environment through the SDK's skaletApp(): this host can't import the SDK,
+// environment through the host's SDK: this host can't import the SDK,
 // so it reads the same variables itself, by the same rules. A host that runs
 // apps says it started Zirbel (SKALET_APP_ID), and then its environment is the
 // word, every variable it always gives required and each checked against the
@@ -120,7 +120,7 @@ func readAppHost() (*appHost, error) {
 	if h.player, err = hosted("PLAYER", given["SKALET_LISTEN_PLAYER"], given["SKALET_URL_PLAYER"]); err != nil {
 		return nil, err
 	}
-	// Its kernel only with both its socket and token, as skaletApp has it.
+	// Its kernel only with both its socket and token, as the SDK has it.
 	if address, token := given["SKALET_SPACES"], given["SKALET_SPACES_TOKEN"]; address != "" && token != "" {
 		h.spaces = &hostSpaces{address: address, token: token}
 	}

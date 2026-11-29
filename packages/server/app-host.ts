@@ -1,4 +1,4 @@
-// Zirbel as an app, through the SDK's skaletApp(): run by a host that runs apps, by its skalet.json, or on its own as a
+// Zirbel as an app, through the host's SDK: run by a host that runs apps, by its skalet.json, or on its own as a
 // web app with its own places. A host says it started Zirbel (SKALET_APP_ID), and then its environment is the word, each
 // value checked as it comes (appHostEnvironment): its data and private folders, its listeners' loopback backends and the
 // fronts people reach them by, its proxy token, its spaces kernel and the runtimes it hands over. On its own Zirbel gives
