@@ -94,14 +94,17 @@ export function harnessActivity(name: string, cwd: string, update: (event: ChatU
           emit({ id: 'file:' + file, kind: 'file', title: 'Updated ' + file });
         break;
       }
-      case 'settings':
-        if (event.settings.length)
+      case 'settings': {
+        // A setting the run left to its agent's own default (an empty model, say) says nothing, so it isn't shown.
+        const shown = event.settings.filter(({ value }) => value.trim());
+        if (shown.length)
           emit({
             id: 'settings',
             kind: 'notice',
-            title: name + ' · ' + event.settings.map(({ name: setting, value }) => setting + ': ' + value).join(' · '),
+            title: name + ' · ' + shown.map(({ name: setting, value }) => setting + ': ' + value).join(' · '),
           });
         break;
+      }
     }
   };
   return Object.assign(report, { flush });

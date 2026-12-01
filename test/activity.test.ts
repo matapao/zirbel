@@ -90,7 +90,13 @@ test('harness progress becomes steps: messages, tool calls, MCP calls by server,
   const report = harnessActivity('Codex', cwd, (event) => events.push(event));
   const long = 'A long thought. '.repeat(400);
   report({ type: 'session', sessionId: 'thread-1' });
-  report({ type: 'settings', settings: [{ id: 'model', name: 'Model', value: 'gpt-6.1-sol' }] });
+  report({
+    type: 'settings',
+    settings: [
+      { id: 'model', name: 'Model', value: 'gpt-6.1-sol' },
+      { id: 'effort', name: 'Reasoning effort', value: '' },
+    ],
+  });
   report({ type: 'text', text: long });
   report({ type: 'tool', tool: 'execute', call: 'run', summary: 'execute: npm test' });
   report({
@@ -128,6 +134,17 @@ test('harness progress becomes steps: messages, tool calls, MCP calls by server,
   assert.deepEqual(
     events.filter((event) => event.type === 'progress').map((event) => event.type === 'progress' && event.phase),
     ['running', 'responding'],
+  );
+});
+
+test('a run whose settings are all left to its agent shows no settings line', () => {
+  const events: ChatUpdate[] = [];
+  const report = harnessActivity('Codex', '/work/turn-1', (event) => events.push(event));
+  report({ type: 'settings', settings: [{ id: 'model', name: 'Model', value: '' }] });
+  report.flush();
+  assert.equal(
+    events.some((event) => event.type === 'activity' && event.entry.id === 'settings'),
+    false,
   );
 });
 
