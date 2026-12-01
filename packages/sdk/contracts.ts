@@ -341,6 +341,12 @@ export const spacesList = z
     }),
   )
   .max(64);
+/** The most a count of app.status may say: a number for a dot on a tile, never a queue. */
+export const APP_STATUS_MOST = 1000;
+const statusCount = z.number().int().min(0).max(APP_STATUS_MOST);
+/** How Zirbel is, as it tells a host that runs it on that host's kernel (app.status), in the host's own schema: busy,
+ *  its agent turns running, and needs, the questions and approvals waiting for the person; one left out is 0. */
+export const appStatus = z.strictObject({ busy: statusCount.optional(), needs: statusCount.optional() });
 
 // A host that runs Zirbel as one of its apps (packages/server/app-host.ts): what it gives it in the environment, read only
 // when it says it started Zirbel (SKALET_APP_ID), each checked as it comes, and the headers its front adds to every

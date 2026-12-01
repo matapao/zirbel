@@ -2,13 +2,14 @@
 // A fake of the spaces kernel's `spaces` mode, for Zirbel's own tests on both hosts: the hosts run it as they run the
 // real binary (ZIRBEL_SPACES_BINARY). It prints the start line, ends when its stdin closes or on SIGTERM, answers the
 // local socket's calls Zirbel makes (app.hello, space.open with the code Zirbel chose, space.list, space.info,
-// space.ticket, space.member, space.close), and behind the proxy's token the HTTP routes and a minimal /.skalet/spaces
-// WebSocket: a hello seats a member by its ticket (a hand-over's too), invitation or resume, a member hands its own
-// place over (space.handover) and proves who it is (space.proof), and the member goes when its socket closes. GET
-// /.skalet/echo, the fake's alone, answers with the request as the proxy passed it on. FAKE_SPACES_TAKEN=<n> refuses the
-// first n codes chosen for a space as another space's.
+// space.ticket, space.member, space.close, and app.status, refused outside the kernel's schema), and behind the proxy's
+// token the HTTP routes and a minimal /.skalet/spaces WebSocket: a hello seats a member by its ticket (a hand-over's
+// too), invitation or resume, a member hands its own place over (space.handover) and proves who it is (space.proof),
+// and the member goes when its socket closes. GET /.skalet/echo, the fake's alone, answers with the request as the
+// proxy passed it on. FAKE_SPACES_TAKEN=<n> refuses the first n codes chosen for a space as another space's;
+// FAKE_SPACES_STATUS=<file> gets each app.status taken, its params a line.
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer as http } from 'node:http';
 import { createServer as net } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -75,9 +76,24 @@ const counted = (space, role) =>
   [...space.members.values()].filter((m) => m.role === role).length +
   [...space.tickets.values()].filter((t) => !t.member && t.role === role).length;
 
+/** app.status as the kernel's schema takes it: busy and needs, each a whole number from 0 to 1000 or left out. */
+const STATUS_MOST = 1000;
+const statusCount = (value) => value === undefined || (Number.isInteger(value) && value >= 0 && value <= STATUS_MOST);
+const statusTaken = (params) =>
+  Boolean(params) &&
+  typeof params === 'object' &&
+  !Array.isArray(params) &&
+  Object.keys(params).every((name) => name === 'busy' || name === 'needs') &&
+  statusCount(params.busy) &&
+  statusCount(params.needs);
+
 function call(method, params) {
   const space = spaces.get(params?.space);
   switch (method) {
+    case 'app.status':
+      if (!statusTaken(params)) return invalid('app.status takes busy and needs, whole numbers from 0 to 1000.');
+      if (process.env.FAKE_SPACES_STATUS) appendFileSync(process.env.FAKE_SPACES_STATUS, JSON.stringify(params) + '\n');
+      return { result: {} };
     case 'space.open': {
       if (params.listener !== 'player' && params.listener !== 'editor')
         return { error: failure('protocol', 'No such listener.') };

@@ -4,13 +4,22 @@
 // pages reach it through /.skalet/* on Zirbel's listeners, which spaces-proxy.ts forwards to the child's address. Under
 // a host, its fronts answer those paths themselves, and the editor's playtests, on a listener no front serves, get the
 // kernel's modules alone from the owner's front. The socket's address and token stay in this process: they are no
-// harness's or game's.
+// harness's or game's. On a host's socket alone, Zirbel also says how it is (app.status, report), for the dot the host
+// shows on its tile.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { SpaceKernel } from '../core/rooms.ts';
-import { spacesList, spacesMember, spacesOpened, spacesStart, spacesTicket } from '../sdk/contracts.ts';
+import {
+  APP_STATUS_MOST,
+  appStatus,
+  spacesList,
+  spacesMember,
+  spacesOpened,
+  spacesStart,
+  spacesTicket,
+} from '../sdk/contracts.ts';
 import type { SpacesRoute } from './spaces-proxy.ts';
 import { SpacesError, SpacesSocket } from './spaces-socket.ts';
 
@@ -25,6 +34,11 @@ const PLAYER = 'player';
 const OBSERVERS = 4;
 const GRACE_SECONDS = 15;
 const secretPattern = /^[A-Za-z0-9_-]{16,128}$/;
+
+/** A count as app.status takes it: a whole number from 0 to the most it shows. */
+const statusCount = (value: number) =>
+  Number.isFinite(value) ? Math.min(APP_STATUS_MOST, Math.max(0, Math.floor(value))) : 0;
+const NO_STATUS = { busy: 0, needs: 0 };
 
 const binaryName = 'skalet' + (process.platform === 'win32' ? '.exe' : '');
 /** What Zirbel says where it runs as root: the kernel never does, so Zirbel starts none, and says so once. */
@@ -65,6 +79,10 @@ export class Spaces implements SpaceKernel {
   private attempt = 0;
   private stopped = false;
   private readonly resets = new Set<() => void>();
+  /** How Zirbel is now (report), and what the host's connection holds of it: a new one none, as the host starts it. */
+  private status = NO_STATUS;
+  private told = NO_STATUS;
+  private statusFailed = false;
 
   private readonly options: SpacesOptions;
 
@@ -163,6 +181,32 @@ export class Spaces implements SpaceKernel {
     );
   }
 
+  /**
+   * Says how Zirbel is to the host that runs it (app.status): busy, the agent turns running, and needs, the questions
+   * and approvals waiting for the person, each clamped to what the host takes. Only on the host's own socket, never to
+   * Zirbel's own child; only when it changed, and again once the socket is back, since the host forgets it as one ends.
+   * A call that fails is said once, quietly, and changes nothing else.
+   */
+  report({ busy, needs }: { busy: number; needs: number }) {
+    this.status = { busy: statusCount(busy), needs: statusCount(needs) };
+    this.tell();
+  }
+
+  private tell() {
+    const socket = this.socket;
+    const { status, told } = this;
+    if (!this.options.host || !socket || (status.busy === told.busy && status.needs === told.needs)) return;
+    this.told = status;
+    socket.call('app.status', appStatus.parse(status)).catch((error: unknown) => {
+      // A socket that ended has it again from the next one.
+      if (this.socket !== socket || this.statusFailed) return;
+      this.statusFailed = true;
+      console.error(
+        "Zirbel can't tell its host how it is: " + (error instanceof Error ? error.message : String(error)),
+      );
+    });
+  }
+
   /** Hears that the kernel went, and every space it held with it. */
   onReset(listener: () => void) {
     this.resets.add(listener);
@@ -220,6 +264,8 @@ export class Spaces implements SpaceKernel {
       const socket = await SpacesSocket.open(address, token);
       this.socket = socket;
       this.childRoute = http ? { http, token } : null;
+      this.told = NO_STATUS;
+      this.tell();
       socket.onEnd(() => {
         if (this.socket !== socket) return;
         this.socket = undefined;

@@ -1,7 +1,8 @@
 // Harness turns, owned by the editor rather than by the request that started them: a turn runs until it ends or Stop
 // ends it, and any number of requests stream it, from its first steps or from where it is when they attach. A turn
 // that ended stays here for a while, so a page that comes back just after it ended still gets its result. What the
-// harness asks during a turn waits here for one answer.
+// harness asks during a turn waits here for one answer. Each change in what runs and what waits is told as it comes
+// (status), for the dot a host that runs Zirbel shows on its tile (spaces.ts).
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AgentAsk, AskAnswer } from 'skalet/core/runtime';
 import { z } from 'zod';
@@ -154,6 +155,8 @@ export class EditorStopping extends ZirbelError {
 type PendingAction = { action: HarnessAction; answer: (answer: AskAnswer | null) => void };
 type Outcome = { result: unknown } | { error: unknown };
 type Listener = (event: ChatEvent<unknown>) => void;
+/** What the turns are doing: busy, how many run; needs, how many questions and approvals wait for the person. */
+export type RunsStatus = { busy: number; needs: number };
 
 /** One turn: what it has shown so far, what it waits on, and once it ends, its outcome. */
 export class ActiveTurn {
@@ -198,6 +201,19 @@ export class ChatRuns {
   /** Turns by id, running or ended a little while ago; and the running one of each thread. */
   private turns = new Map<string, ActiveTurn>();
   private threads = new Map<string, ActiveTurn>();
+  private readonly changed: (status: RunsStatus) => void;
+
+  /** changed hears the status each time a turn starts or ends and each time a request opens or closes. */
+  constructor(changed: (status: RunsStatus) => void = () => {}) {
+    this.changed = changed;
+  }
+
+  /** The turns running now, and the requests waiting for the person across them. */
+  get status(): RunsStatus {
+    let needs = 0;
+    for (const turn of this.threads.values()) needs += turn.actions.size;
+    return { busy: this.threads.size, needs };
+  }
 
   /** Starts a turn in a thread that has none running. The handler runs it to its end, whoever streams it. */
   start(
@@ -210,6 +226,7 @@ export class ChatRuns {
     const turn = new ActiveTurn(thread, meta.name, meta.text, meta.note);
     this.turns.set(turn.id, turn);
     this.threads.set(thread, turn);
+    this.changed(this.status);
     const { signal } = turn.controller;
     const send = (event: ChatEvent<unknown>) => {
       for (const listener of turn.listeners) listener(event);
@@ -239,6 +256,7 @@ export class ChatRuns {
       const cancel = () => pending.resolve(null);
       waiting.addEventListener('abort', cancel, { once: true });
       turn.actions.set(action.id, { action, answer: pending.resolve });
+      this.changed(this.status);
       update({ type: 'activity', entry: requestEntry(action) });
       update({ type: 'action', action });
       let answer: AskAnswer | null = null;
@@ -247,7 +265,7 @@ export class ChatRuns {
         return answer;
       } finally {
         waiting.removeEventListener('abort', cancel);
-        turn.actions.delete(action.id);
+        if (turn.actions.delete(action.id)) this.changed(this.status);
         update({ type: 'activity', entry: requestEntry(action, answerText(action, answer)) });
         update({ type: 'action-closed', id: action.id });
       }
@@ -262,6 +280,7 @@ export class ChatRuns {
         turn.outcome = outcome;
         turn.controller.abort(new ZirbelError(409, 'This turn has already ended.'));
         this.threads.delete(thread);
+        this.changed(this.status);
         setTimeout(() => this.turns.delete(turn.id), KEEP_ENDED).unref();
         return outcome;
       });
@@ -333,6 +352,7 @@ export class ChatRuns {
       };
     }
     turn.actions.delete(actionId);
+    this.changed(this.status);
     pending.answer(answer);
   }
 }

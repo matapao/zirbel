@@ -179,7 +179,8 @@ async function start({
       );
     // The check every push to a game runs before its branch moves, with the Node and the build running now.
     const hooks = writeHooks(root, join(webRoot, '..', 'server.mjs'));
-    const chat = new ChatRuns();
+    // What runs and what waits for the person, for a host that runs Zirbel to show on its tile (spaces.ts: report).
+    const chat = new ChatRuns((status) => players.spaces.report(status));
     let box: BoxContext | undefined;
     let harnesses: Processors;
     if (boxMode) {

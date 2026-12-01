@@ -3,9 +3,15 @@
 // the listener's backend with the backend's own Host, an Origin of the front's own made the backend's, the host the
 // browser named (x-forwarded-host), where it came from (x-forwarded-for), the run's proxy token and the listener it is,
 // and none of those a client sent. A test names where a request comes from with x-test-from, which goes no further.
+// And the environment such a host gives an app (hostedEnvironment), with those fronts and the host's own kernel.
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { createServer, request as outbound, type IncomingMessage } from 'node:http';
 import { connect } from 'node:net';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import type { TestContext } from 'node:test';
+import { FAKE_SPACES, stopHost, tempDir } from './helpers.ts';
 
 type Front = { backend: number; token: string; audience: 'owner' | 'lan'; listener: string };
 
@@ -108,4 +114,48 @@ export async function freePorts(count: number) {
   }
   await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
   return ports;
+}
+
+/** The spaces kernel a host gives its apps: the fake, with env besides the test's own (FAKE_SPACES_STATUS), its socket
+ *  and token for the environment. */
+export async function hostsKernel(t: TestContext, env: Record<string, string> = {}) {
+  const given = spawn(process.execPath, [FAKE_SPACES, 'spaces', '--manifest', 'skalet.json'], {
+    env: { ...process.env, ...env },
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  t.after(() => stopHost(given));
+  return JSON.parse(
+    await new Promise<string>((resolve) => createInterface({ input: given.stdout }).once('line', resolve)),
+  ) as { socket: string; token: string };
+}
+
+/** The environment a host gives Zirbel, with fronts for its two listeners and its own kernel (kernel: the kernel's
+ *  environment besides the test's own). */
+export async function hostedEnvironment(t: TestContext, kernel: Record<string, string> = {}) {
+  const place = tempDir(t, 'zirbel-hosted-');
+  const given = await hostsKernel(t, kernel);
+  const token = randomBytes(24).toString('base64url');
+  const [editor = 0, player = 0] = await freePorts(2);
+  const owner = await fakeFront(t, { backend: editor, token, audience: 'owner', listener: 'editor' });
+  const lan = await fakeFront(t, { backend: player, token, audience: 'lan', listener: 'player' });
+  const env = {
+    ...hostIdentity(join(place, 'app')),
+    SKALET_APP_DATA: join(place, 'app-data'),
+    SKALET_APP_PRIVATE: join(place, 'private'),
+    SKALET_LISTEN_EDITOR: '127.0.0.1:' + editor,
+    SKALET_URL_EDITOR: owner.url,
+    SKALET_LISTEN_PLAYER: '127.0.0.1:' + player,
+    // The host's address on its network at the service's start, which no test reaches: links name it.
+    SKALET_URL_PLAYER: 'http://192.168.77.5:' + lan.port,
+    SKALET_PROXY_TOKEN: token,
+    SKALET_EXIT_WITH_STDIN: '1',
+    SKALET_SPACES: given.socket,
+    SKALET_SPACES_TOKEN: given.token,
+    CODEX_HOME: join(place, 'codex'),
+    CLAUDE_CONFIG_DIR: join(place, 'claude'),
+    // Zirbel's own places, which the host's win over.
+    ZIRBEL_DATA: join(place, 'zirbel-data'),
+    ZIRBEL_ACCOUNT_DIR: join(place, 'zirbel-account'),
+  };
+  return { env, owner, lan, editor, player };
 }
