@@ -12,6 +12,7 @@
     "deps": "pnpm --dir deps/skalet/core install --frozen-lockfile && pnpm --dir deps/skalet/core run build && pnpm --dir deps/skalet/ui install --frozen-lockfile && pnpm --dir deps/skalet/ui run build && pnpm --dir deps/skalet/sdk install --frozen-lockfile && pnpm --dir deps/skalet/sdk run build && node deps/skalet/scripts/build-binaries.mjs",
     "build": "node scripts/build.mjs",
     "build:host": "node scripts/build-host.mjs",
+    "package": "node scripts/package.mjs",
     "contracts": "node scripts/contracts.ts",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives packages scripts test pi && knip",

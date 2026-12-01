@@ -30,3 +30,6 @@ zirbel-report.txt
 .codex/
 .cursor/
 CLAUDE.local.md
+
+# Packages for a host that runs apps (pnpm package).
+dist-package/
