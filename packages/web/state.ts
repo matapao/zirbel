@@ -1,7 +1,7 @@
 // Split from workspace.ts; shares state through ws in state.ts.
 import type { Asset, ChatUsage, Note, Project } from '../sdk/contracts.ts';
 import type { GameDocument, RegisteredObject } from '../sdk/game.ts';
-import type { HarnessAction } from '../sdk/chat-stream.ts';
+import type { ChatPhase, HarnessAction } from '../sdk/chat-stream.ts';
 import { TurnLog } from '../sdk/activity.ts';
 import type { modelPicker } from './model-picker.ts';
 
@@ -32,6 +32,8 @@ export type ActivityTurn = {
   name: string;
   text: string;
   status: string;
+  /** Where the turn is while no call of its is open, as its harness last said. */
+  phase?: ChatPhase;
   pending: boolean;
   showPrompt: boolean;
   connection?: AbortController;

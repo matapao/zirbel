@@ -33,6 +33,17 @@ export function boundEntry(entry: ActivityEntry): ActivityEntry {
   return bounded;
 }
 
+/**
+ * A step as its turn ended: a call still running then ended without saying how, so it says no state, as a step kept
+ * before calls had states says none.
+ */
+export function endedEntry(entry: ActivityEntry): ActivityEntry {
+  if (entry.state !== 'running' || (entry.kind !== 'tool' && entry.kind !== 'helper')) return entry;
+  const ended = { ...entry };
+  delete ended.state;
+  return ended;
+}
+
 export function entryWeight(entry: ActivityEntry) {
   return entry.title.length + (entry.detail?.length ?? 0) + (entry.diff?.length ?? 0);
 }

@@ -12,7 +12,9 @@ export type ThreadView = {
   conversation?: { role: 'creator' | 'assistant'; text: string; usage?: Note['usage'] }[];
   project?: string;
 };
-type ChatPhase = 'running' | 'responding' | 'validating';
+/** Where a turn is while no call of its is open: its run started, the model at work between calls (thinking), its
+ *  reply as it streams (responding), or the reply checked once the run ended (validating). */
+export type ChatPhase = 'running' | 'thinking' | 'responding' | 'validating';
 export type ActionField = {
   name: string;
   title: string;

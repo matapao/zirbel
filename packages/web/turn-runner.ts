@@ -77,6 +77,7 @@ async function follow(
   const input = $<HTMLTextAreaElement>('prompt');
   const phases = {
     running: turn.name + ' is working…',
+    thinking: turn.name + ' is thinking…',
     responding: turn.name + ' is preparing a response…',
     validating: 'Checking the harness response…',
   };
@@ -94,7 +95,10 @@ async function follow(
         turn.id = event.id;
         if (turn.stopRequested) void api('chat/' + event.id + '/stop', {}).catch(() => {});
       }
-      if (event.type === 'progress') turn.status = phases[event.phase];
+      if (event.type === 'progress') {
+        turn.phase = event.phase;
+        turn.status = phases[event.phase];
+      }
       if (event.type === 'activity') showStep(turn, event.entry, turn.log.add(event.entry));
       if (event.type === 'action') turn.actions.set(event.action.id, event.action);
       if (event.type === 'action-closed') turn.actions.delete(event.id);

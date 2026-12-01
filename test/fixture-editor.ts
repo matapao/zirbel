@@ -1,15 +1,18 @@
 // The editor for the browser tests, with a harness that relays each run to the test's HTTP fixture at
 // FIXTURE_HARNESS_URL: GET /access lists its processors, and POST /runs answers one run. The fixture is told the
-// run's thread folder and session; an answer may list steps to show (activity) and requests to put to the person
-// (asks) before its reply, each waiting for the person's answer, files to write into the folder's game/ (files) or the
-// folder itself (sources), and whether to compile src/main.ts with the folder's own TypeScript (compile), as a real
-// turn's harness would; and with
-// view, a call to the turn's own MCP server's view_game, whose answer it shows as a step.
+// run's thread folder and session. An answer may give the run's progress as its agent's runtime reports it
+// (progress, shown through the editor's own harnessActivity), with more for the run to ask again for its next part
+// (part, from 0), so a test can hold a run at any moment of it. Its last part may list steps to show (activity) and
+// requests to put to the person (asks) before its reply, each waiting for the person's answer, files to write into
+// the folder's game/ (files) or the folder itself (sources), and whether to compile src/main.ts with the folder's own
+// TypeScript (compile), as a real turn's harness would; and with view, a call to the turn's own MCP server's
+// view_game, whose answer it shows as a step.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import type { AgentAsk, McpServerSpec } from 'skalet/core/runtime';
+import type { AgentAsk, McpServerSpec, RunProgress } from 'skalet/core/runtime';
 import { newId, ZirbelError } from '../packages/core/projects.ts';
+import { harnessActivity } from '../packages/server/harness-activity.ts';
 import { main } from '../packages/server/main.ts';
 import type { ActivityEntry } from '../packages/sdk/chat-stream.ts';
 import { fakeHarnesses } from './fake-harnesses.ts';
@@ -25,6 +28,8 @@ type FixtureReply = {
   task: string;
   stopReason: string;
   text?: string;
+  progress?: RunProgress[];
+  more?: boolean;
   activity?: ActivityEntry[];
   asks?: AgentAsk[];
   files?: Record<string, string>;
@@ -72,22 +77,29 @@ await main({
     fakeHarnesses(processors, async (processor, prompt, { signal, update, ask, place, session }) => {
       const sessionId = place?.resume && place.sessionId ? place.sessionId : newId();
       session?.(sessionId);
+      const name = processors.find(({ id }) => id === processor)?.name;
+      const report = harnessActivity(name ?? processor, place?.cwd ?? FIXTURE_FOLDER, (event) => update?.(event));
       let reply: FixtureReply;
       try {
-        const response = await fetch(fixture + '/runs', {
-          method: 'POST',
-          signal: signal ?? null,
-          body: JSON.stringify({ processor, prompt, cwd: place?.cwd, resume: place?.resume, sessionId }),
-        });
-        if (!response.ok)
-          throw new ZirbelError(response.status, 'The harness connection could not complete the request.');
-        reply = (await response.json()) as FixtureReply;
+        for (let part = 0; ; part++) {
+          const response = await fetch(fixture + '/runs', {
+            method: 'POST',
+            signal: signal ?? null,
+            body: JSON.stringify({ processor, prompt, cwd: place?.cwd, resume: place?.resume, sessionId, part }),
+          });
+          if (!response.ok)
+            throw new ZirbelError(response.status, 'The harness connection could not complete the request.');
+          reply = (await response.json()) as FixtureReply;
+          for (const event of reply.progress ?? []) report(event);
+          if (!reply.more) break;
+        }
       } catch (error) {
         signal?.throwIfAborted(); // a stopped turn ends with its own reason
         throw error;
+      } finally {
+        report.end();
       }
       for (const entry of reply.activity ?? []) update?.({ type: 'activity', entry });
-      const name = processors.find(({ id }) => id === processor)?.name;
       for (const question of reply.asks ?? [])
         await ask?.(question, signal ?? new AbortController().signal, { folder: FIXTURE_FOLDER, harness: name });
       signal?.throwIfAborted();

@@ -1,6 +1,7 @@
 // A harness turn's steps in the thread, in order: its plan, tool calls and commands, file edits, messages and
-// requests. Each step is one compact row; a row with more to show expands in place. Rows are kept by step id, so a
-// running turn updates only the step that changed.
+// requests. Each step is one compact row, with its state where it has one: a call or a helper running, done or failed,
+// a request waiting; a step kept before calls had states shows none. A row with more to show expands in place. Rows
+// are kept by step id, so a running turn updates only the step that changed.
 import type { ActivityEntry } from '../sdk/chat-stream.ts';
 import { el } from './editor-ui.ts';
 

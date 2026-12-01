@@ -1,8 +1,8 @@
 // Split from workspace.ts; shares state through ws in state.ts.
-// The composer and the status line of a turn: sending, the live status line with the current step and elapsed time,
-// and Stop while a turn runs. The turns themselves are turn-runner.ts's.
+// The composer and the status line of a turn: sending, the live status line with the current step (turn-step.ts) and
+// the turn's elapsed time, and Stop while a turn runs. The turns themselves are turn-runner.ts's.
 import { $, action, api, attempt, option } from './editor-ui.ts';
-import { type ActivityTurn, chatBusy, editorOf, markedObjects, visibleTurn, ws } from './state.ts';
+import { chatBusy, editorOf, markedObjects, visibleTurn, ws } from './state.ts';
 import { hasContent, library, loadProject, recentCards, render } from './workspace.ts';
 import { renderObjects } from './inspector.ts';
 import type { Processor } from '../server/processors.ts';
@@ -14,6 +14,7 @@ import { renderSuggestions } from './chat-settings.ts';
 import { renderMessages, setupThread } from './thread.ts';
 import { setThreadOpen } from './desk.ts';
 import { runTurn, stopTurn } from './turn-runner.ts';
+import { currentStep } from './turn-step.ts';
 
 // Chat's own state. What the workspace modules share is in ws.
 let providers: Processor[] = [];
@@ -28,17 +29,6 @@ export const providerName = (id: string) => providers.find((choice) => choice.id
 function elapsed(since: number) {
   const seconds = Math.max(0, Math.floor((Date.now() - since) / 1000));
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-}
-
-/** The step a running turn is on: its newest unfinished step, else the phase the harness reported. */
-function currentStep(turn: ActivityTurn) {
-  if (turn.stopping) return 'Stopping the turn…';
-  if (turn.actions.size) return 'Waiting for your response…';
-  if (!turn.pending) return turn.status;
-  const steps = [...turn.log.entries.values()];
-  const active = steps.findLast(({ state }) => state === 'running' || state === 'pending') ?? steps.at(-1);
-  const title = active?.kind === 'message' ? 'Writing a reply' : active?.title;
-  return title ? turn.name + ' · ' + title.split('\n', 1)[0] : turn.status;
 }
 
 export function renderChatStatus() {

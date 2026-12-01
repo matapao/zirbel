@@ -3,7 +3,7 @@
 // waits on in its row, and the card for staged proposals. A turn's steps are kept by the Node editor; a thread loads
 // each kept turn when it comes into view.
 import type { Note, Project } from '../sdk/contracts.ts';
-import { TurnLog, type TurnRecord } from '../sdk/activity.ts';
+import { endedEntry, TurnLog, type TurnRecord } from '../sdk/activity.ts';
 import { $, action, api, dialog, el } from './editor-ui.ts';
 import { type ActivityTurn, type WorkspaceMessage, activityKey, visibleTurn, ws } from './state.ts';
 import { createSteps, fillSteps, removeSteps, requestRow, upsertStep } from './activity-rows.ts';
@@ -93,7 +93,8 @@ async function loadSteps(key: string) {
   const [projectId, noteId] = key.split('/');
   try {
     const record = await api<TurnRecord>('projects/' + projectId + '/activity/' + noteId);
-    fillSteps(known.element, TurnLog.from(record).entries.values(), record.dropped);
+    // A call kept as running was open when its editor ended: it shows as a turn that ended keeps it.
+    fillSteps(known.element, [...TurnLog.from(record).entries.values()].map(endedEntry), record.dropped);
     known.state = 'ready';
   } catch {
     kept.set(key, 'none');

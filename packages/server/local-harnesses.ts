@@ -295,7 +295,7 @@ export class LocalHarnesses implements Processors {
     if (signal?.aborted) stop();
     const result = await handle.done.finally(() => {
       signal?.removeEventListener('abort', stop);
-      report?.flush();
+      report?.end();
     });
     void Promise.resolve(handle.cleaned).finally(() => this.running.delete(handle));
     signal?.throwIfAborted();

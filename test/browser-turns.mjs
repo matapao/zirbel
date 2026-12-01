@@ -1,6 +1,6 @@
 // A turn as the editor owns it: closing the page leaves it running, a page that opens the thread follows it from
 // where it is (its steps, a request waiting) to its end; an editor that ended mid-turn leaves it interrupted, and
-// Continue resumes its session; and a request says why it asks.
+// Continue resumes its session; a request says why it asks; and the status line says what the run does at each moment.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answer, controls, openEditor, wordGame } from './browser-editor.mjs';
@@ -169,3 +169,102 @@ test('a request shows why the harness asks, as plain text under its headline', {
   await page.getByText('Asked.').waitFor();
   assert.deepEqual(errors, []);
 });
+
+test(
+  'the status line follows the run: its open call, Thinking… once a call ends, a file as it is written, the reply',
+  { timeout: 60_000 },
+  async (t) => {
+    // The run in parts, each with the line it leaves: the run waits before each next part until the test lets it go.
+    const parts = [
+      { progress: [{ type: 'tool', tool: 'execute', call: 'test', summary: 'execute: npm test' }], line: 'execute' },
+      // The command ended and the model works on, as Codex does while it writes a patch: the line says so.
+      { progress: [{ type: 'tool-done', call: 'test', ok: true }], line: 'Thinking…' },
+      {
+        progress: [{ type: 'tool', tool: 'Write', call: 'write', summary: 'Write game/index.html' }],
+        line: 'Writing game/index.html',
+      },
+      {
+        progress: [
+          { type: 'file', file: 'game/index.html' },
+          { type: 'tool-done', call: 'write', ok: true },
+          { type: 'text', text: 'Checking the build now.' },
+        ],
+        line: 'Writing a reply',
+      },
+      {
+        progress: [
+          { type: 'thinking' },
+          {
+            type: 'tool',
+            tool: 'zirbel.view_game',
+            call: 'view',
+            summary: 'zirbel.view_game',
+            mcp: { server: 'zirbel', tool: 'view_game' },
+          },
+        ],
+        line: 'view_game (zirbel)',
+      },
+      {
+        progress: [
+          { type: 'tool-done', call: 'view', ok: true },
+          { type: 'tool', tool: 'execute', call: 'lint', summary: 'execute: npm run lint' },
+          { type: 'tool-done', call: 'lint', ok: false },
+        ],
+        line: 'Thinking…',
+      },
+    ];
+    const gates = parts.map(() => Promise.withResolvers());
+    t.after(() => gates.forEach((gate) => gate.resolve()));
+    const { page, errors } = await openEditor(t, async (context, res, run) => {
+      const part = run.part ?? 0;
+      if (part > 0) await gates[part - 1].promise;
+      if (part < parts.length) {
+        res.end(
+          JSON.stringify({ task: 'fixture-turn', stopReason: 'end_turn', progress: parts[part].progress, more: true }),
+        );
+        return;
+      }
+      answer(res, { action: 'reply', message: 'The build passes.' });
+    });
+    const ui = controls(page);
+    const step = page.locator('#chat-step');
+    const clock = page.locator('#chat-elapsed');
+    const seconds = async () => {
+      const [minutes, rest] = (await clock.textContent()).split(':').map(Number);
+      return minutes * 60 + rest;
+    };
+    await ui.send('Check the build.');
+    let shown = 0;
+    for (const [index, part] of parts.entries()) {
+      const line = 'Test harness · ' + part.line;
+      await ui.status.filter({ hasText: line }).waitFor();
+      assert.equal(await step.textContent(), line);
+      // The clock is the turn's, whatever step it is on.
+      const now = await seconds();
+      assert.ok(now >= shown, `the turn's clock went back at ${line}`);
+      shown = now;
+      if (index === 1) {
+        // A long stretch after the command: still the model at work, never the command it ran.
+        await page.waitForTimeout(1500);
+        assert.equal(await step.textContent(), line);
+        assert.ok((await seconds()) > shown);
+      }
+      gates[index].resolve();
+    }
+    await page.getByText('The build passes.').waitFor();
+    await ui.status.waitFor({ state: 'hidden' });
+    // The steps show each call as it ended, done or failed, as they show helpers.
+    const steps = page.getByRole('list', { name: 'Harness steps' }).last();
+    const calls = steps.locator('.step[data-kind="tool"]');
+    assert.deepEqual(await calls.locator('.step-title').allTextContents(), [
+      'execute',
+      'Writing game/index.html',
+      'view_game (zirbel)',
+      'execute',
+    ]);
+    assert.deepEqual(await calls.locator('.step-state').allTextContents(), ['Done', 'Done', 'Done', 'Failed']);
+    await steps.getByText('Updated game/index.html', { exact: true }).waitFor();
+    assert.equal(await steps.getByText(/Thinking/).count(), 0);
+    assert.deepEqual(errors, []);
+  },
+);
