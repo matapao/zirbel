@@ -1,7 +1,8 @@
 name: Checks
 # Every push to main, pull request and merge queue entry: `pnpm check --coverage` (the one gate, scripts/check.mjs), the
-# contracts, the cross-built Go hosts, the browser tests and both containers; and the desktop app on macOS. The last
-# job, Checks, is the one required check: it fails unless every other job succeeded.
+# contracts, the cross-built Go hosts, the browser tests and both containers, all on Linux: no job runs on macOS, and
+# the desktop app is checked on a Mac, locally (AGENTS.md). The last job, Checks, is the one required check: it fails
+# unless every other job succeeded.
 on:
   push:
     branches: [main]
@@ -88,49 +89,10 @@ jobs:
           docker logs "$container"
           exit 1
 
-  desktop:
-    name: Desktop app (macOS)
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: zirbel
-          submodules: true
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: zirbel/package.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: zirbel/.nvmrc
-      # pnpm run deps builds the spaces kernel's binary from its submodule.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: zirbel/go.mod
-          cache: false
-      - name: Build the editor the app runs
-        working-directory: zirbel
-        run: |
-          pnpm run deps
-          pnpm install --frozen-lockfile
-          pnpm build
-      # Its windows show on the runner's screen while Playwright drives them.
-      - name: Build, typecheck, lint, test, pack and test the packed app
-        working-directory: zirbel/desktop
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm electron:fetch
-          pnpm typecheck
-          pnpm lint
-          pnpm test
-          pnpm pack:app
-          pnpm test:packed
-
   checks:
     name: Checks
     if: always()
-    needs: [check, desktop]
+    needs: [check]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
