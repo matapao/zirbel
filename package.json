@@ -32,7 +32,7 @@
     "mcp": "node dist/server.mjs mcp"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.330",
+    "@anthropic-ai/claude-agent-sdk": "0.3.332",
     "celler": "link:deps/celler",
     "@matapao/vindu": "link:deps/vindu",
     "@openai/codex-sdk": "0.171.0",
@@ -40,19 +40,19 @@
     "qrcode": "1.5.4",
     "three": "0.187.0",
     "typescript": "7.0.2",
-    "ws": "8.23.0",
+    "ws": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@types/node": "26.6.6",
+    "@axe-core/playwright": "4.14.1",
+    "@types/node": "26.6.11",
     "@types/qrcode": "1.5.6",
     "@types/three": "0.187.0",
     "@types/ws": "8.18.2",
-    "fast-check": "4.10.3",
-    "knip": "6.46.1",
-    "oxlint": "1.94.0",
-    "oxlint-tsgolint": "7.0.2007",
+    "fast-check": "4.11.0",
+    "knip": "6.49.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "playwright": "1.65.1",
     "prettier": "3.10.1"
   },
