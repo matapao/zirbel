@@ -33,3 +33,9 @@ CLAUDE.local.md
 
 # Packages for a host that runs apps (pnpm package).
 dist-package/
+# The static app's package (pnpm package:skalet), and the one its browser test builds with the test games.
+dist-skalet/
+dist-skalet-test/
+# A bundled game's own description (packages/static/catalog.ts), unlike a project's .zirbel/ folder above.
+!games/*/.zirbel/
+!test/games/*/.zirbel/

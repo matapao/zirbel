@@ -10,7 +10,16 @@ type Screen = ReturnType<typeof openScreen>;
 
 const PLACES = 8;
 /** Each place's colour where what it drives names none, the same everywhere a place is shown. */
-const PLACE_COLORS = ['#ef5b4f', '#3f8fe5', '#f2c33a', '#46c06a', '#a46be3', '#f28b3c', '#36c6c0', '#e16fb3'] as const;
+export const PLACE_COLORS = [
+  '#ef5b4f',
+  '#3f8fe5',
+  '#f2c33a',
+  '#46c06a',
+  '#a46be3',
+  '#f28b3c',
+  '#36c6c0',
+  '#e16fb3',
+] as const;
 /** How long a place waits for a controller's A, as the host waits. */
 const CLAIM_MS = 30_000;
 

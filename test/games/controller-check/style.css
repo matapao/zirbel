@@ -1,0 +1,35 @@
+/* The controller check's look: its background from a picture beside it, by a relative path. */
+body {
+  margin: 0;
+  padding: 1.5em 2em;
+  min-height: 100vh;
+  box-sizing: border-box;
+  font:
+    18px/1.4 system-ui,
+    sans-serif;
+  color: #f4f6ea;
+  background: #16211a url('pictures/dots.svg');
+}
+header {
+  display: flex;
+  align-items: center;
+}
+h1 {
+  margin: 0 0 0 0.4em;
+}
+#pads {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-gap: 0.6em;
+}
+#pads li {
+  border: 2px solid #35503d;
+  border-radius: 0.6em;
+  padding: 0.5em;
+  min-height: 4em;
+}
+#pads li.on {
+  border-color: #d6f697;
+}

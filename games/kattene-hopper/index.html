@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#8fd3ff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <title>Kattene Hopper</title>
+  <script type="module" crossorigin src="./assets/index-DhMVGLGX.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-qGsSpPSy.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene" aria-label="Spillbrett"></canvas>
+
+    <!-- Spill-HUD -->
+    <div id="hud" class="hud" hidden>
+      <div class="hud-top">
+        <div class="pill" id="fruitPill" aria-label="Frukt">
+          <svg class="ico" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 12c-3-3-9-4-12 0-4 5-2 15 3 20 3 3 6 3 9 1 3 2 6 2 9-1 5-5 7-15 3-20-3-4-9-3-12 0z" fill="#e2231a" stroke="#183059" stroke-width="2.5"/><path d="M20 12c0-4 1-6 3-8" stroke="#6b3e1d" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M22 9c3-4 8-4 10-2-2 4-7 5-10 2z" fill="#3fae4a" stroke="#183059" stroke-width="2"/><ellipse cx="13" cy="19" rx="2.5" ry="4" fill="#fff" opacity=".6"/></svg>
+          <span id="fruitCount">0</span>
+        </div>
+        <div class="pill" id="gemPill" aria-label="Krystaller">
+          <svg class="ico" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 33 15 20 36 7 15z" fill="#b48cff" stroke="#183059" stroke-width="2.5" stroke-linejoin="round"/><path d="M7 15h26M20 4l-5 11 5 21 5-21z" fill="none" stroke="#183059" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 12l3-4" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
+          <span id="gemCount">0</span>
+        </div>
+        <div class="balloon-row" id="balloonRow" aria-label="Ballonger igjen"></div>
+        <div class="progress" id="progress" aria-hidden="true"><div class="track"><div class="fill" id="progressFill"></div></div><div class="goal">
+          <svg viewBox="0 0 40 40"><path d="M4 22h30l4-4v8l-4-2H4z" fill="#2f7fd6" stroke="#183059" stroke-width="2"/><path d="M14 22l6-12h5l-4 12M14 26l6 9h5l-4-9" fill="#ff7a1a" stroke="#183059" stroke-width="2" stroke-linejoin="round"/></svg>
+        </div></div>
+        <div class="hud-buttons">
+          <button class="icon-btn sound-btn" id="btnSound" aria-label="Lyd av eller på">
+            <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 15h7l9-7v24l-9-7H7z" fill="#fff" stroke="#183059" stroke-width="2.5" stroke-linejoin="round"/><g class="waves" fill="none" stroke="#183059" stroke-width="3" stroke-linecap="round"><path d="M28 14c2 3 2 9 0 12"/><path d="M32 10c4 5 4 15 0 20"/></g><g class="cross" stroke="#e2231a" stroke-width="3.5" stroke-linecap="round"><path d="M28 15l8 10M36 15l-8 10"/></g></svg>
+          </button>
+          <button class="icon-btn" id="btnPause" aria-label="Pause">
+            <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="10" y="9" width="7" height="22" rx="3" fill="#fff" stroke="#183059" stroke-width="2.5"/><rect x="23" y="9" width="7" height="22" rx="3" fill="#fff" stroke="#183059" stroke-width="2.5"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="banner" class="banner" aria-live="polite"></div>
+      <div id="words" class="words" aria-hidden="true"></div>
+      <div id="bubbles" class="bubbles"></div>
+
+      <div id="touchRun" class="touch touch-run" hidden>
+        <div class="pad">
+          <button class="tbtn" data-act="left" aria-label="Venstre"><svg viewBox="0 0 40 40"><path d="M26 8 10 20l16 12z" fill="#183059" stroke="#183059" stroke-width="4" stroke-linejoin="round"/></svg></button>
+          <button class="tbtn" data-act="right" aria-label="Høyre"><svg viewBox="0 0 40 40"><path d="M14 8l16 12-16 12z" fill="#183059" stroke="#183059" stroke-width="4" stroke-linejoin="round"/></svg></button>
+        </div>
+        <button class="tbtn jump" data-act="jump" aria-label="Hopp">HOPP</button>
+      </div>
+      <div id="touchFly" class="touch touch-fly" hidden>
+        <p class="fly-hint">Dra fingeren opp og ned</p>
+        <div class="pad vertical">
+          <button class="tbtn" data-act="up" aria-label="Opp"><svg viewBox="0 0 40 40"><path d="M8 26 20 10l12 16z" fill="#183059" stroke="#183059" stroke-width="4" stroke-linejoin="round"/></svg></button>
+          <button class="tbtn" data-act="down" aria-label="Ned"><svg viewBox="0 0 40 40"><path d="M8 14h24L20 30z" fill="#183059" stroke="#183059" stroke-width="4" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+      <button id="btnSkip" class="skip" hidden>Hopp over ⏵</button>
+    </div>
+
+    <!-- Tittelskjerm -->
+    <section id="title" class="screen title-screen" hidden>
+      <div class="title-corner">
+        <button class="icon-btn sound-btn" id="btnSoundTitle" aria-label="Lyd av eller på">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 15h7l9-7v24l-9-7H7z" fill="#fff" stroke="#183059" stroke-width="2.5" stroke-linejoin="round"/><g class="waves" fill="none" stroke="#183059" stroke-width="3" stroke-linecap="round"><path d="M28 14c2 3 2 9 0 12"/><path d="M32 10c4 5 4 15 0 20"/></g><g class="cross" stroke="#e2231a" stroke-width="3.5" stroke-linecap="round"><path d="M28 15l8 10M36 15l-8 10"/></g></svg>
+        </button>
+      </div>
+      <h1 class="logo" id="logo" aria-label="Kattene Hopper"></h1>
+      <div class="title-bottom">
+        <p class="pick-label">Velg katt</p>
+        <div class="cat-picker" id="catPicker" role="radiogroup" aria-label="Velg katt"></div>
+        <div class="title-actions">
+          <button class="btn big" id="btnPlay">Spill!</button>
+          <button class="btn small ghost" id="btnLevel" aria-label="Bytt nivå">Nivå <span id="levelNum">1</span></button>
+        </div>
+        <p class="keys-hint">Tastatur: piltaster og mellomrom</p>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <section id="pause" class="screen dim" hidden>
+      <div class="card">
+        <h2>Pause</h2>
+        <button class="btn" id="btnResume">Fortsett</button>
+        <button class="btn ghost" id="btnHome">Hjem</button>
+      </div>
+    </section>
+
+    <!-- Resultat -->
+    <section id="results" class="screen results-screen" hidden>
+      <div class="card">
+        <h2 id="resTitle">Du fanget tyven!</h2>
+        <div class="stars" id="resStars" aria-label="Stjerner"></div>
+        <div class="stats">
+          <div class="stat"><svg class="ico" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 12c-3-3-9-4-12 0-4 5-2 15 3 20 3 3 6 3 9 1 3 2 6 2 9-1 5-5 7-15 3-20-3-4-9-3-12 0z" fill="#e2231a" stroke="#183059" stroke-width="2.5"/><path d="M22 9c3-4 8-4 10-2-2 4-7 5-10 2z" fill="#3fae4a" stroke="#183059" stroke-width="2"/></svg><span id="resFruit">0</span><small>frukt</small></div>
+          <div class="stat"><svg class="ico" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 33 15 20 36 7 15z" fill="#b48cff" stroke="#183059" stroke-width="2.5" stroke-linejoin="round"/></svg><span id="resGems">0</span><small>krystaller</small></div>
+        </div>
+        <div class="res-actions">
+          <button class="btn" id="btnNext">Neste nivå</button>
+          <button class="btn ghost" id="btnResHome">Hjem</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lasting -->
+    <section id="loading" class="screen loading-screen">
+      <div class="loader">
+        <p class="loader-title">Kattene Hopper</p>
+        <div class="bar"><div class="fill" id="loadFill"></div></div>
+        <p class="loader-text" id="loadText">Henter kattene …</p>
+      </div>
+    </section>
+
+    <div id="fade" class="fade"></div>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <div id="rotateHint" class="rotate-hint" hidden>Snu skjermen for større bilde</div>
+  </div>
+</body>
+</html>

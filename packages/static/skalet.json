@@ -1,0 +1,27 @@
+{
+  "$schema": "https://skalet.app/schemas/app.v0.json",
+  "manifest": "app.v0",
+  "id": "zirbel",
+  "name": "Zirbel",
+  "version": "0.1.1",
+  "description": "A library of web games played full screen with phones and gamepads as controllers, alone or from several screens.",
+  "icon": "web/favicon.svg",
+  "requires": { "skalet": ">=0.1.0" },
+  "run": { "static": { "root": "web" } },
+  "listeners": { "main": { "audience": "owner" }, "play": { "audience": "lan" } },
+  "open": "main",
+  "spaces": {
+    "builtin": ["shared-state-v1", "controls-v1"],
+    "binary": true,
+    "open": ["owner", "lan"],
+    "join": { "play": "/.skalet/controller" },
+    "limits": {
+      "participants": 16,
+      "observers": 4,
+      "jsonBytes": 65536,
+      "binaryBytes": 1048576,
+      "messagesPerSecond": 120,
+      "openSpaces": 32
+    }
+  }
+}

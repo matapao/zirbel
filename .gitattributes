@@ -11,6 +11,8 @@ contracts/mcp-tools.json linguist-generated=true
 contracts/mcp-game.html linguist-generated=true
 # The player runtime the Go host embeds, copied there by `pnpm build:host`.
 host/webfiles/web/** linguist-generated=true
+# Kattene Hopper as its own repository builds it (`npm run build:zirbel`), copied into the static app's library.
+games/kattene-hopper/** linguist-vendored=true
 
 # Markdown that is the product's content or a test's data, not the repository's documentation: scripts/check-files.mjs
 # allows only README.md and AGENTS.md besides these. One line per path, with what reads it.

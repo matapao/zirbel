@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shared dots</title>
+    <style>
+      body { margin: 0; background: #1a1420; color: #eef; font: 18px system-ui, sans-serif; overflow: hidden; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      p { position: fixed; left: 1em; top: 0.5em; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <p id="who">Waiting for the room</p>
+    <canvas id="field" width="960" height="540"></canvas>
+    <script>
+      // A game sharing state through the host, with no netcode of its own (.zirbel/game.json: up to 4 players): each
+      // screen sends its dot with zirbel.send, and draws every seat's from zirbel.onRoom.
+      const COLORS = ['#ef5b4f', '#3f8fe5', '#f2c33a', '#46c06a'];
+      const canvas = document.getElementById('field');
+      const context = canvas.getContext('2d');
+      const me = { x: 100 + Math.random() * 760, y: 100 + Math.random() * 340 };
+      const keys = new Set();
+      let room = { self: null, seats: [], states: {} };
+      addEventListener('keydown', (event) => keys.add(event.code));
+      addEventListener('keyup', (event) => keys.delete(event.code));
+      window.zirbel?.onRoom((next) => {
+        room = next;
+        document.getElementById('who').textContent = next.seats.length + ' in the room';
+      });
+      function frame() {
+        const pad = navigator.getGamepads()[0];
+        const dx = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0) + (pad?.axes[0] ?? 0);
+        const dy = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0) + (pad?.axes[1] ?? 0);
+        me.x = Math.max(10, Math.min(950, me.x + dx * 5));
+        me.y = Math.max(10, Math.min(530, me.y + dy * 5));
+        window.zirbel?.send({ x: Math.round(me.x), y: Math.round(me.y) });
+        context.fillStyle = '#1a1420';
+        context.fillRect(0, 0, 960, 540);
+        room.seats.forEach((seat, index) => {
+          const dot = seat.id === room.self?.id ? me : room.states[seat.id];
+          if (!dot) return;
+          context.fillStyle = COLORS[index % COLORS.length];
+          context.beginPath();
+          context.arc(dot.x, dot.y, 14, 0, Math.PI * 2);
+          context.fill();
+        });
+        document.body.dataset.status = JSON.stringify({ seats: room.seats.length, states: Object.keys(room.states).length });
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

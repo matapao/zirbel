@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>zirbel</title>
+    <link rel="icon" href="favicon.svg" />
+    <link rel="preload" href="zirbel-address.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="zirbel.css" />
+    <link rel="stylesheet" href="cover.css" />
+    <script type="module" src="zirbel.js"></script>
+  </head>
+  <body>
+    <main id="library-view" class="library">
+      <h1 class="wordmark">zirbel</h1>
+      <button id="full" class="full" type="button" data-nav data-key="full" aria-label="Full screen" hidden>
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+        >
+          <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+        </svg>
+      </button>
+      <section class="shelf" aria-label="Games">
+        <ul id="games" class="boxes"></ul>
+        <p id="no-games" class="empty" hidden>No games yet.</p>
+      </section>
+      <aside id="pair" class="pair" hidden aria-label="Controllers">
+        <span id="pair-qr" class="pair-qr"></span>
+        <span class="pair-text"
+          >Play with your phone<span id="pair-code-line" hidden> · <b id="pair-code"></b></span
+        ></span>
+      </aside>
+      <ol id="players" class="players" aria-label="Players"></ol>
+    </main>
+    <section id="game" class="game" hidden aria-label="Game">
+      <div id="game-view" class="game-view"></div>
+      <div id="invite" class="invite" hidden></div>
+    </section>
+    <p id="toast" class="toast" role="status"></p>
+    <p id="error" class="error" role="alert"></p>
+  </body>
+</html>

@@ -7,6 +7,8 @@ contracts/mcp-tools.json
 contracts/mcp-game.html
 pnpm-lock.yaml
 *.go
+# a game's own build, bundled into the static app's library as it was built;
+games/kattene-hopper/
 # the Markdown the product serves (.gitattributes `content`), kept as it is written;
 packages/server/guides/
 packages/net/README.md

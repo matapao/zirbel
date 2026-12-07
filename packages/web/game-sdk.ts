@@ -6,6 +6,7 @@ import type { SeatInfo } from '../sdk/contracts.ts';
 import { checkedControls, checkedLabel, MAX_PLACES, type Controls, type PlaceLabel } from '../sdk/controls.ts';
 import { pressKeys } from './game-keys.ts';
 import { screenPads } from './game-pads.ts';
+import { staticFrame } from './game-static.ts';
 import { checkedFrame, checkedLocal, checkedPads } from './pad-state.ts';
 
 type RoomState = { self: SeatInfo; seats: SeatInfo[]; states: Record<string, unknown> };
@@ -32,6 +33,11 @@ const place = (index: number, label: PlaceLabel) => {
     throw new Error('Give a place 0 to 7, a name of 1 to 24 characters and a #rrggbb colour.');
   notify('zirbel.place', { place: index, ...checked });
 };
+// Every controller of the screen is a gamepad at its place (phones and the box's gamepads from the page, the device's
+// own where the page placed them), before the game reads any. On the static player the page also hands the game its
+// files and its controllers' controls (game-static.ts).
+const pads = screenPads((effect) => notify('zirbel.rumble', effect), !channel);
+const staticPage = staticFrame(notify, pads);
 const sdk = {
   assets: Object.freeze(JSON.parse(gameData.textContent) as Record<string, string>),
   register(id: string, properties: Record<string, unknown> = {}) {
@@ -55,12 +61,11 @@ const sdk = {
     return () => listeners.delete(listener);
   },
   place,
+  controls: staticPage.api,
 };
 Object.defineProperty(window, 'zirbel', { value: Object.freeze(sdk) });
-// Every controller of the screen is a gamepad at its place (phones and the box's gamepads from the page, the device's
-// own where the page placed them), before the game reads any; a game that reads only the keyboard gets each place's keys
-// from its zirbel.json, and the screen the names and colours it gives its places.
-const pads = screenPads((effect) => notify('zirbel.rumble', effect), !channel);
+// A game that reads only the keyboard gets each place's keys from its zirbel.json, and the screen the names and colours
+// it gives its places.
 let controls: Controls | undefined;
 try {
   controls = checkedControls(JSON.parse(document.getElementById('zirbel-controls')?.textContent ?? 'null'));
@@ -76,6 +81,7 @@ if (controls) {
 if (channel) {
   channel.port1.onmessage = (event) => {
     const { type, value } = (event.data ?? {}) as { type?: unknown; value?: unknown };
+    if (staticPage.receive(type, value)) return;
     if (type === 'zirbel.pads') {
       const list = checkedPads(value);
       if (list) pads.list(list);
@@ -95,9 +101,15 @@ if (channel) {
     room = value as RoomState;
     for (const listener of listeners) listener(room);
   };
-  // /game/<room>/<key>/…, or a net game's /game/@<room>/<key>/…: a built game's document and the pages beside it share the key.
-  const documentKey = location.pathname.split('/')[3];
-  parent.postMessage({ type: 'zirbel.ready', documentKey }, location.origin, [channel.port2]);
+  // The static player's document says its key; a host's is in its address, /game/<room>/<key>/…, or a net game's
+  // /game/@<room>/<key>/…: a built game's document and the pages beside it share the key. A document of the static
+  // player's (about:srcdoc) has no origin of its own to post to: its parent's, where the browser names it.
+  const documentKey = gameData.dataset.key ?? location.pathname.split('/')[3];
+  const target =
+    location.origin === 'null'
+      ? ((location as { ancestorOrigins?: DOMStringList }).ancestorOrigins?.[0] ?? '*')
+      : location.origin;
+  parent.postMessage({ type: 'zirbel.ready', documentKey }, target, [channel.port2]);
 }
 window.addEventListener('error', (event) => {
   if (event.message) notify('zirbel.error', String(event.message).slice(0, 500));

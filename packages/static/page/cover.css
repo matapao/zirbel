@@ -1,0 +1,178 @@
+/* The front of a game's box in the library (view.ts): a spine with the mark and the title, the cover's picture or a
+   sunset over a grid in the game's hue, the title lettered on the art, and a gloss that sweeps across in focus. It is
+   zirbel.app's (public/games.css, MIT, The zirbel authors), with its container units in terms of the box's width, --cw,
+   as a TV's browser as old as Chromium 89 has no container queries. */
+.face {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 2px 5px 5px 2px;
+  background: #0b0918;
+  box-shadow:
+    0 0.8rem 1.6rem rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.spine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--cw) * 0.04);
+  padding: calc(var(--cw) * 0.04) 0;
+  background: linear-gradient(90deg, #07060f, hsl(var(--hue) 38% 14%) 70%, #07060f);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.12),
+    1px 0 0 rgba(0, 0, 0, 0.6);
+  z-index: 2;
+}
+.spine::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--cw) * 0.012);
+  background: hsl(var(--hue) 85% 58%);
+}
+.mk {
+  display: block;
+  flex: none;
+  width: calc(var(--cw) * 0.075);
+  height: calc(var(--cw) * 0.075);
+}
+.sn {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  font: 700 calc(var(--cw) * 0.052) / 1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff4dc;
+}
+.sz {
+  writing-mode: vertical-rl;
+  font: 640 calc(var(--cw) * 0.036) / 1 var(--mono);
+  color: rgba(255, 244, 220, 0.62);
+}
+.art {
+  position: absolute;
+  left: 12%;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  background: hsl(var(--hue) 30% 12%);
+}
+.keyart {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.keyart.on {
+  opacity: 1;
+}
+.art::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+    radial-gradient(120% 90% at 50% 40%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.5));
+}
+/* A game without a picture: a sunset over a grid, in its hue. */
+.gen {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    hsl(var(--hue) 70% 16%) 0%,
+    hsl(calc(var(--hue) + 40) 70% 34%) 52%,
+    hsl(calc(var(--hue) + 60) 80% 58%) 62%,
+    #0b0918 62.2%
+  );
+}
+.sun {
+  position: absolute;
+  left: 50%;
+  top: 33%;
+  width: 62%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background:
+    repeating-linear-gradient(180deg, rgba(11, 9, 24, 0) 0 8%, rgba(11, 9, 24, 0.9) 8% 10%),
+    linear-gradient(180deg, #ffe7a3, hsl(calc(var(--hue) + 70) 90% 60%));
+  clip-path: inset(0 0 42% 0);
+}
+.grid {
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  top: 62%;
+  bottom: -10%;
+  transform: perspective(calc(var(--cw) * 0.14)) rotateX(58deg);
+  transform-origin: 50% 0;
+  background:
+    repeating-linear-gradient(90deg, hsl(calc(var(--hue) + 60) 90% 60% / 0.75) 0 2px, transparent 2px 9%),
+    repeating-linear-gradient(0deg, hsl(calc(var(--hue) + 60) 90% 60% / 0.75) 0 2px, transparent 2px 12%);
+}
+.logo {
+  position: absolute;
+  left: 16%;
+  right: 4%;
+  top: 5%;
+  z-index: 3;
+  --fit: 8;
+  font: 700 min(calc(var(--cw) * 0.13), calc(var(--cw) * 1.04 / var(--fit))) / 0.95 var(--mono);
+  text-align: left;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  color: #fff6dc;
+  -webkit-text-stroke: 0.045em hsl(var(--hue) 70% 14%);
+  paint-order: stroke fill;
+  text-shadow:
+    0 0.03em 0 hsl(var(--hue) 80% 52%),
+    0 0.06em 0 hsl(var(--hue) 78% 42%),
+    0 0.09em 0 hsl(var(--hue) 76% 33%),
+    0 0.12em 0 hsl(var(--hue) 72% 24%),
+    0 0.2em 0.2em rgba(0, 0, 0, 0.6);
+}
+.gloss {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    linear-gradient(112deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.16) 42%, rgba(255, 255, 255, 0) 52%) 100%
+      0 / 250% 100% no-repeat,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 30%);
+  transition: background-position 0.6s;
+}
+.slot:focus-within .gloss {
+  background-position:
+    0 0,
+    0 0;
+}

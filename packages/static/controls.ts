@@ -1,0 +1,87 @@
+// The host's controls, as the static player uses them: its display client, /.skalet/controls.js, which opens a session
+// (a space with the built-in rules controls-v1) that phones join by its QR code or its code, running the host's own
+// controller page (/.skalet/controller, the manifest's join page), and the device's own gamepads by local(). A seat is a
+// place: seat 1 is P1. The module is loaded at run time, never bundled; where the host has none (a plain web server),
+// the player plays with the keyboard and the device's own gamepads alone.
+
+/** Control values by id; a control that isn't touched isn't there. */
+export type InputState = Record<string, number>;
+export type Seat = {
+  seat: number;
+  n?: number;
+  local?: string;
+  name: string;
+  kind: 'phone' | 'local';
+  connected: boolean;
+};
+export type Pairing = { link: string; code: string | null };
+type Rumble = { ms: number; strong: number; weak: number };
+
+/** The display client's session, as much of it as the static player uses. */
+export type Display = {
+  readonly pairing: Pairing | null | undefined;
+  readonly seats: readonly Seat[];
+  on(event: 'seats', listener: (seats: readonly Seat[]) => void): unknown;
+  /** null while the display has no session: the host ended one, and the display opens another a moment later. */
+  on(event: 'pairing', listener: (pairing: Pairing | null) => void): unknown;
+  update(): void;
+  pressed(id: string, seat?: number): boolean;
+  pressValue(id: string, seat?: number): number | null;
+  state(seat: number): Readonly<InputState>;
+  layout(layout: object, seat?: number): void;
+  assets(assets: Record<string, string>): void;
+  theme(theme: unknown, texts?: unknown): void;
+  rumble(seat: number, effect: Rumble): void;
+  local(id: string, name: string, on: boolean): void;
+  close(): void;
+};
+
+/** The places the static player shows and games read: P1 to P8. */
+export const SEATS = 8;
+/** The listener phones come by: the manifest's lan listener. */
+const LISTENER = 'play';
+
+// A module of the host's, loaded at run time rather than bundled into the page.
+const load = (path: string) => import(path) as Promise<Record<string, unknown>>;
+
+const fallbackName = { phone: 'Phone', local: 'Gamepad' } as const;
+
+/** The seats as the display lists them, checked: P1 to P8 alone. */
+export function checkedSeats(value: unknown): Seat[] {
+  if (!Array.isArray(value)) return [];
+  const seats: Seat[] = [];
+  for (const item of value as unknown[]) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { seat, n, local, name, kind, connected } = item as Record<string, unknown>;
+    if (typeof seat !== 'number' || !Number.isInteger(seat) || seat < 1 || seat > SEATS) continue;
+    if (kind !== 'phone' && kind !== 'local') continue;
+    if (seats.some((other) => other.seat === seat)) continue;
+    seats.push({
+      seat,
+      ...(typeof n === 'number' ? { n } : {}),
+      ...(typeof local === 'string' ? { local } : {}),
+      name: typeof name === 'string' && name.trim() ? name.trim().slice(0, 40) : fallbackName[kind],
+      kind,
+      connected: connected !== false,
+    });
+  }
+  return seats.sort((a, b) => a.seat - b.seat);
+}
+
+/** Opens a controls session as a display named name: 'none' where the host has no controls (a plain web server), and
+ *  undefined where it has them but opens none now. */
+export async function openControls(name: string): Promise<Display | 'none' | undefined> {
+  let controls: { open?: (options: object) => Promise<Display> } | undefined;
+  try {
+    controls = (await load('/.skalet/controls.js')).controls as typeof controls;
+  } catch {
+    return 'none';
+  }
+  if (typeof controls?.open !== 'function') return 'none';
+  try {
+    return await controls.open({ listener: LISTENER, seats: SEATS, assign: 'auto', name });
+  } catch (reason) {
+    console.warn('Zirbel: the controls opened no session', reason);
+    return undefined;
+  }
+}

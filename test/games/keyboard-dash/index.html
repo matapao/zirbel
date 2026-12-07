@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Keyboard dash</title>
+    <style>
+      body { margin: 0; background: #101820; color: #eef; font: 18px system-ui, sans-serif; overflow: hidden; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      p { position: fixed; left: 1em; top: 0.5em; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <p>Arrows move, Space jumps: on the keyboard, or on any controller through zirbel.json's keys.</p>
+    <canvas id="field" width="960" height="540"></canvas>
+    <script>
+      // A game that reads only the keyboard. Its zirbel.json gives P1's gamepad inputs keyboard codes, so a controller
+      // plays it as the keyboard does.
+      const canvas = document.getElementById('field');
+      const context = canvas.getContext('2d');
+      const held = new Set();
+      const runner = { x: 480, y: 440, vy: 0, jumps: 0 };
+      addEventListener('keydown', (event) => {
+        if (event.code === 'Space' && !held.has('Space') && runner.y >= 440) {
+          runner.vy = -14;
+          runner.jumps += 1;
+        }
+        held.add(event.code);
+      });
+      addEventListener('keyup', (event) => held.delete(event.code));
+      function frame() {
+        if (held.has('ArrowLeft')) runner.x = Math.max(20, runner.x - 6);
+        if (held.has('ArrowRight')) runner.x = Math.min(940, runner.x + 6);
+        runner.vy += 0.8;
+        runner.y = Math.min(440, runner.y + runner.vy);
+        context.fillStyle = '#101820';
+        context.fillRect(0, 0, 960, 540);
+        context.fillStyle = '#46c06a';
+        context.fillRect(0, 460, 960, 80);
+        context.fillStyle = '#f2c33a';
+        context.fillRect(runner.x - 20, runner.y - 20, 40, 40);
+        document.body.dataset.status = JSON.stringify({ x: runner.x, jumps: runner.jumps });
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

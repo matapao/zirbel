@@ -5,11 +5,12 @@
       "entry": [
         "packages/server/cli.ts",
         "packages/web/{workspace,player,game-sdk,lobby,tv,pad}.ts",
+        "packages/static/app.ts",
         "test/*.{ts,mjs}"
       ],
-      "ignore": ["deps/**"],
+      "ignore": ["deps/**", "test/games/**"],
       "project": ["packages/**/*.ts", "scripts/**/*.mjs", "test/**/*.{ts,mjs}"],
-      "ignoreDependencies": ["@openai/codex-sdk", "three"],
+      "ignoreDependencies": ["@openai/codex-sdk"],
       "ignoreBinaries": ["go", "ruff", "rundll32.exe", "xdg-open"]
     }
   }

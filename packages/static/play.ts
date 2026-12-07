@@ -1,0 +1,231 @@
+// A game playing on the static player: its sandboxed frame (game-load.ts builds its document), the port its SDK opens to
+// this page, and what goes over it. To the frame: its places (zirbel.seats: the controls' phones and this device's own
+// gamepads, P1 to P8 as places 0 to 7), each phone's input (zirbel.input), the files it asks for (zirbel.file), and a
+// game sharing state's room (zirbel.room). From the frame: what it asks of its controllers (zirbel.controls: layouts,
+// pictures, theme, rumble, checked here as the host's controls take them), a gamepad's rumble, its state, its errors,
+// and Escape that it left alone (zirbel.leave), which goes back to the library. A net game's space is shared with the
+// frame (multiplayer.ts).
+import { MAX_PLACES } from '../sdk/controls.ts';
+import type { Display, Seat } from './controls.ts';
+import { fileAnswer, loadGame, type CatalogGame, type Place } from './game-load.ts';
+import { gameSession } from './multiplayer.ts';
+import type { SeatInput } from './seat-input.ts';
+
+type Context = {
+  game: CatalogGame;
+  place: Place;
+  sdk: string;
+  display: () => Display | undefined;
+  /** The seats now, and the browser's gamepad at a local one. */
+  seats: () => readonly Seat[];
+  gamepadOf: (seat: Seat) => { index: number; id: string } | undefined;
+  /** A layout the game set, whose controls' taps count from now on. */
+  learn: (layout: unknown) => void;
+  say: (text: string) => void;
+  /** The game asks to go back to the library: Escape, which the game left alone. */
+  leave: () => void;
+};
+
+const NAME = /^[a-z][A-Za-z0-9]{0,31}$/;
+const ASSET_KEY = /^[A-Za-z0-9_.-]{1,40}$/;
+const LAYOUT_BYTES = 8192;
+const IMAGE = /\.(?:png|jpe?g|webp|gif|avif|svg)$/i;
+const ASSET_BYTES = 128 * 1024;
+const record = (value: unknown) =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+const unit = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+const isPlace = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < MAX_PLACES;
+
+/** Names to strings, as the controls' theme takes them: at most `most`, each name a word and each text short. */
+function named(value: unknown, most: number) {
+  const entries = Object.entries(record(value) ?? {}).filter(
+    (entry): entry is [string, string] => NAME.test(entry[0]) && typeof entry[1] === 'string' && entry[1].length <= 200,
+  );
+  return entries.length <= most ? Object.fromEntries(entries) : undefined;
+}
+
+/** A random key for one document of the frame. */
+const randomKey = () =>
+  [...crypto.getRandomValues(new Uint8Array(12))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+
+/** Opens the game in a frame inside view. */
+export async function playGame(view: HTMLElement, context: Context) {
+  const { game, place } = context;
+  const key = randomKey();
+  const frame = document.createElement('iframe');
+  frame.className = 'game-frame';
+  frame.title = game.title;
+  frame.sandbox.add('allow-scripts', 'allow-pointer-lock');
+  frame.allow = 'gamepad; fullscreen';
+  frame.referrerPolicy = 'no-referrer';
+  let port: MessagePort | undefined;
+  let closed = false;
+  let themed = false;
+  const post = (type: string, value: unknown, transfer: Transferable[] = []) =>
+    port?.postMessage({ type, value }, transfer);
+  const call = (what: (display: Display) => void) => {
+    const display = context.display();
+    if (!display) return;
+    try {
+      what(display);
+    } catch (reason) {
+      console.warn('Zirbel: the controls refused that', reason);
+    }
+  };
+
+  const session =
+    game.net || game.shared
+      ? await gameSession(game, { name: 'TV', room: (room) => post('zirbel.room', room) }).catch(() => undefined)
+      : undefined;
+
+  /** The places as the frame hears of them. */
+  function places() {
+    return context.seats().flatMap((seat) => {
+      const placeOf = seat.seat - 1;
+      if (seat.kind === 'phone') return [{ place: placeOf, name: seat.name, kind: 'phone', connected: seat.connected }];
+      const pad = context.gamepadOf(seat);
+      return pad ? [{ place: placeOf, name: seat.name, kind: 'local', connected: true, ...pad }] : [];
+    });
+  }
+  const seatAt = (at: number) => context.seats().find((seat) => seat.seat === at + 1);
+  // zirbel.controls.rumble goes to the host's controls for any seat (the display rumbles this device's gamepads itself).
+  // A browser gamepad's rumble in the frame (zirbel.rumble) comes here for phones only: a gamepad of this device is the
+  // frame's own, which rumbles it.
+  const phoneAt = (at: number) => seatAt(at)?.kind === 'phone';
+
+  /** A picture for the controllers: a data:image/ URL as it is, or one of the game's own pictures by its relative path,
+   *  as its path on this app's origin, where the controller page reads it. */
+  function picture(value: string) {
+    if (value.startsWith('data:image/')) return value;
+    let url: URL;
+    try {
+      url = new URL(value, place.base);
+    } catch {
+      return undefined;
+    }
+    if (!url.href.startsWith(place.base) || url.search || url.hash) return undefined;
+    const path = url.href.slice(place.base.length);
+    return IMAGE.test(path) && Object.prototype.hasOwnProperty.call(game.files, path) ? url.pathname : undefined;
+  }
+
+  function fromControls(value: unknown) {
+    const message = record(value);
+    if (!message) return;
+    if (message.op === 'layout') {
+      const layout = record(message.layout);
+      if (!layout || JSON.stringify(layout).length > LAYOUT_BYTES) return;
+      const at = message.place;
+      if (at !== undefined && !isPlace(at)) return;
+      context.learn(layout);
+      call((display) => display.layout(layout, at === undefined ? undefined : at + 1));
+    } else if (message.op === 'assets') {
+      const entries = Object.entries(record(message.assets) ?? {}).flatMap(([name, value]) => {
+        const url = ASSET_KEY.test(name) && typeof value === 'string' ? picture(value) : undefined;
+        return url === undefined ? [] : [[name, url] as const];
+      });
+      const size = entries.reduce((total, [name, url]) => total + name.length + url.length, 0);
+      if (entries.length && entries.length <= 32 && size <= ASSET_BYTES)
+        call((display) => display.assets(Object.fromEntries(entries)));
+    } else if (message.op === 'theme') {
+      const theme = named(message.theme, 16);
+      const texts = message.texts === undefined ? undefined : named(message.texts, 32);
+      if (!theme || (message.texts !== undefined && !texts)) return;
+      themed = true;
+      call((display) => display.theme(theme, texts));
+    } else if (message.op === 'rumble' && isPlace(message.place) && seatAt(message.place)) {
+      const at = message.place;
+      const ms =
+        typeof message.ms === 'number' && Number.isFinite(message.ms) ? Math.min(5000, Math.max(0, message.ms)) : 0;
+      call((display) => display.rumble(at + 1, { ms, strong: unit(message.strong), weak: unit(message.weak) }));
+    }
+  }
+
+  function receive(data: unknown) {
+    const { type, value } = record(data) ?? {};
+    const message = record(value);
+    if (type === 'zirbel.file' && message && typeof message.id === 'number') {
+      const id = message.id;
+      fileAnswer(game, place, message.kind, message.path).then(
+        ({ bytes, type: kind }) => {
+          const copy = bytes.slice().buffer;
+          post('zirbel.file', { id, bytes: copy, type: kind }, [copy]);
+        },
+        (reason: unknown) => post('zirbel.file', { id, error: String((reason as Error)?.message ?? reason) }),
+      );
+    } else if (type === 'zirbel.controls') fromControls(value);
+    else if (type === 'zirbel.rumble' && message && isPlace(message.slot) && phoneAt(message.slot)) {
+      const at = message.slot;
+      const ms = typeof message.duration === 'number' ? Math.min(5000, Math.max(0, message.duration)) : 0;
+      call((display) => display.rumble(at + 1, { ms, strong: unit(message.strong), weak: unit(message.weak) }));
+    } else if (type === 'zirbel.leave') context.leave();
+    else if (type === 'zirbel.error' && typeof value === 'string') context.say(value.slice(0, 500));
+    else if (type === 'zirbel.state') session?.send(value);
+  }
+
+  // The frame's SDK opens its port with this document's key; the frame's origin is the sandbox's opaque 'null'.
+  // nosemgrep: javascript.browser.security.insufficient-postmessage-origin-validation.insufficient-postmessage-origin-validation -- checked below
+  const ready = (event: MessageEvent) => {
+    const data = record(event.data);
+    const next = event.ports[0];
+    if (event.source !== frame.contentWindow || event.origin !== 'null' || !next) return;
+    if (data?.type !== 'zirbel.ready' || data.documentKey !== key) return;
+    port?.close();
+    port = next;
+    next.onmessage = ({ data: message }) => {
+      if (port === next) receive(message);
+    };
+    post('zirbel.seats', places());
+    session?.room();
+  };
+  window.addEventListener('message', ready);
+
+  const net = new Map<string, string>();
+  if (game.net)
+    await Promise.all(
+      ['/.skalet/net.js', '/.skalet/spaces.js'].map(async (path) => {
+        try {
+          net.set(place.origin + path, new TextDecoder().decode(await place.read(place.origin + path)));
+        } catch {
+          // no host modules here: the game plays alone, as its import fails
+        }
+      }),
+    );
+  const built = await loadGame(game, place, context.sdk, key, net);
+  if (!closed) {
+    frame.srcdoc = built.html;
+    view.prepend(frame);
+    session?.bridge(frame);
+  }
+
+  return {
+    frame,
+    invite: session?.invite,
+    /** The seats changed: the frame hears of its places. */
+    seatsChanged() {
+      post('zirbel.seats', places());
+    },
+    /** Each phone's input, as the page read it this frame. */
+    input(list: SeatInput[]) {
+      post(
+        'zirbel.input',
+        list.filter((item) => item.place < MAX_PLACES),
+      );
+    },
+    /** Ends the game: its port, its space, its frame, and the layouts it set on the controllers. */
+    close(layout: object) {
+      closed = true;
+      window.removeEventListener('message', ready);
+      port?.close();
+      port = undefined;
+      session?.end();
+      frame.remove();
+      // A layout for every seat replaces each seat's own.
+      call((display) => {
+        display.layout(layout);
+        if (themed) display.theme({}, {});
+      });
+    },
+  };
+}

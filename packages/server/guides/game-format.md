@@ -45,7 +45,7 @@ A game without files sets them in `propose`'s `writeGame` (`maxPlayers`, `net`).
 
 ## zirbel.json
 
-`zirbel.json` beside `index.html` describes the game, as it did for the earlier Zirbel. Zirbel reads `players.max`, a net game's `multiplayer.adapter` (`zirbel://guide/multiplayer`) and `controls` (below) from it, and nothing else:
+`zirbel.json` beside `index.html` describes the game, as it did for the earlier Zirbel. Zirbel reads `players.max`, a net game's `multiplayer.adapter` (`zirbel://guide/multiplayer`) and `controls` (below) from it, and the static player its `title` and `cover` too (On the static player, below):
 
 ```json
 { "players": { "min": 1, "max": 8 } }
@@ -109,3 +109,47 @@ The SDK the host puts in every game's page, before the game's own scripts:
 - `zirbel.onRoom(listener)`: calls `listener({ self, seats, states })` now, if the room is known, and whenever it changes, also after a reconnect. `self` and each of `seats` are `{ id, name, role, connected }`, `role` being `player` or `spectator`; `states` holds each seat's last state by its id. It returns a function that removes the listener.
 
 Errors the page doesn't catch, and rejected promises nobody handles, go to the page around the frame: in the editor, the owner sees them.
+
+## On the static player
+
+Zirbel's player also comes as a static app of Skalet (`pnpm package:skalet`): a library of built games, each a folder `games/<id>/` with its `index.html`, its files and its `zirbel.json` (a game sharing state says `{ "maxPlayers": 2 }` to 4 in `.zirbel/game.json`), played full screen on a TV or a laptop, with phones (Skalet's controls) and the device's own gamepads as controllers.
+
+The library shows each game as the front of a box: a spine with its title, its cover and its title lettered over the cover's top. The cover is `cover.webp`, `cover.png` or `cover.jpg` beside `index.html` (the first of these the folder has), a portrait picture of about 1:2, such as 800×1600; keep its top fifth plain for the title. `zirbel.json` may say more:
+
+```json
+{ "title": "Kattene Hopper", "cover": { "hue": 205, "focus": [0.5, 0.62] } }
+```
+
+`title` (1 to 80 characters) names the game in the library, before its page's `<title>`. `cover.hue` (0 to 360) colours the spine's edge, the lettering's shadow and the glow of the box in focus; without it, the hue comes from the game's id. `cover.focus` (`[x, y]`, each from 0 to 1, from the top left) is the point of the picture kept in view where the box crops it; without it, the middle. A game without a cover gets a sunset over a grid in its hue. A `title` or `cover` that isn't right fails the build.
+
+In a game, a controller's Home and the keyboard's Escape go back to the library: Escape only when the game leaves it alone, so a game that uses Escape itself calls `event.preventDefault()` on it.
+
+There the page builds the game's frame itself, and the frame has no network at all: a sandboxed `srcdoc` frame (`allow-scripts allow-pointer-lock`) with an opaque origin, and this policy, where `<folder>` is the game's folder, `<origin>/games/<id>/`:
+
+```
+default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:; style-src 'unsafe-inline' data:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src data: blob:; worker-src blob:; frame-src 'none'; form-action 'none'; base-uri <folder>
+```
+
+The document's `<base>` is the game's folder, so relative addresses, `document.baseURI` and `import.meta.url` read as they do on a host, and the page hands the files over:
+
+- Every `.js` and `.mjs` file of the game, and the three.js modules and addons it imports, are in the import map, each a `data:` URL with its specifiers made absolute: `import … from '…'`, `export … from '…'`, `import '…'` and `import('…')` with a literal. An `import()` of a computed address works only for a module the map holds.
+- What `index.html` names as it is parsed is in the document: scripts, stylesheets as `<style>` with their `url()`s and `@import`s as `data:` URLs (fonts too), pictures, sources, posters and inline styles. `modulepreload` and `preload` links go, as the modules are there already.
+- The rest comes as the game asks for it: `fetch`, an asynchronous `XMLHttpRequest`, an element's `src`, `href` or `poster` (as a property or by `setAttribute`), `new Audio(src)` and `new Worker(url)`, for an address in the game's folder or the runtime's `three/addons/…` (the loaders' decoders). An element keeps the address it was given and loads a `blob:` URL of the file; a stylesheet a game adds as it runs gets its `url()`s inlined.
+
+The frame can't read a file with a synchronous `XMLHttpRequest`, a font by `new FontFace(name, 'url(…)')` (name it in a stylesheet), or a module a worker imports (a worker is one module, with no import map); a `<base>` of the game's own goes. A net game imports `/.skalet/net.js`, which the page puts in its map, and joins with `via: 'parent'`; a game sharing state plays with `zirbel.send` and `zirbel.onRoom` over Skalet's `shared-state-v1`. The player's address takes `?game=<id>` to open a game, and another screen joins a session of a game for several screens by the QR code it shows in a corner as the game starts.
+
+## zirbel.controls
+
+On the static player, `window.zirbel.controls` reads the controllers by their controls, and sets what phones show. Places count from 0: place 0 is P1, the gamepad at index 0, as `zirbel.place` counts them. On the other hosts it is there with no places.
+
+- `places`: the places held now, `[{ place, name, kind, connected }]`, `kind` being `phone` or `local` (a gamepad of the device); `on('places', listener)` calls the listener with them whenever they change, and returns a function that removes it.
+- `update()`, once a frame, before reading. Then, for a control's id (`a`, `dpad.x`, `ls.y`, or a layout's own, such as a slider's `speed`) at a place, or at any place where none is given:
+  - `pressed(id, place?)`: pressed since the update before, a tap shorter than a frame too; `pressValue(id, place?)`: its value as it was pressed, or `null`;
+  - `active(id, place?)`: held now; `value(id, place?)`: its value now, or `null` where it isn't held (a slider's from 0 to 1); `axis(id, place?)`: -1 to 1, summed over the places where none is given;
+  - `state(place)`: every control held at the place, by id; `consume(id)`: the control counts for nothing until every controller lets go of it.
+- `layout(layout, place?)`: what phones show, at every place or at one: compact JSON up to 8 KB, with lists of controls in `top`, `left`, `center` and `right` (`{ type: 'button', id, label?, icon?, size?: 's' | 'm' | 'l', color? }`, `{ type: 'dpad', id, axes: 'x' | 'y' | 'xy' }`, `{ type: 'slider', id, axis?, label?, knob? }`, `{ type: 'stick', id }`), and `title`, `titleColor`, `text` and `image`. As a game starts, phones show the standard gamepad; as it ends, a remote again.
+- `assets(pictures)`: the pictures layouts name (`image`, a slider's `knob`) by key (`A-Z a-z 0-9 _ . -`, up to 40): `data:image/` URLs, or the game's own pictures by relative path. Up to 32, and 128 KB of data URLs.
+- `theme(colors, texts?)`: the controller page's colours (`ink`, `accent`, `accentText`, `surface`, `pressed`, `background`, `good`, `wait`, `bad`) and its texts, by name (a letter, then letters and digits, up to 32), up to 16 colours and 32 texts of 200 characters.
+- `rumble(place, { ms, strong, weak })`: vibrates the controller at the place, up to 5000 ms, each strength 0 to 1.
+
+A phone at a place is also a standard gamepad at that index of `navigator.getGamepads()`, and presses the keys of `zirbel.json`'s `controls` in a keyboard-only game; a gamepad of the device takes a place as it is first pressed, and is the browser's own gamepad in the frame.
