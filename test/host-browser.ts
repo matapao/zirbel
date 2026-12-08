@@ -62,123 +62,106 @@ for (const host of hosts) {
 }
 
 // The lobby on a phone-sized page: one person starts a session of the game the owner offers (lobby.json, as the editor
-// keeps it) and reads its code out, or shows its QR code; another types it in, in lower case with a dash, and both play
-// in one room. A phone that scans the QR code finds the code filled in. A lobby opened with ?net= (a simulated network,
-// for testing) carries it on the player links it goes to.
+// keeps it) and shows its QR code, whose link, the lobby with the session's code, joins another phone to it at once, and
+// both play in one room. No page shows the code or asks for one. A lobby opened with ?net= (a simulated network, for
+// testing) carries it on the player links it goes to.
 for (const host of hosts) {
-  test(host.name + ' host: one browser starts a session in the lobby and another joins it with its code', async (t) => {
-    const root = tempDir(t, 'zirbel-host-lobby-');
-    const projects = new Projects(join(root, 'source'));
-    const release = new Releases(projects, 'dist/web').package(
-      projects.createGame('Lobby game', { html: game, maxPlayers: 2 }).id,
-      'main',
-      rights,
-      false,
-    );
-    const file = join(root, 'release.json');
-    writeFileSync(file, JSON.stringify(release));
-    mkdirSync(join(root, 'data'));
-    writeFileSync(
-      join(root, 'data', 'lobby.json'),
-      JSON.stringify({ version: 1, offered: [release.manifest.releaseId] }),
-    );
-    const player = await launch(
-      t,
-      host.command,
-      ['--host-only', '--player-port', '0', '--data', join(root, 'data'), '--import', file],
-      (line) => (typeof line.player === 'string' ? line.player : undefined),
-    ).ready;
+  test(
+    host.name + ' host: one browser starts a session in the lobby and another joins it by its QR code',
+    async (t) => {
+      const root = tempDir(t, 'zirbel-host-lobby-');
+      const projects = new Projects(join(root, 'source'));
+      const release = new Releases(projects, 'dist/web').package(
+        projects.createGame('Lobby game', { html: game, maxPlayers: 2 }).id,
+        'main',
+        rights,
+        false,
+      );
+      const file = join(root, 'release.json');
+      writeFileSync(file, JSON.stringify(release));
+      mkdirSync(join(root, 'data'));
+      writeFileSync(
+        join(root, 'data', 'lobby.json'),
+        JSON.stringify({ version: 1, offered: [release.manifest.releaseId] }),
+      );
+      const player = await launch(
+        t,
+        host.command,
+        ['--host-only', '--player-port', '0', '--data', join(root, 'data'), '--import', file],
+        (line) => (typeof line.player === 'string' ? line.player : undefined),
+      ).ready;
 
-    const browser = await chromium.launch();
-    t.after(() => browser.close());
-    const [first, second] = (await Promise.all(
-      [1, 2].map(async () =>
-        (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage(),
-      ),
-    )) as [Page, Page];
-    const failures: string[] = [];
-    for (const page of [first, second]) {
-      page.on('pageerror', (error) => failures.push(error.message));
-      page.on('console', (message) => {
-        if (/Content Security Policy|Refused to/.test(message.text())) failures.push(message.text());
-      });
-    }
-    await first.goto(player + '/?net=stats');
-    await first.getByLabel('Your name').fill('Ada');
-    await first.getByRole('button', { name: 'Play Lobby game' }).click();
-    await first.getByRole('heading', { name: 'Your session is ready' }).waitFor();
-    const code = (await first.locator('#code').textContent()) ?? '';
-    assert.match(code, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
-    // Its QR code, drawn in the page, and the link under it: the lobby with the session's code.
-    const qr = first.getByRole('img', { name: 'QR code that joins this session' });
-    await qr.waitFor();
-    assert.match((await qr.getAttribute('src')) ?? '', /^data:image\/svg\+xml,/);
-    assert.ok((await qr.boundingBox())!.width >= 200);
-    const invitation = (await first.locator('#session-link').getAttribute('href')) ?? '';
-    assert.deepEqual(
-      [invitation, await first.locator('#session-link').textContent()],
-      [player + '/?code=' + code, invitation],
-    );
-    assert.deepEqual(await accessibility(first), []);
-    assert.match(
-      (await first.getByRole('link', { name: 'Go in' }).getAttribute('href')) ?? '',
-      /\/join\/[^?#]+\?net=stats#seat=/,
-    );
-    await first.getByRole('link', { name: 'Go in' }).click();
+      const browser = await chromium.launch();
+      t.after(() => browser.close());
+      const [first, second] = (await Promise.all(
+        [1, 2].map(async () =>
+          (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage(),
+        ),
+      )) as [Page, Page];
+      const failures: string[] = [];
+      for (const page of [first, second]) {
+        page.on('pageerror', (error) => failures.push(error.message));
+        page.on('console', (message) => {
+          if (/Content Security Policy|Refused to/.test(message.text())) failures.push(message.text());
+        });
+      }
+      await first.goto(player + '/?net=stats');
+      // No panel to join by a code, to name oneself or to list the sessions.
+      assert.deepEqual(
+        await Promise.all(['textbox', 'list'].map((role) => first.getByRole(role as 'textbox' | 'list').count())),
+        [0, 1],
+      );
+      await first.getByRole('button', { name: 'Play Lobby game' }).click();
+      await first.getByRole('heading', { name: 'Your session is ready' }).waitFor();
+      // Its QR code, drawn in the page, and the link under it: the lobby with the session's code, which no text shows.
+      const qr = first.getByRole('img', { name: 'QR code that joins this session' });
+      await qr.waitFor();
+      assert.match((await qr.getAttribute('src')) ?? '', /^data:image\/svg\+xml,/);
+      assert.ok((await qr.boundingBox())!.width >= 200);
+      const invitation = (await first.locator('#session-link').getAttribute('href')) ?? '';
+      const code = new URL(invitation).searchParams.get('code') ?? '';
+      assert.match(code, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
+      assert.deepEqual(
+        [invitation, await first.locator('#session-link').textContent()],
+        [player + '/?code=' + code, 'Link to this session'],
+      );
+      assert.equal((await first.locator('#started').textContent())?.includes(code), false);
+      assert.deepEqual(await accessibility(first), []);
+      assert.match(
+        (await first.getByRole('link', { name: 'Go in' }).getAttribute('href')) ?? '',
+        /\/join\/[^?#]+\?net=stats#seat=/,
+      );
+      await first.getByRole('link', { name: 'Go in' }).click();
 
-    // A phone that scans it opens the lobby with the code filled in, at the name; and invites others to the lobby.
-    const scanned = await (
-      await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
-    ).newPage();
-    scanned.on('pageerror', (error) => failures.push(error.message));
-    scanned.on('console', (message) => {
-      if (/Content Security Policy|Refused to/.test(message.text())) failures.push(message.text());
-    });
-    await scanned.goto(invitation);
-    assert.equal(await scanned.getByLabel('Session code').inputValue(), code);
-    assert.equal(await scanned.evaluate(() => document.activeElement?.id), 'name');
-    const invite = scanned.getByRole('button', { name: 'Invite others' });
-    await invite.click();
-    await scanned.getByRole('img', { name: 'QR code that opens this lobby' }).waitFor();
-    assert.deepEqual(
-      [await invite.getAttribute('aria-expanded'), await scanned.locator('#lobby-link').textContent()],
-      ['true', player + '/'],
-    );
-    assert.deepEqual(await accessibility(scanned), []);
-    await invite.click();
-    assert.equal(await scanned.locator('#invite').isHidden(), true);
+      // A phone that scans it joins at once, here with a simulated network of its own on the link.
+      await second.goto(invitation + '&net=lag:20');
+      for (const page of [first, second])
+        await page.frameLocator('iframe').locator('#out').filter({ hasText: '2 players' }).waitFor({ timeout: 15_000 });
+      assert.match(second.url(), /\/join\/[^?#]+\?net=lag%3A20#/);
+      assert.equal(await second.locator('#badge').textContent(), '');
+      // The game alone, filling the page; the browser's Back leaves it for the lobby in one step, without the code.
+      assert.equal(await second.locator('header').count(), 0);
+      assert.deepEqual(
+        await second.locator('iframe.authored-game').evaluate((frame) => {
+          const box = frame.getBoundingClientRect();
+          return [box.top, box.height === innerHeight, box.width === innerWidth];
+        }),
+        [0, true, true],
+      );
+      await second.goBack();
+      await second.waitForURL(player + '/?net=lag:20');
+      await second.getByRole('button', { name: 'Play Lobby game' }).waitFor();
+      assert.deepEqual(await accessibility(second), []);
 
-    await second.goto(player + '/?net=lag:20');
-    await second.locator('#sessions li').filter({ hasText: 'Lobby game' }).waitFor();
-    assert.equal(
-      await second
-        .locator('main')
-        .textContent()
-        .then((text) => text?.includes(code)),
-      false,
-    );
-    assert.deepEqual(await accessibility(second), []);
-    await second.getByLabel('Your name').fill('Bo');
-    await second.getByLabel('Session code').fill(code.toLowerCase().slice(0, 2) + '-' + code.toLowerCase().slice(2));
-    await second.getByRole('button', { name: 'Join', exact: true }).click();
-    for (const page of [first, second])
-      await page.frameLocator('iframe').locator('#out').filter({ hasText: '2 players' }).waitFor({ timeout: 15_000 });
-    assert.equal(await second.locator('#badge').textContent(), 'Code ' + code);
-    assert.match(second.url(), /\/join\/[^?#]+\?net=lag%3A20#/);
-    // The game alone, filling the page; the browser's Back leaves it for the lobby in one step.
-    assert.equal(await second.locator('header').count(), 0);
-    assert.deepEqual(
-      await second.locator('iframe.authored-game').evaluate((frame) => {
-        const box = frame.getBoundingClientRect();
-        return [box.top, box.height === innerHeight, box.width === innerWidth];
-      }),
-      [0, true, true],
-    );
-    await second.goBack();
-    await second.waitForURL(player + '/?net=lag:20');
-    await second.locator('#sessions li').filter({ hasText: 'Lobby game' }).waitFor();
-    assert.deepEqual(failures, []);
-  });
+      // A link to a session that ended says so, in the lobby.
+      const late = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+      late.on('pageerror', (error) => failures.push(error.message));
+      await late.goto(player + '/?code=' + (code === 'ZZZZ' ? 'YYYY' : 'ZZZZ'));
+      await late.getByRole('alert').filter({ hasText: 'No session is open at this link.' }).waitFor();
+      assert.ok(await late.getByRole('button', { name: 'Play Lobby game' }).isVisible());
+      assert.deepEqual(failures, []);
+    },
+  );
 }
 
 // The lobby's games are cartridges with their covers: one chosen plays on this device at once, without a name, as a

@@ -14,8 +14,6 @@ export type Room = {
   qr: string | null;
   lan: boolean;
   status: string;
-  /** A session's code, which players join it by in the lobby. */
-  code?: string;
 };
 
 /** The releases the lobby offers, by id. */
@@ -288,11 +286,6 @@ export function roomCard(room: Room, refresh: () => Promise<void>) {
     el('strong', (room.development ? 'Development room' : 'Release room') + ' · ' + room.status),
     el('small', 'Revision ' + room.manifest.sourceRevision.slice(0, 8)),
   );
-  if (room.code) {
-    const code = el('p', undefined, 'room-code');
-    code.append(el('span', 'Code in the lobby'), el('strong', room.code));
-    card.append(code);
-  }
   card.append(invite);
   const controls = el('div', undefined, 'row');
   controls.append(

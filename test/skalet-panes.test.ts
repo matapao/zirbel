@@ -11,6 +11,7 @@ import { readCatalog } from '../packages/static/catalog.ts';
 import { seatPairing } from '../packages/static/controls.ts';
 import { frameDocument } from '../packages/static/frame-document.ts';
 import { paneGrid, type Grid } from '../packages/static/pane-grid.ts';
+import { linkKeys, playLink } from '../packages/static/space-link.ts';
 
 /** A grid as rows of text: each cell as [column, row, columns, rows]. */
 const cells = (grid: Grid) => [grid.columns, grid.rows, grid.cells.map((c) => [c.column, c.row, c.columns, c.rows])];
@@ -179,9 +180,17 @@ test('the catalog carries a game’s screen and whether it plays in a split scre
   assert.match(frameDocument({ ...input, sound: 'on' }).html, /data-key="k1" data-sound="on">/);
 });
 
-test("a pane's pairing asks for its seat: the host's own, else the link with skalet.seat", () => {
+test("a pane's pairing asks for its seat: the host's own, else the link with the seat in the link's own keys", () => {
   const pairing = { link: 'http://tv.test/.skalet/controller#skalet.space=0123456789ab&skalet.invite=x', code: 'K7Q2' };
   assert.deepEqual(seatPairing({ pairing }, 3), { link: pairing.link + '&skalet.seat=3', code: 'K7Q2' });
+  // A controller page reads one form of keys per link: the seat goes in the form the space's key has.
+  for (const keys of ['', 'join.']) {
+    const link = 'http://tv.test/pad#' + keys + 'space=0123456789ab&' + keys + 'invite=x';
+    assert.deepEqual(seatPairing({ pairing: { link, code: null } }, 4), {
+      link: link + '&' + keys + 'seat=4',
+      code: null,
+    });
+  }
   assert.deepEqual(seatPairing({ pairing: { link: 'http://tv.test/c', code: null } }, 2), {
     link: 'http://tv.test/c#skalet.seat=2',
     code: null,
@@ -189,4 +198,23 @@ test("a pane's pairing asks for its seat: the host's own, else the link with ska
   assert.equal(seatPairing({ pairing: null }, 2), null);
   const own = { link: 'http://tv.test/own', code: 'ABCD' };
   assert.deepEqual(seatPairing({ pairing, pairingFor: (seat) => (seat === 2 ? own : null) }, 2), own);
+});
+
+test("a net game's link for other screens: the host's pageLink to ?game=<id>, else skalet.space=…", () => {
+  const opened = 'https://play.test/pad#space=0123456789ab&invite=i1';
+  const asked: string[][] = [];
+  const pageLink = (link: string, path: string) => (
+    asked.push([link, path]),
+    'https://play.test' + path + '#join.space=x'
+  );
+  assert.equal(playLink(opened, 'derby 2', { pageLink }), 'https://play.test/?game=derby%202#join.space=x');
+  assert.deepEqual(asked, [[opened, '/?game=derby%202']]);
+  // A host without pageLink reads skalet.space=… in a link given to join, whichever form its link had.
+  for (const keys of ['', 'join.', 'skalet.'])
+    assert.equal(
+      playLink('https://play.test/pad#' + keys + 'space=0123456789ab&' + keys + 'invite=i1&level=2', 'derby'),
+      'https://play.test/?game=derby#skalet.space=0123456789ab&skalet.invite=i1',
+    );
+  assert.equal(linkKeys('https://play.test/#space=0123456789ab&join.space=ba9876543210')?.keys, '');
+  assert.equal(linkKeys('https://play.test/#level=2'), undefined);
 });

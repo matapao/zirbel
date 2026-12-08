@@ -8,8 +8,6 @@ export type RoomInfo = {
   gameUrl?: string;
   registerObjects?: boolean;
   seats: SeatInfo[];
-  /** A session's code, which others join it by from the lobby. */
-  code?: string;
 };
 
 export class RoomClient {

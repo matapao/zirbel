@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/http"
-	"slices"
 	"sync"
 	"time"
 )
@@ -243,20 +242,6 @@ func (rs *Rooms) Session(code, access string) *Room {
 		}
 	}
 	return nil
-}
-
-// Sessions are the open sessions with a code on the listener for access,
-// newest first.
-func (rs *Rooms) Sessions(access string) []*Room {
-	list := []*Room{}
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	for _, id := range slices.Backward(rs.order) {
-		if room := rs.rooms[id]; room != nil && room.Code != "" && room.Access == access {
-			list = append(list, room)
-		}
-	}
-	return list
 }
 
 // SpaceRoom is the room a space is of, on the listener for access: for a link

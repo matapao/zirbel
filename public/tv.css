@@ -151,33 +151,6 @@ button:focus {
   grid-gap: 0.8em;
   margin-top: 1em;
 }
-.slots {
-  display: grid;
-  grid-template-columns: repeat(4, 1.6em);
-  grid-gap: 0.35em;
-  font-size: 2.6em;
-  font-weight: 800;
-  margin: 0.3em 0 0.6em;
-}
-.slots span {
-  display: block;
-  height: 1.35em;
-  line-height: 1.35em;
-  text-align: center;
-  border-bottom: 0.08em solid var(--accent);
-  color: var(--accent);
-}
-.letters {
-  display: grid;
-  grid-template-columns: repeat(8, 3.1em);
-  grid-gap: 0.5em;
-}
-.letters button {
-  height: 2.6em;
-  font-size: 1.1em;
-  font-weight: 700;
-  padding: 0;
-}
 .invite {
   display: grid;
   grid-template-columns: auto auto;

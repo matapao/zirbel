@@ -7,7 +7,9 @@
 // too), invitation or resume, a member hands its own place over (space.handover) and proves who it is (space.proof),
 // and the member goes when its socket closes. GET /.skalet/echo, the fake's alone, answers with the request as the
 // proxy passed it on. FAKE_SPACES_TAKEN=<n> refuses the first n codes chosen for a space as another space's;
-// FAKE_SPACES_STATUS=<file> gets each app.status taken, its params a line.
+// FAKE_SPACES_STATUS=<file> gets each app.status taken, its params a line; FAKE_SPACES_LINKS=join or plain forms its
+// links with join.space=… (as Skalet's to an app's own page now) or space=… (its own controller page's), not
+// skalet.space=….
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer as http } from 'node:http';
@@ -71,7 +73,11 @@ const WORDS = {
 };
 const failure = (code, message) => ({ code: WORDS[code], message, data: { code } });
 const invalid = (message) => ({ error: { code: -32602, message } });
-const ticketLink = (base, space, ticket) => base + '#skalet.space=' + space.id + '&skalet.ticket=' + ticket;
+/** The keys of the links it forms. */
+const KEYS = { join: 'join.', plain: '' }[process.env.FAKE_SPACES_LINKS ?? ''] ?? 'skalet.';
+const spaceLink = (base, space, name, value) =>
+  base + '#' + KEYS + 'space=' + space.id + '&' + KEYS + name + '=' + value;
+const ticketLink = (base, space, ticket) => spaceLink(base, space, 'ticket', ticket);
 const counted = (space, role) =>
   [...space.members.values()].filter((m) => m.role === role).length +
   [...space.tickets.values()].filter((t) => !t.member && t.role === role).length;
@@ -136,7 +142,7 @@ function call(method, params) {
       return {
         result: {
           space: id,
-          link: join_(params.listener) + '#skalet.space=' + id + '&skalet.invite=' + opened.invite,
+          link: spaceLink(join_(params.listener), opened, 'invite', opened.invite),
           ...(code ? { code } : {}),
         },
       };

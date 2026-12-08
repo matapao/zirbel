@@ -105,11 +105,11 @@ test('the owner offers one release per game, kept in lobby.json', (t) => {
   }
 });
 
-test('the lobby lists offered games by title and its listener’s sessions newest first, without codes', async (t) => {
+test('the lobby lists offered games by title, and nothing of its sessions', async (t) => {
   const { lobby, rooms, games } = lobbyFor(t);
   for (const game of [games.tiles, games.shared, games.alone]) lobby.offer(game.releaseId, true);
   const hue = (game: { gameId: string }) => hueOf(game.gameId);
-  assert.deepEqual(lobby.state('lan').games, [
+  assert.deepEqual(lobby.state().games, [
     {
       release: games.alone.releaseId,
       title: 'Alone',
@@ -135,36 +135,18 @@ test('the lobby lists offered games by title and its listener’s sessions newes
   const first = await lobby.start('lan', '192.168.1.20', games.shared.releaseId, 'Ada');
   const second = await lobby.start('lan', '192.168.1.21', games.tiles.releaseId, 'Bo');
   const solo = await lobby.start('lan', '192.168.1.22', games.alone.releaseId, 'Cy');
-  const elsewhere = await lobby.start('local', '127.0.0.1', games.shared.releaseId, 'Di');
   // An owner's LAN room is a session too; a room only on loopback isn't, nor is a solo one.
   const owned = rooms.create(first.room.release, false, 'lan');
-  rooms.create(first.room.release, false, 'local');
+  const local = rooms.create(first.room.release, false, 'local');
   assert.match(owned.code ?? '', /^[2-9A-HJ-NP-Z]{4}$/);
-  assert.equal(solo.room.code, null);
-  assert.equal(solo.room.solo, true);
-  const state = lobby.state('lan');
-  assert.deepEqual(
-    state.sessions.map(({ id }) => id),
-    [owned.session, second.room.session, first.room.session],
-  );
-  assert.deepEqual(state.sessions[1], {
-    id: second.room.session,
-    title: 'Tiles',
-    players: 0,
-    max: 2,
-    started: new Date(second.room.started).toISOString(),
-  });
-  assert.deepEqual(
-    lobby.state('local').sessions.map(({ id }) => id),
-    [elsewhere.room.session],
-  );
-  const text = JSON.stringify(state);
+  assert.deepEqual([local.code, solo.room.code, solo.room.solo], [null, null, true]);
+  // The code is its link's alone: neither the lobby nor a room's summary tells it.
+  const text = JSON.stringify(lobby.state());
+  assert.deepEqual(Object.keys(lobby.state()), ['games', 'spaces']);
   for (const room of [first.room, second.room, owned]) {
     assert.ok(!text.includes(room.code!) && !text.includes(room.id) && !text.includes(room.invite));
-    assert.notEqual(room.session, room.id);
+    assert.equal('code' in room.summary(), false);
   }
-  assert.equal(first.room.summary().code, first.room.code);
-  assert.equal('code' in solo.room.summary(), false);
 });
 
 test('games are ordered by title, case aside and then by case', (t) => {
@@ -176,12 +158,12 @@ test('games are ordered by title, case aside and then by case', (t) => {
       true,
     );
   assert.deepEqual(
-    lobby.state('lan').games.map(({ title }) => title),
+    lobby.state().games.map(({ title }) => title),
     ['alpha', 'Bravo', 'bravo', 'Charlie'],
   );
 });
 
-test('a session’s link seats its starter, and its code seats players, then spectators', async (t) => {
+test('a session’s link seats its starter, and the code its QR code holds seats players, then spectators', async (t) => {
   const { lobby, games } = lobbyFor(t);
   lobby.offer(games.shared.releaseId, true);
   const { room, ticket } = await lobby.start('lan', '192.168.1.20', games.shared.releaseId, 'Ada');
@@ -189,23 +171,17 @@ test('a session’s link seats its starter, and its code seats players, then spe
   const ada = joinRoom(room, ticket);
   assert.deepEqual([ada.welcome.seat.name, ada.welcome.seat.role], ['Ada', 'player']);
   const code = room.code!;
-  const bo = await lobby.join(
-    'lan',
-    '192.168.1.21',
-    code.toLowerCase().slice(0, 2) + '-' + code.toLowerCase().slice(2),
-    'Bo',
-  );
+  const bo = await lobby.join('lan', '192.168.1.21', code, 'Bo');
   assert.equal(bo.room, room);
   assert.equal(joinRoom(room, bo.ticket).welcome.seat.role, 'player');
-  assert.equal(lobby.state('lan').sessions[0]!.players, 2);
-  const eve = await lobby.join('lan', '192.168.1.22', ' ' + code + ' ', 'Eve');
+  const eve = await lobby.join('lan', '192.168.1.22', code, 'Eve');
   assert.equal(joinRoom(room, eve.ticket).welcome.seat.role, 'spectator');
   // A ticket is good once; the invitation is not needed and not handed out.
   assert.throws(() => joinRoom(room, ticket));
   for (let i = 0; i < 3; i++) await lobby.join('lan', '192.168.1.23', code, 'S' + i);
   await assert.rejects(() => lobby.join('lan', '192.168.1.23', code, 'Full'), /spectator seats are full/);
   // On the other listener, the code is no session's.
-  await assert.rejects(() => lobby.join('local', '127.0.0.1', code, 'Di'), /No session has that code/);
+  await assert.rejects(() => lobby.join('local', '127.0.0.1', code, 'Di'), /No session is open at this link/);
   await assert.rejects(() => lobby.start('lan', '192.168.1.20', games.tiles.releaseId, 'Ada'), /not in the lobby/);
 });
 
@@ -239,7 +215,7 @@ test('the lobby holds sixteen sessions, three of them from one address, the host
   );
 });
 
-test('ten wrong codes in a minute stop an address for the rest of that minute', async (t) => {
+test('ten links to no session in a minute stop an address for the rest of that minute', async (t) => {
   let now = 1_000_000;
   const { lobby, games } = lobbyFor(t, () => now);
   lobby.offer(games.shared.releaseId, true);
@@ -249,15 +225,18 @@ test('ten wrong codes in a minute stop an address for the rest of that minute', 
     now += 1000;
     await assert.rejects(
       () => lobby.join('lan', '192.168.1.30', i % 2 ? wrong : 'not a code', 'Mal'),
-      /No session has that code/,
+      /No session is open at this link/,
     );
   }
-  await assert.rejects(() => lobby.join('lan', '::ffff:192.168.1.30', room.code!, 'Mal'), /Too many wrong codes/);
+  await assert.rejects(
+    () => lobby.join('lan', '::ffff:192.168.1.30', room.code!, 'Mal'),
+    /Too many links to no session/,
+  );
   // Another address is unaffected, and so is this one once its minute is over.
   assert.equal((await lobby.join('lan', '192.168.1.31', room.code!, 'Bo')).room, room);
   // Its minute began at its first wrong code.
   now = 1_000_000 + 1000 + 60_000;
-  await assert.rejects(() => lobby.join('lan', '192.168.1.30', wrong, 'Mal'), /No session has that code/);
+  await assert.rejects(() => lobby.join('lan', '192.168.1.30', wrong, 'Mal'), /No session is open at this link/);
   assert.equal((await lobby.join('lan', '192.168.1.30', room.code!, 'Mal')).room, room);
 });
 
@@ -333,7 +312,7 @@ test("an offered game's looks come from its zirbel.json, what isn't right left o
   const release = releases.package(project.id, 'main', rights, true).manifest;
   lobby.offer(release.releaseId, true);
   lobby.offer(games.alone.releaseId, true);
-  assert.deepEqual(lobby.state('lan').games[1], {
+  assert.deepEqual(lobby.state().games[1], {
     release: release.releaseId,
     title: 'Pictured',
     players: { min: 1, max: 1 },

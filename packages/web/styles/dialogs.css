@@ -107,18 +107,6 @@ dialog::backdrop {
   font-family: ui-monospace, monospace;
   font-size: 0.8rem;
 }
-.room-code {
-  display: flex;
-  align-items: baseline;
-  gap: 0.7rem;
-  margin: 0.2rem 0;
-}
-.room-code strong {
-  font-size: 2rem;
-  letter-spacing: 0.16em;
-  font-family: ui-monospace, monospace;
-  color: var(--accent);
-}
 .lobby-switch {
   display: inline-flex;
   align-items: center;

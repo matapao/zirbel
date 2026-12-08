@@ -2,7 +2,7 @@
 // browser, a console's, a laptop cast to a TV, and the box's HDMI console (AGENTS.md). It is a screen from the moment
 // it opens (pads-client.ts, which keeps its resume token in this tab for the player page it goes to): phones join it by
 // its code and play on it, and so do the gamepads of the box and of this device. Arrows, Enter and Back (a remote's or a keyboard's), any gamepad's d-pad or stick, A and B move around it
-// (tv-input.ts, tv-focus.ts); starting or joining a session goes into the game's player page with the same screen, and
+// (tv-input.ts, tv-focus.ts); starting a session goes into the game's player page with the same screen, and
 // leaving the game comes back (tv-return.ts). Another page's Show on TV (open) comes here too. Its script runs in
 // browsers as old as a TV's (Chromium 80): the build targets them, and nothing here needs more.
 import { playerLink } from './lobby-link.ts';
@@ -111,10 +111,6 @@ const pads = new PadNavigator(command);
 
 document.addEventListener('keydown', (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
-  if (lobby.key(event.key)) {
-    event.preventDefault();
-    return;
-  }
   const what = keyCommand(event);
   if (!what) return;
   // A focused button takes Enter as a click of its own, which counts as the person's gesture (full screen needs one).

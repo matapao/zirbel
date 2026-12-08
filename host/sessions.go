@@ -9,7 +9,8 @@ import (
 )
 
 // Lobby sessions, mirroring the Node host: a multiplayer session's short
-// code, which a guest types to join it, and the limits on what guests start.
+// code, which its QR code and link hold as a token, never shown, and the
+// limits on what guests start.
 // The lobby itself, its offered games and its routes, is lobby.go.
 
 // sessionAlphabet leaves out 0, O, 1 and I, which read as one another.
@@ -22,7 +23,7 @@ const (
 	wrongSessionCodes = 10   // wrong codes an address may try in a minute
 	countedAddresses  = 4096 // addresses whose wrong codes are counted at once
 	// seatTicketLifetime is how long a seat the lobby gives keeps: the starter
-	// sees the code first and goes in when the others have it.
+	// shows the QR code first and goes in when the others have it.
 	seatTicketLifetime = 5 * time.Minute
 )
 

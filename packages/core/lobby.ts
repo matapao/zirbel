@@ -1,7 +1,7 @@
-// The lobby: the games the owner offers to anyone who reaches the host's player side, and the sessions being played.
-// Anyone there may start a session of an offered game; a multiplayer session has a short code, and joining it takes
-// the code, which the lobby never lists. The offers persist in the data folder's lobby.json (both hosts write the same
-// file); the codes live with their rooms, and the limits and wrong-code counts in memory.
+// The lobby: the games the owner offers to anyone who reaches the host's player side. Anyone there may start a session
+// of an offered game; a multiplayer session has a short code, which its QR code and link hold as a token, never shown,
+// and joining it takes the link. The offers persist in the data folder's lobby.json (both hosts write the same file);
+// the codes live with their rooms, and the limits and wrong-code counts in memory.
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,7 +18,8 @@ export const CODE_LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const LOBBY_SESSIONS = 16;
 /** Of those, how many one address may have started (the host's own loopback aside). */
 export const SESSIONS_PER_ADDRESS = 3;
-/** Wrong codes an address may try in a minute before the lobby stops answering it for the rest of that minute. */
+/** Wrong codes (a link to no open session) an address may try in a minute before the lobby stops answering it for the
+ *  rest of that minute. */
 export const WRONG_CODES = 10;
 const MINUTE = 60_000;
 /** Addresses whose wrong codes are counted at once; the oldest make way. */
@@ -164,10 +165,9 @@ export class Lobby {
     return manifest.simulation !== null && (manifest.simulation !== 'net-v2' || this.spaces);
   }
 
-  /** What the lobby shows on a listener: the offered games by title, each with its looks (game-looks.ts), and that
-   *  listener's sessions with a code, newest first, and whether games with their own netcode are played together here
-   *  now (spaces). Neither codes nor seats' names are in it. */
-  state(access: Room['access']) {
+  /** What the lobby shows: the offered games by title, each with its looks (game-looks.ts), and whether games with their
+   *  own netcode are played together here now (spaces). */
+  state() {
     const games = this.offered()
       .flatMap((release) => {
         let known: Known;
@@ -189,18 +189,7 @@ export class Lobby {
         ];
       })
       .sort((a, b) => byTitle(a.title, b.title));
-    const sessions = this.rooms
-      .open()
-      .filter((room) => room.code && room.access === access)
-      .reverse()
-      .map((room) => ({
-        id: room.session,
-        title: room.release.manifest.title,
-        players: room.players,
-        max: room.release.manifest.players.max,
-        started: new Date(room.started).toISOString(),
-      }));
-    return { games, sessions, spaces: this.spaces };
+    return { games, spaces: this.spaces };
   }
 
   /** Starts a session of an offered release for the person at address: its room, with a seat held for them (for a net
@@ -224,15 +213,17 @@ export class Lobby {
     };
   }
 
-  /** Seats the person at address in the open session with this code, on this listener: a player's seat while there is
-   *  one, else a spectator's; in a net game's, a ticket into its space, a player's while there is room, else an observer's. */
+  /** Seats the person at address in the open session whose link holds this code, on this listener: a player's seat while
+   *  there is one, else a spectator's; in a net game's, a ticket into its space, a player's while there is room, else an
+   *  observer's. */
   async join(access: Room['access'], address: string, input: string, name: string) {
-    if (this.tries.blocked(address)) throw new ZirbelError(429, 'Too many wrong codes. Wait a minute and try again.');
+    if (this.tries.blocked(address))
+      throw new ZirbelError(429, 'Too many links to no session. Wait a minute and try again.');
     const code = readCode(input);
     const room = code ? this.rooms.open().find((item) => item.code === code && item.access === access) : undefined;
     if (!room) {
       this.tries.miss(address);
-      throw new ZirbelError(404, 'No session has that code.');
+      throw new ZirbelError(404, 'No session is open at this link.');
     }
     return { room, ticket: room.space ? await this.rooms.spaceTicket(room, name) : room.seat(name) };
   }

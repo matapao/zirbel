@@ -291,9 +291,8 @@ async function reserveSeat(event: SubmitEvent) {
   }
 }
 
-/** The badge beside the title: the session's code, else which playtest this is. */
+/** The badge beside the title: which playtest this is, if one. */
 function badgeText(session: RoomInfo) {
-  if (session.code) return 'Code ' + session.code;
   if (session.development) return 'Development playtest';
   return session.solo && !ticket ? 'Local playtest' : '';
 }

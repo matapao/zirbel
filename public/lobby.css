@@ -1,5 +1,5 @@
-/* The lobby page (lobby.html): the library's cartridges (library.css) are the page, and under them a compact panel to
-   play with friends: a code to join by, an optional name, the sessions being played, and an invitation to the lobby. */
+/* The lobby page (lobby.html): the library's cartridges (library.css) are the page; a session just started shows its QR
+   code and link, which the others join it by. */
 * {
   box-sizing: border-box;
 }
@@ -12,7 +12,6 @@ body {
   line-height: 1.45;
 }
 button,
-input,
 .button {
   font: inherit;
 }
@@ -39,14 +38,6 @@ button:disabled {
   background: var(--z-acc);
   color: var(--z-acc-ink);
   font-weight: 700;
-}
-.link {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--z-mute);
-  text-decoration: underline;
 }
 :focus-visible {
   outline: 3px solid var(--z-acc);
@@ -89,7 +80,7 @@ header {
 .carts {
   --cart-w: 9.5rem;
 }
-/* Play with friends: as zirbel.app's panel under the boxes. */
+/* A session just started: its QR code and link, which the others join it by. */
 .panel {
   width: 100%;
   max-width: 40rem;
@@ -99,121 +90,14 @@ header {
   border-radius: 14px;
   background: rgba(17, 14, 34, 0.55);
 }
-h2,
-h3 {
+h2 {
   margin: 0 0 0.5rem;
 }
-.friends h2 {
-  font-size: 1.05rem;
-}
-.friends h3 {
-  margin-top: 0.9rem;
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--z-mute);
-}
-.friends-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem 1rem;
-}
-.join {
-  flex: 3 1 15rem;
-}
-.name {
-  flex: 2 1 10rem;
-}
-label {
-  display: block;
-  margin-bottom: 0.3rem;
-  font-size: 0.85rem;
-  font-weight: 650;
-}
-.optional {
-  color: var(--z-mute);
-  font-weight: 400;
-}
-input {
-  width: 100%;
-  min-height: 2.6rem;
-  padding: 0.45rem 0.75rem;
-  color: var(--z-ink);
-  background: var(--z-deep);
-  border: 1px solid var(--z-line2);
-  border-radius: 0.6rem;
-}
-input::placeholder {
-  color: #8f88a6;
-}
-.join-line {
-  display: flex;
-  gap: 0.5rem;
-}
-.join input {
-  flex: 1;
-  min-width: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  font-family: var(--z-mono);
-}
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.4rem;
-}
-.list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  padding: 0.45rem 0.8rem;
-  border: 1px solid var(--z-line);
-  border-radius: 0.6rem;
-  background: rgba(242, 239, 231, 0.035);
-}
-.list strong {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.list small {
-  display: block;
-  color: var(--z-mute);
-  font-size: 0.85rem;
-}
-.count {
-  flex: none;
-  font: 700 0.95rem var(--z-mono);
-  color: var(--z-acc);
-}
-.friends .quiet {
-  margin: 0;
-  text-align: left;
-  font-size: 0.9rem;
-}
-#invite-toggle {
-  margin-top: 0.8rem;
-  font-size: 0.9rem;
-}
-/* A session just started: its code, and its QR code to join by. */
 .started {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
   text-align: center;
-}
-.started p {
-  margin: 0;
-  color: var(--z-mute);
-}
-.code {
-  margin: 0.2rem 0 0.4rem;
-  padding-left: 0.18em;
-  font: 700 clamp(3rem, 18vw, 5rem) / 1.1 var(--z-mono);
-  letter-spacing: 0.18em;
-  color: var(--z-acc) !important;
 }
 .invite {
   margin: 0.6rem 0 0;
@@ -223,8 +107,7 @@ input::placeholder {
   gap: 0.6rem;
   text-align: center;
 }
-.invite p {
-  margin: 0;
+.invite figcaption {
   color: var(--z-mute);
 }
 .qr-frame {

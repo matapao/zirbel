@@ -1,6 +1,6 @@
-// The TV page in the browser, on the Node editor's player listener and its pads socket: the lobby's games and sessions
-// as tiles, moved around with a remote's keys and with a phone's pad frames, a session started and joined by its code,
-// into the game's player page with the same screen and back, the places and their QR codes, a place given to the next
+// The TV page in the browser, on the Node editor's player listener and its pads socket: the lobby's games as tiles,
+// moved around with a remote's keys and with a phone's pad frames, a session started, whose QR code's link joins a phone
+// to it, into the game's player page with the same screen and back, the places and their QR codes, a place given to the next
 // A, two places swapped and one let go, Show on TV from another screen, and a browser that can't play games here. The
 // phone is a pad socket from this test (Node's own WebSocket), sending frames as the pad page does.
 import assert from 'node:assert/strict';
@@ -148,10 +148,10 @@ test(
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(player + '/tv');
 
-    // The lobby's games and sessions as tiles, the first in focus.
+    // The lobby's games as tiles, the first in focus, and nothing to join by a code.
     await page.getByRole('button', { name: 'Start a session: Garden' }).waitFor();
     assert.ok(await page.getByRole('button', { name: 'Play: Walk' }).isVisible());
-    assert.ok(await page.getByRole('button', { name: 'Enter a code: Join with a code' }).isVisible());
+    assert.equal(await page.locator('#home .tile').count(), 2);
     assert.ok(await page.locator('#cannot').isHidden(), 'this browser plays the games');
     await until(async () => (await focused(page)) === 'game:' + garden, 'the first game in focus');
 
@@ -171,40 +171,47 @@ test(
     assert.equal(pad.place(), 0);
     await page.getByRole('button', { name: 'P1: Phone' }).waitFor();
 
-    // A remote's arrows, then the phone's d-pad and stick: right to Walk, down to the sessions, back up and left.
+    // A remote's arrows, then the phone's d-pad and stick: right to Walk, left to Garden, and so again.
+    const walk = await page.getByRole('button', { name: 'Play: Walk' }).getAttribute('data-key');
     await page.keyboard.press('ArrowRight');
-    assert.equal(await focused(page), await page.getByRole('button', { name: 'Play: Walk' }).getAttribute('data-key'));
-    await page.keyboard.press('ArrowDown');
-    assert.equal(await focused(page), 'join');
-    pad.press([12]);
-    await until(async () => (await focused(page))?.startsWith('game:'), 'the phone’s d-pad moves up');
-    pad.send([], [-0.9, 0, 0, 0]);
+    assert.equal(await focused(page), walk);
+    pad.press([14]);
+    await until(async () => (await focused(page)) === 'game:' + garden, 'the phone’s d-pad moves left');
+    pad.send([], [0.9, 0, 0, 0]);
     pad.send([]);
-    await until(async () => (await focused(page)) === 'game:' + garden, 'the phone’s stick moves left');
+    await until(async () => (await focused(page)) === walk, 'the phone’s stick moves right');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await focused(page), 'game:' + garden);
 
-    // A on the phone starts a session of Garden: its code for the others, and Go in.
-    pad.press([0]);
-    await page.getByRole('heading', { name: 'Your session is ready' }).waitFor();
-    const session = await page.locator('#session-code').textContent();
-    assert.match(session, CODE);
+    // A on the phone starts a session of Garden: its QR code for the others, with no code to read, and Go in. B goes
+    // back to the lobby, which lists no session.
+    const startSession = async () => {
+      const answered = page.waitForResponse((response) => response.url().endsWith('/lobby/sessions'));
+      pad.press([0]);
+      await page.getByRole('heading', { name: 'Your session is ready' }).waitFor();
+      return (await (await answered).json()).code;
+    };
+    const first = await startSession();
+    assert.match(first, CODE);
     assert.ok(await page.getByRole('img', { name: 'QR code that joins this session' }).isVisible());
+    assert.ok(await page.getByText('The others scan this with a phone to join it:').isVisible());
+    assert.equal((await page.locator('#started').textContent()).includes(first), false);
     assert.equal(await focused(page), 'go-in');
-    // B goes back to the lobby, where the session is playing now.
     pad.press([1]);
-    await page.getByRole('button', { name: 'Join: Garden' }).waitFor();
+    await page.getByRole('button', { name: 'Start a session: Garden' }).waitFor();
+    assert.equal(await page.locator('#home .tile').count(), 2);
+    await until(async () => (await focused(page)) === 'game:' + garden, 'the lobby again, Garden in focus');
 
-    // Its code, typed: on the remote's letters, then the rest on a keyboard; the fourth letter joins.
-    await page.getByRole('button', { name: 'Join: Garden' }).focus();
-    await page.keyboard.press('Enter');
-    await page.getByRole('heading', { name: 'Join Garden' }).waitFor();
-    assert.equal(await focused(page), 'letter:2');
-    await page.locator('[data-key="letter:' + session[0] + '"]').focus();
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('x');
-    await page.keyboard.press('Backspace');
-    for (const letter of session.slice(1).toLowerCase()) await page.keyboard.press(letter);
-    // Garden, for four, brings its own netcode: with the spaces kernel built its session is a space, which the page joined
-    // with its ticket; without it, a seat of the session's own.
+    // Its QR code's link, the lobby with the session's code, joins a phone to it at once.
+    const session = await startSession();
+    const scanned = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    scanned.on('pageerror', (error) => errors.push(error.message));
+    await scanned.goto(player + '/?code=' + session);
+    await scanned.waitForURL(/\/join\/[a-f0-9]{12}#(?:seat=[\w-]{32}|skalet\.space=[0-9a-f]{12})/);
+    await scanned.close();
+    // A goes in. Garden, for four, brings its own netcode: with the spaces kernel built its session is a space, which
+    // the page joined with its ticket; without it, a seat of the session's own.
+    pad.press([0]);
     await page.waitForURL(/\/join\/[a-f0-9]{12}\?screen=tv#(?:seat=[\w-]{32}|skalet\.space=[0-9a-f]{12})$/);
     // The game alone, and the browser's Back (a remote's Back) comes back to the TV page: the same screen, its code and
     // its phone.
