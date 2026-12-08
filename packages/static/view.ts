@@ -1,7 +1,8 @@
-// What the static player shows (index.html): the library's games as boxes on a shelf (zirbel.app's front of a box: a
-// spine with the mark and the title, the cover's picture or a sunset in the game's hue, the title on the art), the
-// controls' pairing in a corner (a small QR code and the code), the players as they join (a chip each in its place's
-// colour, P1 to P8), and in a game nothing but a toast as someone joins or leaves.
+// What the static player shows (index.html): the library's games as cartridges (packages/web/game-cards.ts, the look of
+// every library of Zirbel's, with zirbel.app's colours and wordmark), the controls' pairing in a corner (a small QR code
+// and the code), the players as they join (a chip each in its place's colour, P1 to P8), and in a game nothing but a
+// toast as someone joins or leaves.
+import { renderCards } from '../web/game-cards.ts';
 import { qrPicture } from '../web/qr.ts';
 import { PLACE_COLORS } from '../web/tv-places.ts';
 import type { Pairing, Seat } from './controls.ts';
@@ -14,67 +15,25 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   if (text) node.textContent = text;
   return node;
 };
-const MOST_IN_A_ROW = 6;
-/** Characters of a title's longest word that the cover's lettering fits at its full size. */
-const FITS = 8;
 const CHIP_LEAVES_MS = 320;
 const TOAST_MS = 2600;
 
-/** The front of a game's box. */
-function front(game: CatalogGame) {
-  const face = el('span', 'face front');
-  const spine = el('span', 'spine');
-  spine.setAttribute('aria-hidden', 'true');
-  const mark = el('img', 'mk');
-  mark.src = 'mark.svg';
-  mark.alt = '';
-  spine.append(mark, el('span', 'sn', game.title), el('span', 'sz', 'zirbel'));
-  const art = el('span', 'art');
-  if (game.cover) {
-    const picture = el('img', 'keyart');
-    picture.alt = '';
-    picture.decoding = 'async';
-    const [x, y] = game.focus ?? [0.5, 0.5];
-    picture.style.objectPosition = x * 100 + '% ' + y * 100 + '%';
-    picture.addEventListener('load', () => picture.classList.add('on'));
-    picture.src = 'games/' + encodeURIComponent(game.id) + '/' + game.cover;
-    art.append(picture);
-  } else {
-    const sunset = el('span', 'gen');
-    sunset.setAttribute('aria-hidden', 'true');
-    sunset.append(el('span', 'sun'), el('span', 'grid'));
-    art.append(sunset);
-  }
-  const logo = el('span', 'logo', game.title);
-  logo.setAttribute('aria-hidden', 'true');
-  // A long word is lettered smaller rather than broken.
-  logo.style.setProperty('--fit', String(Math.max(FITS, ...game.title.split(/\s+/).map((word) => word.length))));
-  const gloss = el('span', 'gloss');
-  gloss.setAttribute('aria-hidden', 'true');
-  face.append(spine, art, logo, gloss);
-  return face;
-}
-
-/** The library's boxes, up to six in a row and the rows as even as they can be; choose hears a box chosen. */
+/** The library's cartridges, each a tile the d-pad moves to with its flip under it; choose hears one chosen. */
 export function renderLibrary(games: readonly CatalogGame[], choose: (game: CatalogGame) => void) {
-  const list = byId('games');
-  const rows = Math.max(1, Math.ceil(games.length / MOST_IN_A_ROW));
-  list.style.setProperty('--n', String(Math.max(1, Math.ceil(games.length / rows))));
-  list.replaceChildren(
-    ...games.map((game) => {
-      const slot = el('li', 'slot');
-      slot.style.setProperty('--hue', String(game.hue));
-      const box = el('button', 'box');
-      box.type = 'button';
-      box.dataset.nav = '';
-      box.dataset.key = 'game:' + game.id;
-      box.setAttribute('aria-label', 'Play ' + game.title);
-      box.append(front(game));
-      box.addEventListener('click', () => choose(game));
-      slot.append(box);
-      return slot;
-    }),
-  );
+  const cards = games.map((game) => ({
+    ...game,
+    key: 'game:' + game.id,
+    picture: game.cover && 'games/' + encodeURIComponent(game.id) + '/' + game.cover,
+    players: game.maxPlayers,
+  }));
+  const chosen = (key: string) => games.find((game) => 'game:' + game.id === key);
+  renderCards(byId('games'), cards, {
+    play: (card) => {
+      const game = chosen(card.key);
+      if (game) choose(game);
+    },
+    nav: true,
+  });
   byId('no-games').hidden = games.length > 0;
 }
 

@@ -1,28 +1,8 @@
-/* The static player (index.html): the library as a shelf of game boxes, read from across a room and moved around by
-   focus, and a game full screen. The front of a box is in cover.css. The colours and the wordmark are zirbel.app's
-   (public/app.css, MIT, The zirbel authors); the wordmark's font is Martian Mono's (zirbel-address.woff2, under the SIL
-   Open Font License, OFL.txt beside it). */
-@font-face {
-  font-family: 'Zirbel Address';
-  src: url('zirbel-address.woff2') format('woff2');
-  font-weight: 400 700;
-  font-display: swap;
-}
+/* The static player (index.html): the library as a row of cartridges (library.css, beside packages/web/game-cards.ts)
+   read from across a room and moved around by focus, and a game full screen. Its type grows with the screen, and the
+   cartridges with it. */
 :root {
-  --bg: #1b1733;
-  --deep: #110e22;
-  --ink: #f2efe7;
-  --mute: #bab3cf;
-  --line: #f2efe71c;
-  --line2: #f2efe730;
-  --acc: #efbc68;
-  --acc-ink: #261b0d;
-  --mono: 'Zirbel Address', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  --text: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  color-scheme: dark;
-  font: 400 clamp(14px, 1.1vw, 34px) / 1.45 var(--text);
-  color: var(--ink);
-  background: var(--bg);
+  font: 400 clamp(14px, 1.1vw, 34px) / 1.45 var(--z-text);
 }
 *,
 *::before,
@@ -38,9 +18,6 @@ body {
   min-height: 100vh;
 }
 body {
-  background:
-    radial-gradient(ellipse 80% 60% at 50% 42%, #2a2350 0%, rgba(27, 23, 51, 0) 70%),
-    linear-gradient(180deg, var(--bg), #151129);
   overflow-x: hidden;
 }
 button {
@@ -53,15 +30,8 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  /* Room below for the pairing in its corner, under a row of boxes as wide as the screen. */
+  /* Room below for the pairing in its corner, under a row of cartridges as wide as the screen. */
   padding: 1.2rem 2rem 6.8rem;
-}
-.wordmark {
-  margin: 0;
-  text-align: center;
-  font: 400 2.15rem/1 var(--mono);
-  letter-spacing: -0.07em;
-  color: var(--ink);
 }
 .full {
   position: fixed;
@@ -72,10 +42,10 @@ button {
   width: 2.4rem;
   height: 2.4rem;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--z-line);
   border-radius: 50%;
   background: rgba(17, 14, 34, 0.5);
-  color: var(--mute);
+  color: var(--z-mute);
   cursor: pointer;
   opacity: 0.6;
   transition:
@@ -90,8 +60,8 @@ button {
 .full:hover {
   outline: none;
   opacity: 1;
-  color: var(--ink);
-  border-color: var(--acc);
+  color: var(--z-ink);
+  border-color: var(--z-acc);
   box-shadow: 0 0 0 3px rgba(239, 188, 104, 0.35);
   transform: scale(1.1);
 }
@@ -103,91 +73,19 @@ button {
   padding-top: 1.8rem;
 }
 .empty {
-  color: var(--mute);
+  color: var(--z-mute);
 }
 
-/* The boxes: up to six in a row, as large as the screen lets them be with room to grow in focus, and never larger
-   than generous. */
-.boxes {
-  --n: 1;
-  --gap: 1.8rem;
-  --cw: min(
-    calc((100vw - 4rem - (var(--n) - 1) * var(--gap)) / var(--n) - 1.2rem),
-    calc((100vh - 17rem) * 9 / 16),
-    21rem
-  );
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--gap);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The cartridges, a little larger than elsewhere: they are read from across a room. The others step back while one
+   is in focus. */
+.carts {
+  --cart-w: 11rem;
 }
-.slot {
-  position: relative;
-  flex: none;
-  width: calc(var(--cw) + 1.2rem);
-  padding: 0.6rem;
-  border: 1px solid var(--line2);
-  border-radius: 12px;
-  background: rgba(242, 239, 231, 0.035);
-  scroll-margin: 2.5rem;
-  animation: arrive 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  transition:
-    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.2s,
-    border-color 0.2s,
-    background 0.2s,
-    opacity 0.2s;
-}
-/* The others step back while one is in focus, so that it reads from across a room. */
-.boxes:focus-within .slot:not(:focus-within) {
+.carts:focus-within .cart:not(:focus-within) .cart-body {
   opacity: 0.72;
 }
-.slot:nth-child(2) {
-  animation-delay: 0.08s;
-}
-.slot:nth-child(3) {
-  animation-delay: 0.16s;
-}
-.slot:nth-child(n + 4) {
-  animation-delay: 0.24s;
-}
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateY(1.25rem) rotate(-1.5deg);
-  }
-}
-/* A box in focus (the d-pad's, the keyboard's) or under the pointer: lifted, larger, and lit in its own hue. */
-.slot:focus-within,
-.slot:hover {
-  z-index: 1;
-  transform: translateY(-0.5rem) scale(1.06);
-  border-color: var(--acc);
-  background: rgba(242, 239, 231, 0.07);
-  box-shadow:
-    0 0 0 2px var(--acc),
-    0 0 0 0.45rem hsl(var(--hue) 85% 60% / 0.28),
-    0 1.4rem 3.2rem hsl(var(--hue) 80% 45% / 0.55);
-}
-.slot:hover:not(:focus-within) {
-  transform: translateY(-0.25rem) scale(1.03);
-  box-shadow: 0 1rem 2.4rem hsl(var(--hue) 80% 45% / 0.4);
-}
-.box {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-.box:focus {
-  outline: none;
+.cart-body {
+  scroll-margin: 2.5rem;
 }
 /* The pairing: one calm corner, a little larger while nobody has joined. */
 .pair {
@@ -198,10 +96,10 @@ button {
   align-items: center;
   gap: 0.85rem;
   padding: 0.5rem 1.1rem 0.5rem 0.5rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--z-line);
   border-radius: 14px;
   background: rgba(17, 14, 34, 0.72);
-  color: var(--mute);
+  color: var(--z-mute);
   font-size: 0.92rem;
   transition: font-size 0.3s;
 }
@@ -226,9 +124,9 @@ button {
   background: #fff;
 }
 .pair b {
-  font: 700 1.2em var(--mono);
+  font: 700 1.2em var(--z-mono);
   letter-spacing: 0.1em;
-  color: var(--acc);
+  color: var(--z-acc);
 }
 
 /* The players, as they join: a chip each, in its place's colour. */
@@ -264,8 +162,8 @@ button {
   padding: 0.1em 0.55em;
   border-radius: 999px;
   background: var(--seat);
-  color: var(--deep);
-  font: 700 0.85em var(--mono);
+  color: var(--z-deep);
+  font: 700 0.85em var(--z-mono);
 }
 .chip.away {
   opacity: 0.5;
@@ -329,7 +227,7 @@ button {
   animation: none;
 }
 .toast .what {
-  color: var(--mute);
+  color: var(--z-mute);
 }
 .invite {
   position: fixed;
@@ -341,7 +239,7 @@ button {
   padding: 0.6rem;
   border-radius: 14px;
   background: rgba(17, 14, 34, 0.85);
-  color: var(--mute);
+  color: var(--z-mute);
   font-size: 0.85rem;
 }
 .invite .qr {

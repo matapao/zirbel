@@ -7,7 +7,8 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { catalogGame, hueOf, pageTitle, readCatalog } from '../packages/static/catalog.ts';
+import { catalogGame, pageTitle, readCatalog } from '../packages/static/catalog.ts';
+import { hueOf } from '../packages/sdk/looks.ts';
 import { dataUrl, frameDocument, framePolicy, moduleUrl } from '../packages/static/frame-document.ts';
 import { fileAnswer, loadGame, type CatalogGame, type Place } from '../packages/static/game-load.ts';
 import { cssReferences, rewriteCss } from '../packages/static/rewrite-css.ts';
@@ -292,7 +293,7 @@ test('the catalog reads each game from its folder: title, players, keys and file
   assert.deepEqual(readCatalog(join(root, 'none')), []);
 });
 
-test("a game's cover: its picture beside index.html, and zirbel.json's title, hue and focus, each checked", async (t) => {
+test("a game's looks: its picture beside index.html, and zirbel.json's title, cover, stage, back and credits, checked", async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'zirbel-cover-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const write = async (path: string, text: string) => {
@@ -311,6 +312,20 @@ test("a game's cover: its picture beside index.html, and zirbel.json's title, hu
   await write('one/art/zirbel.json', JSON.stringify({ title: ' Art ', cover: { hue: 42.4, focus: [0.25, 1] } }));
   const art = catalogGame('art', join(root, 'one/art'));
   assert.deepEqual([art.title, art.hue, art.cover, art.focus], ['Art', 42, 'cover.png', [0.25, 1]]);
+  assert.deepEqual([art.stage, art.back, art.madeBy, art.credits], [undefined, undefined, undefined, undefined]);
+  const credits = [
+    { work: 'Song', artist: 'Bo', slot: 'Music', license: 'CC-BY-4.0', url: 'https://example.com/song' },
+    { work: 'Font' },
+  ];
+  await write(
+    'one/art/zirbel.json',
+    JSON.stringify({ stage: 'alpha', back: [' One. ', 'Two.'], madeBy: ' Ada ', credits, extra: true }),
+  );
+  const told = catalogGame('art', join(root, 'one/art'));
+  assert.deepEqual(
+    [told.title, told.stage, told.back, told.madeBy, told.credits],
+    ['Page title', 'alpha', ['One.', 'Two.'], 'Ada', credits],
+  );
   for (const [described, wrong] of [
     [{ title: '' }, /title is 1 to 80/],
     [{ title: 'x'.repeat(81) }, /title is 1 to 80/],
@@ -318,6 +333,14 @@ test("a game's cover: its picture beside index.html, and zirbel.json's title, hu
     [{ cover: 'red' }, /cover\.hue/],
     [{ cover: { focus: [0.5] } }, /cover\.focus/],
     [{ cover: { focus: [0.5, 2] } }, /cover\.focus/],
+    [{ stage: 'gold' }, /stage is alpha, beta or released/],
+    [{ back: [] }, /back is 1 to 6 lines/],
+    [{ back: ['x'.repeat(301)] }, /back is 1 to 6 lines/],
+    [{ back: 'One line' }, /back is 1 to 6 lines/],
+    [{ madeBy: ' ' }, /madeBy is 1 to 120/],
+    [{ credits: [{ artist: 'Bo' }] }, /credits is 1 to 40 works/],
+    [{ credits: [{ work: 'Song', url: 'http://example.com' }] }, /credits is 1 to 40 works/],
+    [{ credits: [{ work: 'Song', license: 7 }] }, /credits is 1 to 40 works/],
   ] as const) {
     await write('one/art/zirbel.json', JSON.stringify(described));
     assert.throws(() => catalogGame('art', join(root, 'one/art')), wrong);

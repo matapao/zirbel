@@ -69,8 +69,8 @@ test('the library, the pairing and the places, and a game played with a phone an
   const { served, browser } = await start(t);
   const errors = [];
   const page = await screen(browser, served.url + '/', errors);
-  await page.locator('#games .box').first().waitFor();
-  const titles = await page.locator('#games .box').evaluateAll((boxes) => boxes.map((box) => box.ariaLabel));
+  await page.locator('#games .cart-play').first().waitFor();
+  const titles = await page.locator('#games .cart-play').evaluateAll((cards) => cards.map((card) => card.ariaLabel));
   assert.deepEqual(titles, [
     'Play Controller check',
     'Play Kattene Hopper',
@@ -80,8 +80,8 @@ test('the library, the pairing and the places, and a game played with a phone an
     'Play Spinning cube',
   ]);
   // A cover's picture where the game has one, and a sunset in its hue where it has none.
-  await page.locator('[data-key="game:kattene-hopper"] img.keyart.on').waitFor();
-  assert.equal(await page.locator('[data-key="game:controller-check"] .gen').count(), 1);
+  await page.locator('[data-key="game:kattene-hopper"] img.cart-art.on').waitFor();
+  assert.equal(await page.locator('[data-key="game:controller-check"] .cart-gen').count(), 1);
   assert.equal(await page.locator('#pair-code').innerText(), 'K7Q2');
   await page.locator('#pair-qr img.qr').waitFor();
   assert.match(await page.locator('#pair-qr').getAttribute('data-link'), /\/\.skalet\/controller#/);
@@ -95,6 +95,16 @@ test('the library, the pairing and the places, and a game played with a phone an
   assert.notEqual(await focused(page), 'game:controller-check');
   await page.keyboard.press('ArrowLeft');
   assert.equal(await focused(page), 'game:controller-check');
+  // Its flip is just under the card: OK turns the card to its back, and moving on turns it again.
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await focused(page), 'about:game:controller-check');
+  await page.keyboard.press('Enter');
+  const back = page.getByRole('group', { name: 'About Controller check' });
+  await back.waitFor();
+  assert.match(await back.innerText(), /1 player/);
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await focused(page), 'game:controller-check');
+  assert.equal(await back.isHidden(), true);
   assert.deepEqual((await calls(page, 'layout')).at(-1)?.[1]?.title, 'Zirbel', 'the phones show a remote');
 
   // A phone takes P1; its d-pad moves the focus, and its A chooses.
@@ -270,7 +280,7 @@ test("this device's gamepad: A held on after a game that can't start is no secon
     return route.fulfill({ status: 404, body: 'Not found' });
   });
   await page.goto(served.url + '/');
-  await page.locator('#games .box').first().waitFor();
+  await page.locator('#games .cart-play').first().waitFor();
   assert.equal(await focused(page), 'game:controller-check');
   await pad('standard', 0);
   await page.waitForFunction(() =>
