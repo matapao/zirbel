@@ -7,13 +7,14 @@
 # none. Built from the repository's root with deps/skalet checked out at a Skalet whose serve takes --public, newer than
 # the submodule's own commit, which the editor's SDK still needs:
 #   git -C deps/skalet checkout <a Skalet with serve --public> && docker build --file deploy/fly/Dockerfile --tag zirbel-next .
-# Nothing is kept between starts: each machine starts from the installed app, its spaces in memory.
+# Nothing is kept between starts: each machine starts from the installed app, its spaces in memory. Every stage is
+# Debian 13 (trixie), the Debian that Raspberry Pi OS, Skalet's box, is made from.
 
 # The Node of .nvmrc, for the build alone.
-FROM node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS node
+FROM node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS node
 
 # The build: Go of deps/skalet's go.mod for Skalet, and that Node beside it for Zirbel's package.
-FROM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS build
+FROM golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS build
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
@@ -42,7 +43,7 @@ RUN mkdir -p /image/etc \
     "$SKALET_DATA/state/ports.json" \
   && head -c 32 /dev/urandom | sha256sum | cut -d ' ' -f 1 >"$SKALET_ACCOUNT_DIR/owner-token.sha256"
 
-FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /image/etc/passwd /image/etc/group /etc/
 COPY --from=build --chmod=0555 /out/skalet /usr/local/bin/skalet
 COPY --from=build --chown=65532:65532 /var/lib/skalet /var/lib/skalet
