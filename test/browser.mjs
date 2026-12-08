@@ -191,13 +191,7 @@ test('chat creates and edits an original executable game with a live inspector',
   assert.equal(await offer.isDisabled(), true);
   await page.keyboard.press('Escape');
   await ui.choose('Library…');
-  // The game's card plays it in a new window, and its back removes it.
-  const [played] = await Promise.all([
-    page.context().waitForEvent('page'),
-    page.getByRole('button', { name: 'Play Prism counter', exact: true }).click(),
-  ]);
-  await played.waitForURL(/\/join\//);
-  await played.close();
+  // The game's card turns to its back, which removes it.
   await page.getByRole('button', { name: 'About Prism counter', exact: true }).click();
   await page.getByRole('group', { name: 'About Prism counter' }).getByRole('button', { name: 'Remove…' }).click();
   await page.getByRole('button', { name: 'Remove project', exact: true }).click();
@@ -381,5 +375,13 @@ test('a built game folder imports from the empty desk and opens as a project', {
     .frameLocator('iframe.authored-game')
     .locator('body[data-ready="yes"]')
     .waitFor();
+  // Its card in the Library plays it in a new window.
+  await controls(page).choose('Library…');
+  const [played] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.getByRole('button', { name: 'Play Lantern Run', exact: true }).click(),
+  ]);
+  await played.waitForURL(/\/join\//);
+  await played.close();
   assert.deepEqual(errors, []);
 });

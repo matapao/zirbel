@@ -91,11 +91,16 @@ dialog::backdrop {
   color: var(--quiet);
   font-size: 0.85rem;
 }
-/* The Library's games as the library's cartridges (library-cards.ts). */
+/* The Library's games as the library's cartridges (library-cards.ts), there at once: the editor's lists don't deal
+   their cards in as a library's page does (empty.css's recent games too). */
 .carts.library-projects {
   --cart-w: 7rem;
   justify-content: flex-start;
   margin: 0.3rem 0 1rem;
+}
+.library-projects .cart,
+.recent-games .cart {
+  animation: none;
 }
 .invite {
   width: 100%;
