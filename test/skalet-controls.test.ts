@@ -223,3 +223,25 @@ test("this device's gamepads take seats as they are first pressed, through the d
   assert.deepEqual(pads.seats([]), []);
   assert.equal(padName('  (odd)'), 'Gamepad');
 });
+
+test("this device's gamepads that took seats before the host's controls opened take them there as they open", () => {
+  const pressed = { pressed: true, touched: true, value: 1 };
+  let list: (Gamepad | null)[] = [];
+  Object.defineProperty(navigator, 'getGamepads', { value: () => list, configurable: true, writable: true });
+  const local: [string, string, boolean][] = [];
+  let display: Pick<Display, 'local'> | undefined;
+  const pads = ownPads(() => display);
+  list = [
+    { index: 0, id: 'Pad (STANDARD GAMEPAD)', connected: true, buttons: [pressed], axes: [] } as unknown as Gamepad,
+  ];
+  pads.poll();
+  assert.deepEqual(
+    pads.seats([]).map(({ seat, local: id }) => [seat, id]),
+    [[1, 'pad-0']],
+  );
+  display = { local: (id, name, on) => void local.push([id, name, on]) };
+  pads.poll();
+  assert.deepEqual(local, [['pad-0', 'Pad', true]], 'the seat goes to the controls');
+  pads.poll();
+  assert.equal(local.length, 1, 'once');
+});

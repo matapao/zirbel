@@ -41,6 +41,9 @@ export function ownPads(display: () => Pick<Display, 'local'> | undefined) {
   return {
     /** The device's gamepads now: one pressed for the first time takes a seat, one that went gives its seat up. */
     poll() {
+      // The seats the page gave before the host's controls opened go to them as they open.
+      const shown = display();
+      if (shown) for (const seat of kept.splice(0)) if (seat.local) shown.local(seat.local, seat.name, true);
       const pads = connected();
       for (const pad of pads) {
         const own = known.get(pad.index);
