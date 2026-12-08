@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkedSeats, forControls, type Display, type Seat } from '../packages/static/controls.ts';
-import { ownPads, padName } from '../packages/static/own-pads.ts';
+import { ownPads } from '../packages/static/own-pads.ts';
 import { layoutIds, seatReader } from '../packages/static/seat-input.ts';
 import { cleanState, gameControls, type ControlPlace } from '../packages/web/game-controls.ts';
 import { screenPads } from '../packages/web/game-pads.ts';
@@ -20,7 +20,7 @@ Object.defineProperty(navigator, 'getGamepads', {
   writable: true,
 });
 
-test("the display's seats, checked: P1 to P8 once each, phones and this device's gamepads, sorted", () => {
+test("the display's seats, checked: P1 to P8 once each, phones and this device's gamepads, sorted, each called by its place", () => {
   assert.deepEqual(
     checkedSeats([
       { seat: 3, n: 4, name: ' iPhone ', kind: 'phone', connected: true },
@@ -31,11 +31,29 @@ test("the display's seats, checked: P1 to P8 once each, phones and this device's
       'junk',
     ]),
     [
-      { seat: 1, local: 'pad-0', name: 'Gamepad', kind: 'local', connected: false },
-      { seat: 3, n: 4, name: 'iPhone', kind: 'phone', connected: true },
+      { seat: 1, local: 'pad-0', name: 'P1', kind: 'local', connected: false },
+      { seat: 3, n: 4, name: 'P3', kind: 'phone', connected: true },
     ],
   );
   assert.deepEqual(checkedSeats(null), []);
+  // Whatever the host calls a controller (its phone's kind, a nickname, a gamepad's id) never reaches a seat.
+  const named = checkedSeats(
+    [
+      'iPhone',
+      'Android phone',
+      'Mac',
+      'PC',
+      'Ola’s phone',
+      'Xbox Wireless Controller (Vendor: 045e)',
+      42,
+      undefined,
+    ].map((name, at) => ({ seat: at + 1, name, kind: at === 5 ? 'local' : 'phone', connected: true })),
+  );
+  assert.deepEqual(
+    named.map((seat) => seat.name),
+    ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'],
+  );
+  assert.doesNotMatch(JSON.stringify(named), /iPhone|Android|Mac|PC|Ola|Xbox|Vendor/);
 });
 
 test("a phone's state is a standard gamepad, and a gamepad's buttons and sticks a state again", () => {
@@ -226,24 +244,24 @@ test("this device's gamepads take seats as they are first pressed, through the d
   const pads = ownPads(() => display);
   list = [gamepad(0, false), null, gamepad(2, true)];
   assert.equal(pads.poll().length, 2);
-  assert.deepEqual(local, [['pad-2', 'Xbox Wireless Controller', true]], 'only a gamepad pressed takes a seat');
+  // The host's controls hear what it is, never which: its browser's id goes to no one.
+  assert.deepEqual(local, [['pad-2', 'Gamepad', true]], 'only a gamepad pressed takes a seat');
   const seat: Seat = { seat: 3, local: 'pad-2', name: 'Xbox', kind: 'local', connected: true };
   assert.deepEqual(pads.gamepadOf(seat), { index: 2, id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e)' });
   assert.deepEqual(pads.seats([seat]), [seat], "the display's seats");
   list = [gamepad(0, false)];
   pads.poll();
-  assert.deepEqual(local.at(-1), ['pad-2', 'Xbox Wireless Controller', false], 'a gamepad that goes gives its seat up');
+  assert.deepEqual(local.at(-1), ['pad-2', 'Gamepad', false], 'a gamepad that goes gives its seat up');
   display = undefined;
   list = [gamepad(0, true), gamepad(1, true, 'Pad')];
   pads.poll();
   assert.deepEqual(
-    pads.seats([]).map(({ seat, local: id, kind }) => [seat, id, kind]),
+    pads.seats([]).map(({ seat, local: id, kind, name }) => [seat, id, kind, name]),
     [
-      [1, 'pad-0', 'local'],
-      [2, 'pad-1', 'local'],
+      [1, 'pad-0', 'local', 'P1'],
+      [2, 'pad-1', 'local', 'P2'],
     ],
   );
-  assert.equal(padName('  (odd)'), 'Gamepad');
 });
 
 test("this device's gamepads that took seats before the host's controls opened take them there as they open", () => {
@@ -263,7 +281,7 @@ test("this device's gamepads that took seats before the host's controls opened t
   );
   display = { local: (id, name, on) => void local.push([id, name, on]) };
   pads.poll();
-  assert.deepEqual(local, [['pad-0', 'Pad', true]], 'the seat goes to the controls');
+  assert.deepEqual(local, [['pad-0', 'Gamepad', true]], 'the seat goes to the controls');
   pads.poll();
   assert.equal(local.length, 1, 'once');
 });

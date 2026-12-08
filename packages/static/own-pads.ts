@@ -1,12 +1,12 @@
 // This device's own gamepads (the TV's, the laptop's): each takes a seat on its first press, through the display's
 // local(), and gives it up when it goes; where the host has no controls, the page gives them seats itself. A game's frame
 // reads them as the browser's own gamepads, at their seats (game-pads.ts); the page reads them to move around its menus.
+// A gamepad is P1 to P8 by its seat, as any player: its browser's id goes to no one, the host's controls included.
 import { SEATS, type Display, type Seat } from './controls.ts';
 
-type Own = { local: string; index: number; id: string; name: string };
-
-/** A short name for a gamepad: the browser's id up to its first parenthesis. */
-export const padName = (id: string) => id.split('(')[0]?.trim().slice(0, 24) || 'Gamepad';
+type Own = { local: string; index: number; id: string };
+/** What the host's controls hear a gamepad of this device's called: what it is, never which. */
+const PAD = 'Gamepad';
 
 const connected = (): Gamepad[] => {
   try {
@@ -21,19 +21,19 @@ export function ownPads(display: () => Pick<Display, 'local'> | undefined) {
   const kept: Seat[] = [];
 
   function take(pad: Gamepad) {
-    const own = { local: 'pad-' + pad.index, index: pad.index, id: pad.id, name: padName(pad.id) };
+    const own = { local: 'pad-' + pad.index, index: pad.index, id: pad.id };
     known.set(pad.index, own);
     const shown = display();
     if (shown) {
-      shown.local(own.local, own.name, true);
+      shown.local(own.local, PAD, true);
       return;
     }
     const seat = Array.from({ length: SEATS }, (_, at) => at + 1).find((at) => !kept.some((item) => item.seat === at));
-    if (seat !== undefined) kept.push({ seat, local: own.local, name: own.name, kind: 'local', connected: true });
+    if (seat !== undefined) kept.push({ seat, local: own.local, name: 'P' + seat, kind: 'local', connected: true });
   }
   function drop(own: Own) {
     known.delete(own.index);
-    display()?.local(own.local, own.name, false);
+    display()?.local(own.local, PAD, false);
     const at = kept.findIndex((item) => item.local === own.local);
     if (at >= 0) kept.splice(at, 1);
   }
@@ -43,7 +43,7 @@ export function ownPads(display: () => Pick<Display, 'local'> | undefined) {
     poll() {
       // The seats the page gave before the host's controls opened go to them as they open.
       const shown = display();
-      if (shown) for (const seat of kept.splice(0)) if (seat.local) shown.local(seat.local, seat.name, true);
+      if (shown) for (const seat of kept.splice(0)) if (seat.local) shown.local(seat.local, PAD, true);
       const pads = connected();
       for (const pad of pads) {
         const own = known.get(pad.index);

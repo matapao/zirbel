@@ -58,7 +58,7 @@ test("a game is an entry in the history: Back leaves it, and nothing of Zirbel's
   // A phone takes P1, with a word: a game for one has no place left, so the button goes, and comes back as the phone
   // leaves; the card doesn't.
   await stub(page, 'seat', [{ seat: 1, n: 2, name: 'Pixel', kind: 'phone', connected: true }]);
-  await page.waitForFunction(() => document.querySelector('#toast.shown')?.textContent === 'P1Pixelconnected');
+  await page.waitForFunction(() => document.querySelector('#toast.shown')?.textContent === 'P1connected');
   await button.waitFor({ state: 'hidden' });
   await stub(page, 'seat', [{ seat: 2, n: 3, name: 'iPhone', kind: 'phone', connected: true }]);
   await button.waitFor();

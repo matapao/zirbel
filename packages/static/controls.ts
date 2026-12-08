@@ -1,7 +1,8 @@
 // The host's controls, as the static player uses them: its display client, /.skalet/controls.js, which opens a session
 // (a space with the built-in rules controls-v1) that phones join by its QR code or its code, running the host's own
 // controller page (/.skalet/controller, the manifest's join page), and the device's own gamepads by local(). A seat is a
-// place: seat 1 is P1. The module is loaded at run time, never bundled; where the host has none (a plain web server),
+// place: seat 1 is P1, and that is all a player is called. Whatever name the host gives a controller (a phone's kind,
+// from its browser) goes no further than checkedSeats: no screen, toast or game ever shows it. The module is loaded at run time, never bundled; where the host has none (a plain web server),
 // the player plays with the keyboard and the device's own gamepads alone.
 import type { InputState } from '../web/standard-pad.ts';
 import { linkKeys } from './space-link.ts';
@@ -10,6 +11,7 @@ export type Seat = {
   seat: number;
   n?: number;
   local?: string;
+  /** Its place, P1 to P8: never a name the host gave. */
   name: string;
   kind: 'phone' | 'local';
   connected: boolean;
@@ -48,15 +50,13 @@ const LISTENER = 'play';
 // A module of the host's, loaded at run time rather than bundled into the page.
 const load = (path: string) => import(path) as Promise<Record<string, unknown>>;
 
-const fallbackName = { phone: 'Phone', local: 'Gamepad' } as const;
-
-/** The seats as the display lists them, checked: P1 to P8 alone. */
+/** The seats as the display lists them, checked: P1 to P8 alone, each called by its place, whatever the host named it. */
 export function checkedSeats(value: unknown): Seat[] {
   if (!Array.isArray(value)) return [];
   const seats: Seat[] = [];
   for (const item of value as unknown[]) {
     if (typeof item !== 'object' || item === null) continue;
-    const { seat, n, local, name, kind, connected } = item as Record<string, unknown>;
+    const { seat, n, local, kind, connected } = item as Record<string, unknown>;
     if (typeof seat !== 'number' || !Number.isInteger(seat) || seat < 1 || seat > SEATS) continue;
     if (kind !== 'phone' && kind !== 'local') continue;
     if (seats.some((other) => other.seat === seat)) continue;
@@ -64,7 +64,7 @@ export function checkedSeats(value: unknown): Seat[] {
       seat,
       ...(typeof n === 'number' ? { n } : {}),
       ...(typeof local === 'string' ? { local } : {}),
-      name: typeof name === 'string' && name.trim() ? name.trim().slice(0, 40) : fallbackName[kind],
+      name: 'P' + seat,
       kind,
       connected: connected !== false,
     });

@@ -70,7 +70,8 @@ test('the library, the pairing and the places, and a game played with a phone an
 
   // A phone takes P1; its d-pad moves the focus, and its A chooses.
   await stub(page, 'seat', [{ seat: 1, n: 2, name: 'Pixel', kind: 'phone', connected: true }]);
-  await page.waitForFunction(() => document.querySelector('#players .chip')?.textContent === 'P1Pixel');
+  // Called by its place alone, whatever the host named the phone.
+  await page.waitForFunction(() => document.querySelector('#players .chip')?.textContent === 'P1');
   assert.equal(await page.locator('#pair.alone').count(), 0);
   await tap(page, 1, { 'dpad.x': 1 });
   assert.notEqual(await focused(page), 'game:controller-check');
@@ -101,12 +102,17 @@ test('the library, the pairing and the places, and a game played with a phone an
         }),
     );
   assert.equal(added, 'load');
-  // Someone joins and leaves: a toast each time, and nothing else.
+  // Someone joins and leaves: a toast each time, and nothing else. A player is its place: the name the host gave its
+  // phone reaches neither the screen nor the game.
   const pixel = { seat: 1, n: 2, name: 'Pixel', kind: 'phone', connected: true };
   await stub(page, 'seat', [pixel, { seat: 2, name: 'iPhone', kind: 'phone', connected: true }]);
-  await page.waitForFunction(() => document.querySelector('#toast.shown')?.textContent === 'P2iPhoneconnected');
+  await page.waitForFunction(() => document.querySelector('#toast.shown')?.textContent === 'P2connected');
+  const game = page.frames().find((item) => item !== page.mainFrame());
+  const places = await game.evaluate(() => JSON.stringify(window.zirbel?.controls?.places ?? []));
+  assert.match(places, /"P2"/);
+  assert.doesNotMatch(places + (await page.locator('body').innerText()), /Pixel|iPhone/);
   await stub(page, 'seat', [pixel]);
-  await page.waitForFunction(() => document.querySelector('#toast.shown')?.textContent === 'P2iPhoneleft');
+  await page.waitForFunction(() => document.querySelector('#toast.shown')?.textContent === 'P2left');
   const layouts = await calls(page, 'layout');
   assert.ok(
     layouts.some(([, layout]) => layout.right?.[0]?.id === 'boost'),
@@ -278,7 +284,7 @@ test('with Skalet: a phone paired by the QR code chooses a game and plays it', w
   assert.match(await tv.locator('#pair .phone-card-code').innerText(), /^[A-Z0-9]{4,8}$/);
   const phone = await (await browser.newContext({ viewport: { width: 800, height: 400 }, hasTouch: true })).newPage();
   await phone.goto(await tv.locator('#pair .phone-card').getAttribute('data-link'));
-  await tv.waitForFunction(() => document.querySelector('#players .chip')?.textContent?.startsWith('P1'));
+  await tv.waitForFunction(() => document.querySelector('#players .chip')?.textContent === 'P1');
   const press = async (id) => {
     const button = phone.locator(`[data-key="${id}"]`).first();
     await button.waitFor();

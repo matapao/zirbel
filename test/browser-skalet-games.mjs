@@ -186,7 +186,7 @@ for (const [id, game] of Object.entries(GAMES))
         await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
       ).newPage();
       await phone.goto(await page.locator('#pair .phone-card').getAttribute('data-link'));
-      await page.waitForFunction(() => document.querySelector('#players .chip')?.textContent?.startsWith('P1'));
+      await page.waitForFunction(() => document.querySelector('#players .chip')?.textContent === 'P1');
       await page.locator(`[data-key="game:${id}"]`).click();
       await pickOne(page);
       await phone.waitForFunction((title) => document.body.textContent.includes(title), declared(id).title, {

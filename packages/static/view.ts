@@ -51,14 +51,14 @@ export async function renderPairing(pairing: Pairing | null | undefined, alone: 
   await pairCard.show({ link: pairing.link, code: pairing.code, hint: alone });
 }
 
-/** A seat as people read it: P1 · iPhone, in its place's colour. */
+/** A seat as people read it: P1, in its place's colour, and nothing else. */
 const seatChip = (seat: Seat, tag: 'li' | 'span' = 'li') => {
   const chip = el(tag, 'chip');
   chip.style.setProperty('--seat', PLACE_COLORS[seat.seat - 1] ?? PLACE_COLORS[0]);
-  chip.append(el('b', '', 'P' + seat.seat), el('span', '', seat.name));
+  chip.append(el('b', '', 'P' + seat.seat));
   return chip;
 };
-const chipKey = (seat: Seat) => seat.seat + ' ' + seat.kind + ' ' + seat.name;
+const chipKey = (seat: Seat) => seat.seat + ' ' + seat.kind;
 
 /** The players now, as chips: a new one comes in, one that went fades out, and one whose controller dropped dims. */
 export function renderPlayers(seats: readonly Seat[]) {
