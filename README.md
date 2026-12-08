@@ -64,6 +64,8 @@ node --max-semi-space-size=2 dist/server.mjs --host-only --lan ...   # same flag
 
 The Go host is one static binary with the player files embedded, so it needs no Node. A release plays only on a host built from the same runtime.
 
+Behind a proxy that ends TLS, such as a cloud's, `--host-only --lan --public-url https://games.example` takes requests to that host as sent there: links, game pages and the TV page's QR codes are on it, and `--client-address-header` names the header the proxy gives each player's address in (`Fly-Client-IP` on fly.io). `deploy/fly/` builds such a host for fly.io, with Kattene Hopper in its lobby.
+
 ### A Zirbel box
 
 `node dist/server.mjs --box --port 80` (or `ZIRBEL_BOX=1`) runs the editor for a small computer on your network, such as a single-board computer without a screen, reached at `http://<hostname>.local`. The box itself uses the editor as on a laptop. Other devices on its network must pair first, at `/pair`: with a one-time code from a device already paired or from the box's setup page, valid for ten minutes, or, while no device has ever paired, by claiming the box with one click. Paired devices and their sessions are kept hashed in the account folder, and can be removed in Box settings.
