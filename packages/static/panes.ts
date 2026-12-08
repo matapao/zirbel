@@ -60,10 +60,13 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
     return card;
   });
   const held = (seat: number) => screen.seats().some((item) => item.seat === seat);
+  let carded = false;
   function drawCards() {
+    carded = false;
     cards.forEach((card, at) => {
       const seat = at + 1;
       const shown = held(seat) ? undefined : screen.pairing(count > 1 ? seat : undefined);
+      carded ||= Boolean(shown);
       if (count > 1) card.element.parentElement?.classList.toggle('shown', Boolean(shown));
       // A pane's card has no code: one typed at the door takes the next free seat, not the pane's.
       if (shown) void card.show(count > 1 ? { link: shown.link } : shown);
@@ -110,6 +113,8 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
     /** P1's frame, which takes focus as the game starts. */
     frame: playing[0].frame,
     invite: playing[0].invite,
+    /** Whether a phone card shows now, in a corner or a pane. */
+    carded: () => carded,
     /** The seats changed: each pane hears of its own, and the cards show where nobody is. */
     seatsChanged() {
       for (const one of playing) one.seatsChanged();

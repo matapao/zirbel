@@ -4,7 +4,7 @@
 // here (pane-picker.ts) and splits the screen into a pane each, with hairlines between them and a card of its own in
 // each pane nobody holds, whose QR code asks for that pane's seat; the phone at seat 2 drives pane 2 as its gamepad 0,
 // its layouts go to that seat alone, and only P1's pane is heard. With Skalet's binary (SKALET=): the panes of a net game
-// are members of one session (skalet-browser-fixture.mjs).
+// are members of one session, whose invitation for other screens waits while a card shows (skalet-browser-fixture.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { calls, focused, frames, screen, SKALET, start, status, stub, tap } from './skalet-browser-fixture.mjs';
@@ -184,5 +184,9 @@ test(
     const one = await status(page, together, 15_000, paneFrame(page, 1));
     const two = await status(page, together, 15_000, paneFrame(page, 2));
     assert.notEqual(one.id, two.id);
+    // One QR code at a time: the session's invitation for other screens waits while the panes' cards show.
+    await page.waitForFunction(() => document.getElementById('invite')?.dataset.link);
+    assert.equal(await page.locator('#invite').isHidden(), true);
+    assert.equal(await page.locator('img.qr').filter({ visible: true }).count(), 2);
   },
 );

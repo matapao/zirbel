@@ -170,12 +170,29 @@ async function run(game: CatalogGame, count: number) {
     // Left while it started: it goes at once.
     if (turn !== entered) return started.close(REMOTE_LAYOUT);
     playing = started;
-    void renderInvite(playing.invite);
+    invited = false;
+    drawInvite();
     playing.frame.focus();
   } catch (reason) {
     if (turn === entered) leaveGame('The game could not start: ' + String((reason as Error)?.message ?? reason));
   } finally {
     if (turn === entered) starting = false;
+  }
+}
+
+/** A net game's invitation for other screens, a QR code for a while: one QR code at a time, so only once no phone card
+ *  shows. Its link is on the page from the start (#invite's data-link), hidden while a card is. */
+let invited = false;
+function drawInvite() {
+  const link = playing?.invite;
+  if (!link) return;
+  const box = byId('invite');
+  if (playing!.carded()) {
+    if (box.dataset.link !== link) void renderInvite(link);
+    box.hidden = true;
+  } else if (!invited) {
+    invited = true;
+    void renderInvite(link);
   }
 }
 
@@ -252,6 +269,7 @@ function frame(now: number) {
     seatsKey = key;
     showSeats(before);
     playing?.seatsChanged();
+    drawInvite();
   }
   const input = reader?.read(seats);
   let home = false;
@@ -324,6 +342,7 @@ async function connect() {
     pairing = next;
     void renderPairing(pairing, seats.length === 0);
     playing?.pairingChanged();
+    drawInvite();
   });
   call((controls) => controls.layout(playing ? { ...STANDARD_LAYOUT } : REMOTE_LAYOUT));
 }
