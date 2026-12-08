@@ -322,6 +322,8 @@ test("a game's cover: its picture beside index.html, and zirbel.json's title, hu
     await write('one/art/zirbel.json', JSON.stringify(described));
     assert.throws(() => catalogGame('art', join(root, 'one/art')), wrong);
   }
+  await write('one/art/zirbel.json', '{ "title": "Art", }');
+  assert.throws(() => catalogGame('art', join(root, 'one/art')), /games\/art\/zirbel\.json is not JSON/);
   await write('one/art/zirbel.json', '{}');
   await write('two/other/index.html', '<title>Another</title>');
   assert.deepEqual(

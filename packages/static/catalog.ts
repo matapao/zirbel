@@ -5,7 +5,7 @@
 // ({ "maxPlayers": 2 to 4 }). Hidden paths (a segment starting with a dot) stay out. The catalog lists every game with
 // its title (zirbel.json's title, else its page's <title>), its cover (cover.webp, .png or .jpg beside index.html, and
 // zirbel.json's cover: { hue, focus: [x, y] }), players and files with their sizes; a game the player can't serve, or a
-// zirbel.json whose title or cover isn't right, fails the build.
+// zirbel.json that isn't JSON or whose title or cover isn't right, fails the build.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describedGame, GAME_BYTES } from '../core/game-files.ts';
@@ -75,14 +75,15 @@ export function hueOf(id: string) {
 
 const fraction = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
 
-/** zirbel.json's title and cover, checked: a value that isn't right fails, with where it is. */
+/** zirbel.json's title and cover, checked: a value that isn't right fails, with where it is, as does a zirbel.json that
+ *  isn't JSON (which would leave the game alone, its title and cover unread). */
 function looks(text: string | undefined, where: string) {
   if (text === undefined) return {};
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    return {};
+    throw new Error(where + ' is not JSON.');
   }
   const { title, cover } = (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown>;
   if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.trim().length > 80))
