@@ -4,13 +4,13 @@
 // zirbel.controls together (game-static.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkedSeats, type Display, type InputState, type Seat } from '../packages/static/controls.ts';
+import { checkedSeats, type Display, type Seat } from '../packages/static/controls.ts';
 import { ownPads, padName } from '../packages/static/own-pads.ts';
 import { layoutIds, seatReader } from '../packages/static/seat-input.ts';
 import { cleanState, gameControls, type ControlPlace } from '../packages/web/game-controls.ts';
 import { screenPads } from '../packages/web/game-pads.ts';
 import { staticFrame } from '../packages/web/game-static.ts';
-import { standardPad, stateOfPad, STANDARD_IDS } from '../packages/web/standard-pad.ts';
+import { standardPad, stateOfPad, STANDARD_IDS, type InputState } from '../packages/web/standard-pad.ts';
 
 // A frame's window, as far as game-pads.ts reaches it, with no gamepads of its own.
 Object.assign(globalThis, { window: Object.assign(new EventTarget(), { setTimeout, clearTimeout }) });

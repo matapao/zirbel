@@ -2,11 +2,9 @@
 // input state, and the controls pressed since the last update (so a tap shorter than a frame counts), at its place
 // (place 0 is seat 1, P1). The ids looked for are the standard layout's and those of the layouts a game set; a read
 // that holds nothing new gives none, except the one after a press, which lets it go.
-import { cleanState } from '../web/game-controls.ts';
-import { STANDARD_IDS } from '../web/standard-pad.ts';
-import type { Display, InputState, Seat } from './controls.ts';
-
-export type SeatInput = { place: number; s: InputState; p?: InputState };
+import { cleanState, type PlaceInput } from '../web/game-controls.ts';
+import { STANDARD_IDS, type InputState } from '../web/standard-pad.ts';
+import type { Display, Seat } from './controls.ts';
 
 const ZONES = ['top', 'left', 'center', 'right'] as const;
 
@@ -38,8 +36,8 @@ export function seatReader(display: Pick<Display, 'state' | 'pressed' | 'pressVa
       for (const id of layoutIds(layout)) learned.add(id);
     },
     /** Each connected phone's input now, or none where nothing changed since the last read. */
-    read(seats: readonly Seat[]): SeatInput[] | undefined {
-      const list: SeatInput[] = [];
+    read(seats: readonly Seat[]): PlaceInput[] | undefined {
+      const list: PlaceInput[] = [];
       let pressedAny = false;
       for (const seat of seats) {
         if (seat.kind !== 'phone' || !seat.connected) continue;

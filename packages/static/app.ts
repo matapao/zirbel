@@ -115,7 +115,7 @@ async function start(game: CatalogGame) {
       game,
       place,
       sdk: await sdk,
-      display: () => display,
+      call,
       seats: () => seats,
       gamepadOf: (seat) => pads.gamepadOf(seat),
       learn: (layout) => reader?.learn(layout),

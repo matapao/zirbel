@@ -3,9 +3,8 @@
 // controller page (/.skalet/controller, the manifest's join page), and the device's own gamepads by local(). A seat is a
 // place: seat 1 is P1. The module is loaded at run time, never bundled; where the host has none (a plain web server),
 // the player plays with the keyboard and the device's own gamepads alone.
+import type { InputState } from '../web/standard-pad.ts';
 
-/** Control values by id; a control that isn't touched isn't there. */
-export type InputState = Record<string, number>;
 export type Seat = {
   seat: number;
   n?: number;

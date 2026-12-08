@@ -19,8 +19,17 @@ const MAX_KEYS = 64;
 const MAX_ID = 40;
 /** The longest picture a controller takes, as a data: URL: what fits one message of the host's controls. */
 const MAX_PICTURE = 64 * 1024;
-const isPlace = (value: unknown): value is number =>
+/** A place, 0 to 7: the page checks the frame's with it too (packages/static/play.ts). */
+export const isPlace = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < MAX_PLACES;
+const unit = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+/** A rumble as the host's controls take it: up to 5 s, each motor from 0 to 1. */
+export const rumbleEffect = (ms: unknown, strong: unknown, weak: unknown) => ({
+  ms: typeof ms === 'number' && Number.isFinite(ms) ? Math.min(5000, Math.max(0, ms)) : 0,
+  strong: unit(strong),
+  weak: unit(weak),
+});
 
 /** Finite numbers under short keys, and not too many: what any controller may send. */
 export function cleanState(value: unknown): InputState {
@@ -200,11 +209,7 @@ export function gameControls(
     },
     rumble(place: number, effect: Effect = {}) {
       if (!isPlace(place)) throw new Error('Give a place 0 to 7.');
-      const unit = (value: unknown) =>
-        typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
-      const ms =
-        typeof effect.ms === 'number' && Number.isFinite(effect.ms) ? Math.min(5000, Math.max(0, effect.ms)) : 0;
-      post({ op: 'rumble', place, ms, strong: unit(effect.strong), weak: unit(effect.weak) });
+      post({ op: 'rumble', place, ...rumbleEffect(effect.ms, effect.strong, effect.weak) });
     },
   };
 

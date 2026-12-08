@@ -6,16 +6,17 @@
 // and Escape that it left alone (zirbel.leave), which goes back to the library. A net game's space is shared with the
 // frame (multiplayer.ts).
 import { MAX_PLACES } from '../sdk/controls.ts';
+import { isPlace, rumbleEffect, type PlaceInput } from '../web/game-controls.ts';
 import type { Display, Seat } from './controls.ts';
 import { fileAnswer, loadGame, type CatalogGame, type Place } from './game-load.ts';
 import { gameSession } from './multiplayer.ts';
-import type { SeatInput } from './seat-input.ts';
 
 type Context = {
   game: CatalogGame;
   place: Place;
   sdk: string;
-  display: () => Display | undefined;
+  /** Calls the host's controls, where there are some; what they refuse changes nothing. */
+  call: (what: (display: Display) => void) => void;
   /** The seats now, and the browser's gamepad at a local one. */
   seats: () => readonly Seat[];
   gamepadOf: (seat: Seat) => { index: number; id: string } | undefined;
@@ -33,10 +34,6 @@ const IMAGE = /\.(?:png|jpe?g|webp|gif|avif|svg)$/i;
 const ASSET_BYTES = 128 * 1024;
 const record = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
-const unit = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
-const isPlace = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < MAX_PLACES;
 
 /** Names to strings, as the controls' theme takes them: at most `most`, each name a word and each text short. */
 function named(value: unknown, most: number) {
@@ -52,7 +49,7 @@ const randomKey = () =>
 
 /** Opens the game in a frame inside view. */
 export async function playGame(view: HTMLElement, context: Context) {
-  const { game, place } = context;
+  const { game, place, call } = context;
   const key = randomKey();
   const frame = document.createElement('iframe');
   frame.className = 'game-frame';
@@ -64,15 +61,6 @@ export async function playGame(view: HTMLElement, context: Context) {
   let themed = false;
   const post = (type: string, value: unknown, transfer: Transferable[] = []) =>
     port?.postMessage({ type, value }, transfer);
-  const call = (what: (display: Display) => void) => {
-    const display = context.display();
-    if (!display) return;
-    try {
-      what(display);
-    } catch (reason) {
-      console.warn('Zirbel: the controls refused that', reason);
-    }
-  };
 
   // The game's document first, then its space: a game that can't be read opens none, and leaves nothing behind.
   const net = new Map<string, string>();
@@ -147,10 +135,9 @@ export async function playGame(view: HTMLElement, context: Context) {
       themed = true;
       call((display) => display.theme(theme, texts));
     } else if (message.op === 'rumble' && isPlace(message.place) && seatAt(message.place)) {
+      const effect = rumbleEffect(message.ms, message.strong, message.weak);
       const at = message.place;
-      const ms =
-        typeof message.ms === 'number' && Number.isFinite(message.ms) ? Math.min(5000, Math.max(0, message.ms)) : 0;
-      call((display) => display.rumble(at + 1, { ms, strong: unit(message.strong), weak: unit(message.weak) }));
+      call((display) => display.rumble(at + 1, effect));
     }
   }
 
@@ -168,9 +155,9 @@ export async function playGame(view: HTMLElement, context: Context) {
       );
     } else if (type === 'zirbel.controls') fromControls(value);
     else if (type === 'zirbel.rumble' && message && isPlace(message.slot) && phoneAt(message.slot)) {
+      const effect = rumbleEffect(message.duration, message.strong, message.weak);
       const at = message.slot;
-      const ms = typeof message.duration === 'number' ? Math.min(5000, Math.max(0, message.duration)) : 0;
-      call((display) => display.rumble(at + 1, { ms, strong: unit(message.strong), weak: unit(message.weak) }));
+      call((display) => display.rumble(at + 1, effect));
     } else if (type === 'zirbel.leave') context.leave();
     else if (type === 'zirbel.error' && typeof value === 'string') context.say(value.slice(0, 500));
     else if (type === 'zirbel.state') session?.send(value);
@@ -205,7 +192,7 @@ export async function playGame(view: HTMLElement, context: Context) {
       post('zirbel.seats', places());
     },
     /** Each phone's input, as the page read it this frame. */
-    input(list: SeatInput[]) {
+    input(list: PlaceInput[]) {
       post(
         'zirbel.input',
         list.filter((item) => item.place < MAX_PLACES),
