@@ -56,7 +56,8 @@ for (const host of hostsUnderTest())
 
       const laptop = await open({ viewport: { width: 1280, height: 860 } });
       await seat(laptop, lan, 'Ada');
-      await laptop.getByRole('button', { name: 'Controllers' }).click();
+      // The phone card's More… opens the Controllers panel.
+      await laptop.locator('#game .phone-card').getByRole('button', { name: 'More…' }).click();
       const panel = laptop.locator('#controllers-panel');
       const code = (await panel.locator('.pad-code').textContent({ timeout: 10_000 }))!;
       assert.match(code, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
@@ -185,7 +186,7 @@ for (const host of hostsUnderTest())
       const laptop = await enter('http://' + address + ':' + link.port, 'Ada', 'member 1');
       // A player page from loopback is the box's own screen, standing in for the TV.
       const tv = await enter('http://127.0.0.1:' + link.port, 'TV', 'member 2');
-      await laptop.getByRole('button', { name: 'Controllers' }).click();
+      await laptop.locator('#game .phone-card').getByRole('button', { name: 'More…' }).click();
       await laptop.locator('#controllers-panel').getByRole('button', { name: 'Show on TV' }).click();
       await laptop.getByRole('heading', { name: 'Your game is on the TV' }).waitFor();
       await tv.frameLocator('iframe').locator('#out').filter({ hasText: 'member 1' }).waitFor({ timeout: 15_000 });

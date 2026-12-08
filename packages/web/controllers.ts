@@ -109,8 +109,9 @@ export function screenControllers(options: {
             /* nothing kept */
           }
           options.onLeaving();
+          // Another seat of this same page: it opens again in this entry of the history, adding none.
           if (target.pathname === location.pathname && target.search === location.search) {
-            location.hash = target.hash;
+            history.replaceState(null, '', target.href);
             location.reload();
           } else location.assign(target);
         },

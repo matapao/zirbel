@@ -9,20 +9,12 @@
   </head>
   <body>
     <main class="player">
-      <header>
-        <div><span class="mark">✦</span> <strong id="game-title">Zirbel</strong> <small id="badge"></small></div>
-        <div class="tools">
-          <span id="connection" role="status"></span
-          ><button id="controllers" type="button" aria-expanded="false" aria-controls="controllers-panel" hidden>
-            Controllers</button
-          ><button id="full" type="button" title="Full screen" aria-label="Full screen">⛶</button
-          ><button id="leave" type="button" hidden>Leave</button>
-        </div>
-      </header>
       <section id="lobby" class="lobby">
-        <form id="join-form" hidden>
-          <p class="eyebrow">ZIRBEL · PRIVATE ROOM</p>
+        <div class="lobby-head">
+          <p class="eyebrow"><span class="mark">✦</span> ZIRBEL <span id="badge"></span></p>
           <h1 id="lobby-title"></h1>
+        </div>
+        <form id="join-form" hidden>
           <label
             >Display name <input name="name" maxlength="24" required placeholder="Explorer" autocomplete="nickname"
           /></label>
@@ -47,6 +39,7 @@
         <a href="/">Back to the lobby</a>
       </section>
       <aside id="controllers-panel" class="controllers" aria-labelledby="controllers-title" hidden></aside>
+      <p id="toast" class="toast" role="status"></p>
       <p id="error" class="error" role="status"></p>
     </main>
   </body>

@@ -1,10 +1,13 @@
 // The player page: a room's game for one seat, in its sandboxed frame (player-frame.ts), its lobby and join form, a net
-// game's space, its controllers and Show on TV.
+// game's space, its controllers and Show on TV. A game is nothing but itself: no bar, the browser's Back leaves it, the
+// connection's trouble is a toast, and the phone card shows how a phone joins while nobody holds P1, its More… the
+// Controllers panel (player-card.ts).
 import type { SeatInfo } from '../sdk/contracts.ts';
 import { RoomClient, fetchRoom, type RoomInfo } from '../sdk/client.ts';
 import { screenControllers, type Controllers } from './controllers.ts';
 import { fromTv, TV_PAGE } from './tv-return.ts';
 import { gameFrame } from './player-frame.ts';
+import { playerCard, toast } from './player-card.ts';
 import { handOver, joinSpace, spaceLink, type PageSpace, type Role } from './player-space.ts';
 
 function byId<T extends HTMLElement>(id: string) {
@@ -22,7 +25,6 @@ const lobby = byId('lobby');
 const game = byId('game');
 const form = byId<HTMLFormElement>('join-form');
 const error = byId('error');
-const connection = byId('connection');
 let info: RoomInfo;
 let client: RoomClient | undefined;
 let seat: SeatInfo | undefined;
@@ -52,18 +54,28 @@ function remember(credential?: string) {
   }
 }
 
-byId('full').addEventListener('click', () => {
-  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-  else void document.documentElement.requestFullscreen().catch(() => {});
-});
-// This page as a screen once its game starts: its controllers, and the panel that shows them. In the editor's preview
-// it reads only the device's own gamepads.
-const controllersButton = byId<HTMLButtonElement>('controllers');
+/** The connection's trouble, as a toast: Connecting… only when it takes a while, and nothing once connected. */
+let troubleTimer: ReturnType<typeof setTimeout> | undefined;
+function connection(status: string) {
+  clearTimeout(troubleTimer);
+  if (!status || status === 'Connected') {
+    toast('');
+    return;
+  }
+  troubleTimer = setTimeout(() => toast(status, 0), status === 'Connecting…' ? 2000 : 0);
+}
+// This page as a screen once its game starts: its controllers, the phone card, and the panel the card's More… opens. In
+// the editor's preview it reads only the device's own gamepads, and shows neither.
 const controllersPanel = byId('controllers-panel');
 let panel: { draw(): void } | undefined;
-function toggleControllers(open = controllersPanel.hidden) {
+const card = playerCard(byId('game'), {
+  controllers: () => controllers,
+  more: () => toggleControllers(),
+});
+function toggleControllers(open = controllersPanel.hidden !== false) {
   controllersPanel.hidden = !open;
-  controllersButton.setAttribute('aria-expanded', String(open));
+  card.panel(open);
+  card.draw();
   if (open)
     void import('./controllers-panel.ts').then(({ controllersPanel: drawn }) => {
       panel ??= drawn(controllersPanel, controllers!, {
@@ -73,7 +85,6 @@ function toggleControllers(open = controllersPanel.hidden) {
       panel.draw();
     });
 }
-controllersButton.addEventListener('click', () => toggleControllers());
 function startControllers() {
   if (controllers) return;
   const open = document.body.dataset.preview === undefined;
@@ -81,6 +92,7 @@ function startControllers() {
     open,
     onChange: () => {
       if (!controllersPanel.hidden) panel?.draw();
+      card.draw();
     },
     onShown: onTv,
     // The TV goes to a game shown on it: the member it holds here leaves, so the SDK seats it by the link's ticket.
@@ -92,7 +104,6 @@ function startControllers() {
       }
     },
   });
-  controllersButton.hidden = !open;
 }
 // Show on TV: the box's screen takes this seat (a net game's member hands its place over), and this page controls it.
 async function showOnTv() {
@@ -117,7 +128,7 @@ function onTv(code: string) {
   controllers?.close();
   controllers = undefined;
   toggleControllers(false);
-  controllersButton.hidden = true;
+  card.draw();
   lobby.hidden = true;
   byId('tv-pad').hidden = false;
   void import('./tv-pad.ts').then(({ controlTv }) =>
@@ -125,22 +136,19 @@ function onTv(code: string) {
   );
 }
 
-// A game the TV page went into goes back there when it is left, and its lobby link too.
+// A game the TV page went into links back there when it ends; the browser's Back goes there too.
 if (fromTv()) byId<HTMLAnchorElement>('to-lobby').href = TV_PAGE;
-function leaveRoom(message = 'You left the room.') {
+/** The game ends here (it left its session): this page lets go of its seat and says why. */
+function endGame(message: string) {
   client?.stop();
   remember();
   if (space) {
     void space.leave();
     space = undefined;
   }
-  if (fromTv()) {
-    location.assign(TV_PAGE);
-    return;
-  }
   showLobby(message);
+  byId('to-lobby').hidden = false;
 }
-byId('leave').addEventListener('click', () => leaveRoom());
 
 const authored = gameFrame({
   room,
@@ -160,8 +168,8 @@ function showLobby(message = '') {
   form.hidden = !(invite || netLink?.invite) || Boolean(info?.solo) || Boolean(space);
   byId('to-lobby').hidden = !ticket;
   soloMessage.textContent = message;
-  connection.textContent = '';
-  byId('leave').hidden = true;
+  connection('');
+  card.draw();
 }
 
 function showGame() {
@@ -169,8 +177,7 @@ function showGame() {
   ready = true;
   lobby.hidden = true;
   game.hidden = false;
-  byId('leave').hidden = false;
-  // In the editor the game fills its pane, without the player's own title bar.
+  // In the editor the game fills its pane, with nothing of the player's around it.
   if (info.solo && window.parent !== window && new URLSearchParams(location.search).has('preview'))
     document.body.dataset.preview = '';
   startControllers();
@@ -188,12 +195,12 @@ const ENDED: Record<string, string> = {
  *  for the room's info, and starts the game in it. */
 async function enterSpace(asked?: { name: string; role: Role }) {
   if (!netLink) return;
-  connection.textContent = 'Connecting…';
+  connection('Connecting…');
   const joined = await joinSpace(netLink, asked);
   // Shared with the game's frame at once, so what the others send waits for the game, which loads once the page has the
   // room's info. A game that left the session and didn't come back gives up this page's place in it too.
   await authored.share(joined, () => {
-    if (joined === space) leaveRoom('The game left the session.');
+    if (joined === space) endGame('The game left the session.');
   });
   try {
     info = await fetchRoom<RoomInfo>(room, 'info', undefined, await joined.proof());
@@ -205,7 +212,7 @@ async function enterSpace(asked?: { name: string; role: Role }) {
   describe();
   space = joined;
   joined.on('status', (status) => {
-    if (joined === space) connection.textContent = status === 'reconnecting' ? 'Reconnecting…' : '';
+    if (joined === space) connection(status === 'reconnecting' ? 'Reconnecting…' : '');
   });
   joined.on('closed', ({ reason }) => {
     if (joined !== space || handedOver) return;
@@ -213,7 +220,7 @@ async function enterSpace(asked?: { name: string; role: Role }) {
     showLobby(ENDED[reason] ?? 'This session has ended.');
     form.hidden = true;
   });
-  connection.textContent = '';
+  connection('');
   showGame();
 }
 
@@ -249,11 +256,9 @@ function connect(credential: string) {
           break;
       }
     },
-    (status) => {
-      connection.textContent = status;
-    },
+    connection,
   );
-  connection.textContent = 'Connecting…';
+  connection('Connecting…');
   client.open();
 }
 
@@ -296,7 +301,6 @@ function badgeText(session: RoomInfo) {
 /** The room's title, description and badge, from its info. */
 function describe() {
   document.title = info.manifest.title + ' · Zirbel';
-  byId('game-title').textContent = info.manifest.title;
   byId('lobby-title').textContent = info.manifest.title;
   byId('badge').textContent = badgeText(info);
 }

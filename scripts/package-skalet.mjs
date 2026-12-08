@@ -7,6 +7,7 @@
 // every platform.
 //   package/skalet.json                the manifest
 //   package/web/index.html, zirbel.js, zirbel.css, favicon.svg     the player (packages/static/app.ts)
+//   package/web/phone-card.css         the phone card's stylesheet (public/, packages/web/phone-card.ts)
 //   package/web/runtime/game-sdk.js    window.zirbel, put into every game's frame (packages/web/game-sdk.ts)
 //   package/web/runtime/three.module.js, three/addons/…   three.js for the games that import it
 //   package/web/games/catalog.json, games/<id>/…           the library
@@ -39,6 +40,8 @@ if (manifest.version !== version)
 fs.rmSync(root, { recursive: true, force: true });
 fs.mkdirSync(runtime, { recursive: true });
 fs.cpSync(path.join(REPO, 'packages/static/page'), web, { recursive: true });
+// The phone card's stylesheet, the hosts' player page's too.
+fs.copyFileSync(path.join(REPO, 'public/phone-card.css'), path.join(web, 'phone-card.css'));
 fs.copyFileSync(path.join(REPO, 'packages/static/skalet.json'), path.join(root, 'skalet.json'));
 fs.copyFileSync(path.join(REPO, 'LICENSE'), path.join(root, 'LICENSE'));
 fs.copyFileSync(path.join(REPO, 'node_modules/three/LICENSE'), path.join(runtime, 'three-license.txt'));

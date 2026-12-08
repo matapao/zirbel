@@ -1,3 +1,5 @@
+/* The phone card (phone-card.css) is bundled in: the runtime ships the one stylesheet. */
+@import './phone-card.css';
 :root {
   color-scheme: dark;
   --page: #111812;
@@ -54,39 +56,26 @@ button:hover:not(:disabled) {
   flex-direction: column;
   background: radial-gradient(ellipse at 57% 0%, #273d2d 0, transparent 58%);
 }
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.7rem clamp(0.8rem, 3vw, 2.4rem);
-  border-bottom: 1px solid var(--line);
-  background: #142017;
-  color: var(--quiet);
-}
-header strong {
-  color: var(--ink);
-  font-size: 1.08rem;
-}
-header .mark {
-  color: var(--accent);
-  margin-right: 0.4rem;
-}
-header small {
-  margin-left: 0.4rem;
-  color: var(--accent);
-}
-.tools {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
 .lobby {
   display: grid;
   place-content: center;
   gap: 1rem;
   flex: 1;
   padding: 1.5rem;
+}
+.lobby-head {
+  width: min(24rem, 85vw);
+}
+.lobby-head h1:empty {
+  display: none;
+}
+.mark {
+  margin-right: 0.3rem;
+}
+#badge {
+  margin-left: 0.4rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 .lobby form {
   width: min(24rem, 85vw);
@@ -160,43 +149,70 @@ select {
 .error:not(:empty) {
   padding: 0.55rem 0.9rem;
 }
-@media (max-width: 520px) {
-  header {
-    padding: 0.55rem 0.7rem;
-  }
-  #connection {
-    font-size: 0.76rem;
-  }
-  header small {
-    display: none;
-  }
-}
-
+/* A game: its frame fills the page, with nothing of Zirbel's around it but the phone card and a toast. */
 .game:has(.authored-game) {
-  display: flex;
-  flex: 1;
+  position: fixed;
+  inset: 0;
+  display: block;
   padding: 0;
-  min-height: 0;
 }
 .authored-game {
   display: block;
-  flex: 1;
   width: 100%;
-  height: calc(100dvh - 4rem);
+  height: 100dvh;
   border: 0;
   background: white;
 }
-body[data-preview] .player > header {
-  display: none;
+.player > .error:not(:empty) {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: 1rem;
+  max-width: min(40rem, 80vw);
+  transform: translateX(-50%);
+  border-radius: 0.6rem;
+  background: #142017e6;
 }
-body[data-preview] .authored-game {
-  height: 100dvh;
+.player .phone-card {
+  --card-face: #142017eb;
+  --card-line: var(--line);
+  --card-accent: var(--accent);
+  --card-ink: var(--ink);
+  --card-mute: var(--quiet);
+}
+.toast {
+  position: fixed;
+  z-index: 7;
+  top: 1rem;
+  left: 50%;
+  margin: 0;
+  padding: 0.35em 1em;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #142017eb;
+  color: var(--ink);
+  font-size: 0.95rem;
+  opacity: 0;
+  transform: translate(-50%, -140%);
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.35s;
+  pointer-events: none;
+}
+.toast.shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
 }
 
 /* Controllers: how phones join, each place with its controller, and Show on TV. */
 .controllers {
   position: fixed;
-  top: 3.4rem;
+  top: 0.8rem;
   right: 0.8rem;
   bottom: 0.8rem;
   z-index: 5;
@@ -237,11 +253,6 @@ body[data-preview] .authored-game {
   padding-left: 0.18em;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
-}
-.qr-frame {
-  display: block;
-  width: min(13rem, 60vw);
-  aspect-ratio: 1;
 }
 .qr {
   display: block;
@@ -289,11 +300,6 @@ body[data-preview] .authored-game {
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   padding: 0.35rem;
-}
-.places .qr-place {
-  width: 4.2rem;
-  height: 4.2rem;
-  flex: none;
 }
 .controllers-actions {
   display: flex;
