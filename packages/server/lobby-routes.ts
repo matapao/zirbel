@@ -28,7 +28,7 @@ const PAD_PAGE = /^\/pad(?:\/[A-Za-z0-9-]{1,16})?$/;
 // nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- plain HTTP by design
 const tvPolicy = (host: string) => PAGE_POLICY.replace("connect-src 'self'", "connect-src 'self' ws://" + host);
 /** The scripts and styles beside the lobby's, TV's and pad's pages, served by their own names. */
-const PAGE_FILES = ['/lobby.js', '/lobby.css', '/tv.js', '/tv.css', '/pad.js', '/pad.css'];
+const PAGE_FILES = ['/lobby.js', '/lobby.css', '/tv.js', '/tv.css', '/pad.js', '/pad.css', '/pad-layout.css'];
 
 /** The lobby's own page or file a path names, if it names one. */
 function lobbyFile(pathname: string) {

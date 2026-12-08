@@ -94,6 +94,7 @@ const LOBBY_FILES = [
   'pad.html',
   'pad.js',
   'pad.css',
+  'pad-layout.css',
 ] as const;
 export type LobbyFiles = ReadonlyMap<string, RuntimeEntry>;
 export function lobbyFiles(webRoot: string): LobbyFiles {

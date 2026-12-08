@@ -11,6 +11,7 @@
     <meta name="theme-color" content="#111812" />
     <title>Zirbel · Controller</title>
     <link rel="stylesheet" href="/pad.css" />
+    <link rel="stylesheet" href="/pad-layout.css" />
     <script type="module" src="/pad.js"></script>
   </head>
   <body>
@@ -67,12 +68,13 @@
         <button type="button" data-button="0" class="a">A</button>
       </div>
       <p id="status" class="status" role="status"></p>
-      <section id="places" class="places" aria-label="Move to another place" hidden>
-        <p>Move to a free place:</p>
-        <div id="place-list" class="place-list"></div>
-        <button id="places-close" type="button">Stay here</button>
-      </section>
     </main>
+    <main id="layout" aria-label="Controller" hidden></main>
+    <section id="places" class="places" aria-label="Move to another place" hidden>
+      <p>Move to a free place:</p>
+      <div id="place-list" class="place-list"></div>
+      <button id="places-close" type="button">Stay here</button>
+    </section>
     <p class="turn" aria-hidden="true">Turn your phone sideways to play.</p>
   </body>
 </html>

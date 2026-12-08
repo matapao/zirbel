@@ -33,8 +33,9 @@ export function controllersPanel(
 ) {
   let ticking: number | undefined;
   let drawing = 0;
+  // A link carries the screen's token, which lasts as long as the screen (a code changes every 10 minutes).
   const padLink = (place?: number) =>
-    location.origin + '/pad/' + (controllers.info?.code ?? '') + (place === undefined ? '' : '?place=' + place);
+    location.origin + '/pad' + (place === undefined ? '' : '?place=' + place) + '#' + (controllers.info?.token ?? '');
 
   function claimText() {
     const claim = controllers.claiming;

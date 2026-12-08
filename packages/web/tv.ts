@@ -77,6 +77,7 @@ const places = new Places(byId('places'), {
   screen: () => screen,
   base: () => base,
   code: () => info?.code,
+  token: () => info?.token,
   focus,
   say,
 });

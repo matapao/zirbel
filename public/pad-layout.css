@@ -1,0 +1,410 @@
+/* The pad page while it draws a game's layout (pad-layout.ts), as Skalet's controller page draws one (its app.css). A
+   game changes its colours with zirbel.controls.theme: these variables, on .ctl-pad. */
+
+.ctl-pad {
+  --ctl-ink: #1d2a44;
+  --ctl-accent: #ff7a1a;
+  --ctl-accent-text: #fff;
+  --ctl-surface: rgba(255, 255, 255, 0.95);
+  --ctl-pressed: #ffd23f;
+  --ctl-background: linear-gradient(#6cc0f7, #bfe8ff);
+  --ctl-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ctl-good: #3fae4a;
+  --ctl-wait: #ffd23f;
+  --ctl-bad: #e2231a;
+
+  position: fixed;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  container-type: size;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 0.8fr) 1fr;
+  grid-template-rows: auto 1fr;
+  padding: calc(6px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right))
+    calc(10px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  background: var(--ctl-background);
+  color: var(--ctl-ink);
+  font: 600 18px/1.2 var(--ctl-font);
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+.ctl-pad * {
+  box-sizing: border-box;
+  min-width: 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.ctl-pad [hidden] {
+  display: none !important;
+}
+/* Resets as specific as the page's own button rule (pad.css), after it, so the classes below always win; the page's
+   own controls on the surface ([data-own], its place) keep the page's look. */
+button:where(.ctl-pad :not([data-own])) {
+  display: grid;
+  min-height: 0;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+:where(.ctl-pad) p {
+  margin: 0;
+}
+.ctl-pad .place {
+  min-height: 2.6rem;
+  font-size: 16px;
+}
+
+/* Held upright (or with the rotation locked): the surface turns to lie down. */
+.ctl-pad.ctl-turned {
+  transform-origin: top left;
+  transform: rotate(90deg) translateY(-100%);
+  padding: 6px calc(14px + env(safe-area-inset-bottom)) 10px calc(14px + env(safe-area-inset-top));
+}
+
+/* ---------- top bar ---------- */
+.ctl-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+.ctl-zone-top {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---------- zones ---------- */
+.ctl-zone {
+  display: flex;
+  align-items: center;
+  gap: 4cqw;
+}
+.ctl-left {
+  justify-content: flex-start;
+}
+.ctl-right {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3cqh;
+}
+.ctl-center {
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5cqh;
+  text-align: center;
+}
+.ctl-center-controls {
+  display: flex;
+  gap: 3cqw;
+  justify-content: center;
+}
+.ctl-center-controls:empty {
+  display: none;
+}
+
+.ctl-image {
+  width: min(42cqh, 20cqw);
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.15));
+}
+.ctl-title {
+  font-weight: 700;
+  font-size: min(8cqh, 3.8cqw);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.ctl-text {
+  font-weight: 500;
+  font-size: min(5cqh, 2.4cqw);
+  line-height: 1.25;
+  opacity: 0.8;
+  text-wrap: balance;
+}
+.ctl-text:empty,
+.ctl-title:empty {
+  display: none;
+}
+[data-waiting='true'] .ctl-title {
+  font-size: min(7cqh, 3.4cqw);
+}
+
+/* ---------- buttons ---------- */
+.ctl-btn {
+  display: grid;
+  place-items: center;
+  border: 5px solid var(--ctl-ink);
+  box-shadow: 0 7px 0 var(--ctl-ink);
+  transition: transform 0.05s;
+}
+.ctl-btn.ctl-plain {
+  background: var(--ctl-surface);
+  color: var(--ctl-ink);
+}
+.ctl-btn.ctl-accent {
+  background: var(--ctl-accent);
+  color: var(--ctl-accent-text);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+.ctl-btn.ctl-on {
+  transform: translateY(5px);
+  box-shadow: 0 2px 0 var(--ctl-ink);
+  filter: brightness(1.08);
+}
+.ctl-btn.ctl-plain.ctl-on {
+  background: var(--ctl-pressed);
+}
+.ctl-btn svg {
+  width: 46%;
+  height: 46%;
+}
+.ctl-btn .ctl-label {
+  font-weight: 700;
+  line-height: 1.05;
+  text-wrap: balance;
+  text-align: center;
+}
+
+.ctl-m {
+  width: min(36cqh, 17cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.ctl-m .ctl-label {
+  font-size: min(6.5cqh, 3.1cqw);
+}
+.ctl-l {
+  width: min(50cqh, 23cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 8%;
+}
+.ctl-l .ctl-label {
+  font-size: min(8.5cqh, 4cqw);
+}
+.ctl-s {
+  min-width: min(34cqh, 17cqw);
+  padding: 2.4cqh 5cqh 2.8cqh;
+  border-radius: 999px;
+  border-width: 4px;
+  box-shadow: 0 6px 0 var(--ctl-ink);
+}
+.ctl-s .ctl-label {
+  font-size: min(6.5cqh, 3.2cqw);
+}
+.ctl-s svg {
+  width: 1.4em;
+  height: 1.4em;
+}
+.ctl-s.ctl-icon-only {
+  min-width: 0;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border-radius: 50%;
+  border-width: 3px;
+  box-shadow: 0 4px 0 var(--ctl-ink);
+}
+.ctl-s.ctl-icon-only svg {
+  width: 60%;
+  height: 60%;
+}
+.ctl-s.ctl-icon-only.ctl-on {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ctl-ink);
+}
+
+/* Four buttons on the right sit as a gamepad's diamond: the first on top, the second left, the third right, the
+   fourth at the bottom (Y X B A in STANDARD_LAYOUT), each small enough for three rows. */
+.ctl-right:has(> .ctl-btn:nth-child(4):last-child) {
+  display: grid;
+  grid-template: repeat(3, auto) / repeat(3, auto);
+  gap: 1cqh 1.2cqw;
+  place-content: center end;
+}
+.ctl-right:has(> .ctl-btn:nth-child(4):last-child) > .ctl-btn {
+  width: min(24cqh, 12cqw);
+  padding: 0;
+}
+.ctl-right:has(> .ctl-btn:nth-child(4):last-child) > .ctl-btn .ctl-label {
+  font-size: min(7cqh, 3.4cqw);
+}
+.ctl-right:has(> .ctl-btn:nth-child(4):last-child) > :nth-child(1) {
+  grid-area: 1 / 2;
+}
+.ctl-right:has(> .ctl-btn:nth-child(4):last-child) > :nth-child(2) {
+  grid-area: 2 / 1;
+}
+.ctl-right:has(> .ctl-btn:nth-child(4):last-child) > :nth-child(3) {
+  grid-area: 2 / 3;
+}
+.ctl-right:has(> .ctl-btn:nth-child(4):last-child) > :nth-child(4) {
+  grid-area: 3 / 2;
+}
+
+/* ---------- d-pad ---------- */
+.ctl-dpad {
+  display: flex;
+  gap: 4cqw;
+}
+.ctl-dpad-y {
+  flex-direction: column;
+  gap: 3cqh;
+}
+.ctl-dpad-y .ctl-m {
+  width: min(33cqh, 16cqw);
+}
+.ctl-dpad-xy {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  grid-template-rows: repeat(3, auto);
+  gap: 1cqh;
+}
+.ctl-dpad-xy .ctl-m {
+  width: min(25cqh, 12cqw);
+}
+.ctl-dpad-xy .ctl-dir-up {
+  grid-area: 1 / 2;
+}
+.ctl-dpad-xy .ctl-dir-left {
+  grid-area: 2 / 1;
+}
+.ctl-dpad-xy .ctl-dir-right {
+  grid-area: 2 / 3;
+}
+.ctl-dpad-xy .ctl-dir-down {
+  grid-area: 3 / 2;
+}
+
+/* ---------- slider ---------- */
+.ctl-slider {
+  position: relative;
+  overflow: hidden;
+  border: 5px solid var(--ctl-ink);
+  border-radius: 999px;
+  background: linear-gradient(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.6));
+  box-shadow: 0 7px 0 var(--ctl-ink);
+}
+.ctl-slider.ctl-axis-y {
+  width: min(34cqh, 16cqw);
+  height: 100%;
+  max-height: 80cqh;
+}
+.ctl-slider.ctl-axis-x {
+  height: min(30cqh, 14cqw);
+  width: 100%;
+  max-width: 40cqw;
+}
+.ctl-slider.ctl-on {
+  background: linear-gradient(#fff6cf, var(--ctl-pressed));
+}
+.ctl-slider span {
+  position: absolute;
+  font-weight: 700;
+  font-size: min(5.5cqh, 2.6cqw);
+  opacity: 0.55;
+}
+.ctl-axis-y .ctl-slider-start {
+  top: 6%;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.ctl-axis-y .ctl-slider-end {
+  bottom: 6%;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.ctl-axis-x .ctl-slider-start {
+  left: 8%;
+  top: 50%;
+  translate: 0 -50%;
+}
+.ctl-axis-x .ctl-slider-end {
+  right: 8%;
+  top: 50%;
+  translate: 0 -50%;
+}
+.ctl-knob {
+  position: absolute;
+  translate: -50% -50%;
+  transition:
+    top 0.25s ease-out,
+    left 0.25s ease-out;
+}
+.ctl-on .ctl-knob {
+  transition: none;
+}
+.ctl-axis-y .ctl-knob {
+  left: 50%;
+  top: var(--ctl-v, 50%);
+  width: 82%;
+}
+.ctl-axis-x .ctl-knob {
+  top: 50%;
+  left: var(--ctl-v, 50%);
+  height: 82%;
+}
+.ctl-knob img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ctl-knob-dot {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ctl-accent);
+  border: 4px solid var(--ctl-ink);
+}
+.ctl-axis-y .ctl-knob-dot {
+  width: 55%;
+}
+.ctl-axis-x .ctl-knob-dot {
+  height: 55%;
+}
+
+/* ---------- stick ---------- */
+.ctl-stick {
+  position: relative;
+  width: min(62cqh, 28cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 5px solid var(--ctl-ink);
+  background: var(--ctl-surface);
+  box-shadow: 0 7px 0 var(--ctl-ink);
+}
+.ctl-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ctl-accent);
+  border: 4px solid var(--ctl-ink);
+  translate: calc(-50% + var(--ctl-x, 0) * 70%) calc(-50% + var(--ctl-y, 0) * 70%);
+  transition: translate 0.15s ease-out;
+}
+.ctl-stick.ctl-on .ctl-stick-knob {
+  transition: none;
+}
+/* The centre column is the narrow one: a stick there leaves room for the controls on both sides. */
+.ctl-center .ctl-stick {
+  width: min(50cqh, 21cqw);
+}

@@ -40,6 +40,8 @@ type Context = {
   screen: () => Screen | undefined;
   base: () => string;
   code: () => string | undefined;
+  /** The screen's token, which its links carry. */
+  token: () => string | undefined;
   /** Moves focus to a tile by its key, once the places are drawn. */
   focus: (key: string) => void;
   say: (text: string) => void;
@@ -82,12 +84,14 @@ export class Places {
     return this.claim !== undefined || (this.took?.source === source && performance.now() - this.took.at < 1000);
   }
 
-  /** The address that adds a phone at a place, or at the next free one. */
+  /** The address that adds a phone at a place, or at the next free one: it carries the screen's token, which lasts as
+   *  long as the screen (its code changes every 10 minutes). */
   padLink(place?: number) {
-    const code = this.context.code();
-    if (!code) return undefined;
-    const link = new URL('pad/' + encodeURIComponent(code), this.context.base());
+    const token = this.context.token();
+    if (!token) return undefined;
+    const link = new URL('pad', this.context.base());
     if (place !== undefined) link.searchParams.set('place', String(place));
+    link.hash = token;
     return link.href;
   }
 

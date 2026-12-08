@@ -135,6 +135,7 @@ for (const host of hosts) {
     for (const [file, type] of [
       ['pad.js', 'application/javascript; charset=utf-8'],
       ['pad.css', 'text/css; charset=utf-8'],
+      ['pad-layout.css', 'text/css; charset=utf-8'],
     ] as const) {
       const served = await fetch(player + '/' + file);
       assert.deepEqual(

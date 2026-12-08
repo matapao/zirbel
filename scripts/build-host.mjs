@@ -36,6 +36,7 @@ for (const file of [
   'pad.html',
   'pad.js',
   'pad.css',
+  'pad-layout.css',
 ])
   cpSync('dist/web/' + file, web + '/' + file);
 for (const file of readdirSync('dist/web/chunks')) cpSync('dist/web/chunks/' + file, web + '/chunks/' + file);

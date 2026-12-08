@@ -173,7 +173,7 @@ func compress(name string, file *File) {
 // LobbyFiles are the lobby's page and what it loads, the TV page's (/tv) and
 // the pad page's (/pad), which every player listener serves beside its rooms:
 // the host's own, not a release's runtime.
-var LobbyFiles = []string{"lobby.html", "lobby.js", "lobby.css", "tv.html", "tv.js", "tv.css", "pad.html", "pad.js", "pad.css"}
+var LobbyFiles = []string{"lobby.html", "lobby.js", "lobby.css", "tv.html", "tv.js", "tv.css", "pad.html", "pad.js", "pad.css", "pad-layout.css"}
 
 // Lobby holds the lobby files the build has, by name.
 var Lobby = sync.OnceValue(func() map[string]*File {
