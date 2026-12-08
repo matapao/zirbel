@@ -244,10 +244,13 @@ func TestLobbySessionsHaveLimits(t *testing.T) {
 	var session *Room
 	for i := range sessionsPerGuest {
 		room, _, err := lobby.Start("shared", "Ada", "lan", "10.0.0.2")
-		if err != nil {
+		if err != nil || room == nil {
 			t.Fatalf("session %d: %v", i+1, err)
 		}
 		session = room
+	}
+	if session == nil {
+		t.Fatal("no session started")
 	}
 	if _, _, err := lobby.Start("shared", "Ada", "lan", "10.0.0.2"); statusOf(err) != http.StatusTooManyRequests {
 		t.Fatalf("a fourth from one address: %v", err)
