@@ -45,7 +45,7 @@ A game without files sets them in `propose`'s `writeGame` (`maxPlayers`, `net`).
 
 ## zirbel.json
 
-`zirbel.json` beside `index.html` describes the game, as it did for the earlier Zirbel. Zirbel reads `players.max`, a net game's `multiplayer.adapter` (`zirbel://guide/multiplayer`) and `controls` (below) from it, and every library of Zirbel's its `title`, `cover`, `stage`, `back`, `madeBy` and `credits` too (In the library, below):
+`zirbel.json` beside `index.html` describes the game, as it did for the earlier Zirbel. Zirbel reads `players.max`, a net game's `multiplayer.adapter` (`zirbel://guide/multiplayer`) and `controls` (below) from it, every library of Zirbel's its `title`, `cover`, `stage`, `back`, `madeBy` and `credits` (In the library, below), and the static player its `screen` too (On the static player, below):
 
 ```json
 { "players": { "min": 1, "max": 8 } }
@@ -55,10 +55,10 @@ An integer `players.max` above 1 makes the game a net game for that many players
 
 ## Controllers: gamepads, phones and the keyboard
 
-Every screen that shows a game takes controllers: the gamepads of the device it runs on, phones that open the screen's pad page (from the QR code in the player's **Controllers** panel, or at `/pad` with the screen's code, which changes every 10 minutes), and gamepads on a Zirbel box. The game reads them all through the standard Gamepad API, `navigator.getGamepads()` and the `gamepadconnected` and `gamepaddisconnected` events, so **a game that reads gamepads plays with phones and the box's gamepads unchanged**, with no line about Zirbel.
+Every screen that shows a game takes controllers: the gamepads of the device it runs on, phones that open the screen's pad page (from the QR code on the phone card in the game's corner, there while nobody holds P1, or at `/pad` with the screen's code, which changes every 10 minutes), and gamepads on a Zirbel box. The game reads them all through the standard Gamepad API, `navigator.getGamepads()` and the `gamepadconnected` and `gamepaddisconnected` events, so **a game that reads gamepads plays with phones and the box's gamepads unchanged**, with no line about Zirbel.
 
 - Each controller holds a place, P1 to P8: its gamepad's `index` is its place (0 to 7), with `null` at empty places, so "gamepad i is player i + 1" puts P1 on player 1. People choose and swap places on the screen.
-- A phone has the standard layout (`mapping` `'standard'`, 17 buttons and 4 axes: a left stick, a d-pad, A B X Y, LB RB LT RT, Select and Start), unless the game gives it its own (`zirbel.controls.layout`), and its `vibrationActuator.playEffect('dual-rumble', …)` vibrates it where the phone can. A box gamepad has its own layout, or the standard one where it maps to it.
+- A phone has the standard layout (`mapping` `'standard'`, 17 buttons and 4 axes: a left stick, a d-pad, A B X Y, LB RB LT RT, Select and Start), unless the game gives it its own (`zirbel.controls.layout`, or `controls.layout` in `zirbel.json`), and its `vibrationActuator.playEffect('dual-rumble', …)` vibrates it where the phone can. A box gamepad has its own layout, or the standard one where it maps to it.
 - A gamepad's press doesn't count as a user gesture in every browser: unlock audio and fullscreen on a click, a tap or a key too (a TV remote's OK arrives as Enter).
 
 A game that reads only the keyboard gets keys from its `zirbel.json`, written beside the game and never in it. `controls.keys` are P1's keys; `controls.players`, a list of up to 8, gives each place its own `keys`, and the `name` (at most 24 characters) and `color` (`#rrggbb`) of what it drives there, which the screen and that place's phone show. Where `players` is given, `keys` is not used:
@@ -75,6 +75,16 @@ A game that reads only the keyboard gets keys from its `zirbel.json`, written be
 ```
 
 The inputs are `a` `b` `x` `y` `lb` `rb` `lt` `rt` `select` `start` `ls` `rs` `up` `down` `left` `right` `home`; `up`, `down`, `left` and `right` are the d-pad, and the left stick past half way. The values are `KeyboardEvent.code`s: letters and digits, 1 to 24 of them (`KeyA`, `Digit1`, `Space`, `ShiftLeft`, `ArrowUp`, `Enter`, `Escape`). Each press of the gamepad at a place is one `keydown`, each release one `keyup`, with the `code`, and the `key` and `keyCode` a keyboard gives, at the focused element, bubbling to `document` and `window`. Keys with an input Zirbel doesn't know, or a code that isn't one, leave the game without `keys`; a player that isn't right leaves it without `players`.
+
+`controls.layout` is what phones show while the game runs and hasn't sent a layout of its own: one `zirbel.controls.layout` takes (below), for every place. The frame sends it as the page loads, before the game's own scripts run, so a game that sets its own replaces it. Its controls' standard ids (`a`, `dpad`, `ls`, `rt` and the rest) reach a game that reads gamepads as its buttons and axes, and a keyboard-only game as its `keys`. It is checked as a layout a game sends: one that isn't right (a field or type Zirbel doesn't know, a zone past 16 controls, past 256 values or 8 KB of compact JSON) leaves the game without it, and the phones with the standard pad:
+
+```json
+{ "controls": { "layout": {
+  "title": "DRIFTING",
+  "left": [{ "type": "dpad", "id": "dpad", "axes": "x" }],
+  "right": [{ "type": "button", "id": "lt", "label": "BRAKE", "size": "m" }, { "type": "button", "id": "rt", "label": "GAS", "size": "m", "color": "accent" }]
+} } }
+```
 
 ## Where the game runs
 
@@ -131,7 +141,15 @@ Every library of Zirbel's (the static player's, a host's lobby, the editor's Lib
 
 Zirbel's player also comes as a static app of Skalet (`pnpm package:skalet`): a library of built games, each a folder `games/<id>/` with its `index.html`, its files and its `zirbel.json` (a game sharing state says `{ "maxPlayers": 2 }` to 4 in `.zirbel/game.json`), played full screen on a TV or a laptop, with phones (Skalet's controls) and the device's own gamepads as controllers.
 
-In a game, a controller's Home and the keyboard's Escape go back to the library: Escape only when the game leaves it alone, so a game that uses Escape itself calls `event.preventDefault()` on it.
+A game is an entry in the browser's history: its Back goes back to the library, as a controller's Home does. Nothing else of Zirbel's is on the screen but a toast as someone joins or leaves, and the phone card in a corner while nobody holds P1: a QR code a phone's camera opens the controller page by, and the code to type at the door. Escape and every other key are the game's.
+
+A game for several may be played by several on one screen, which splits into a pane each, as `zirbel.json`'s `screen` says:
+
+```json
+{ "players": { "min": 1, "max": 4 }, "screen": { "players": 4, "orientation": "landscape" } }
+```
+
+`screen.players` (an integer, 2 to 8, and never more than the game's own `players.max`; anything else is one) is the most on one screen; `screen.orientation` is the shape of the game's view, `landscape` (about 16:9, the default) or `portrait` (about 9:16). As such a game starts, the screen asks how many play here, 1 to that most, and splits into that many panes, with a hairline between them, in the grid whose panes come closest to the game's shape on that screen. Each pane is the game's own frame, its own player of the session (a member of its space, named P1, P2 …), so a net game plays split screen as it plays on several screens, with no change. Pane k is P(k)'s: the controller at seat k is the frame's place 0, its gamepad 0, and what the frame asks of its controllers (`layout`, `rumble`) goes to seat k's alone. Only P1's pane is heard: the others' Web Audio and media elements are silent. A pane nobody holds shows a QR code for its own seat over the dimmed game.
 
 There the page builds the game's frame itself, and the frame has no network at all: a sandboxed `srcdoc` frame (`allow-scripts allow-pointer-lock`) with an opaque origin, and this policy, where `<folder>` is the game's folder, `<origin>/games/<id>/`:
 
@@ -156,7 +174,8 @@ The frame can't read a file with a synchronous `XMLHttpRequest`, a font by `new 
   - `pressed(id, place?)`: pressed since the update before, a tap shorter than a frame too; `pressValue(id, place?)`: its value as it was pressed (the lowest place's where none is given), or `null`;
   - `active(id, place?)`: held now; `value(id, place?)`: its value now (where no place is given, that of the controller that changed last), or `null` where it isn't held (a slider's from 0 to 1); `axis(id, place?)`: -1 to 1, summed over the places where none is given;
   - `state(place)`: every control held at the place, by id; `consume(id)`: the control counts for nothing until every controller lets go of it.
-- `layout(layout, place?)`: what phones show, at every place or at one: compact JSON up to 8 KB, with lists of controls in `top`, `left`, `center` and `right` (`{ type: 'button', id, label?, icon?, size?: 's' | 'm' | 'l', color? }`, `{ type: 'dpad', id, axes: 'x' | 'y' | 'xy' }`, `{ type: 'slider', id, axis?, label?, knob? }`, `{ type: 'stick', id }`), and `title`, `titleColor`, `text` and `image`. As a game starts, phones show the standard gamepad; as it ends, a remote again.
+- `layout(layout, place?)`: what phones show, at every place or at one: compact JSON up to 8 KB, with lists of controls in `top`, `left`, `center` and `right` (`{ type: 'button', id, label?, icon?, size?: 's' | 'm' | 'l', color? }`, `{ type: 'dpad', id, axes: 'x' | 'y' | 'xy' }`, `{ type: 'slider', id, axis?, label?, knob? }`, `{ type: 'stick', id }`, `{ type: 'tilt', id, label?, size?, color? }`), and `title`, `titleColor`, `text` and `image`. As a game starts, phones show its `zirbel.json`'s `controls.layout`, or else the standard gamepad; as it ends, a remote again.
+- A `tilt` steers by tilting the phone: a round button, off until the player taps it (the phone may ask the player's permission first), and off again with another tap. While it is on, `active(id)` is true and `value(id + '.x')` and `value(id + '.y')` run from -1 to 1 as a marble on the phone would roll, 30° of tilt to 1: `x` toward the pad's right edge (that edge lowered, like a steering wheel turned clockwise), level at 0; `y` toward its bottom edge, from the angle the phone was held at as the tilt went on. Apply your own deadzone. A tilt stays on in later layouts with the same `id`. Only a host's pad page draws one, and only over https (or on the host's own machine): on a box's plain-http pad, where the phone has no motion sensor or the player refuses it, and on the static player, there is no tilt, so keep other controls to steer with.
 - `assets(pictures)`: the pictures layouts name (`image`, a slider's `knob`) by key (`A-Z a-z 0-9 _ . -`, up to 40): `data:image/` URLs, or the game's own pictures by relative path. Up to 32, and 128 KB of data URLs.
 - `theme(colors, texts?)`: the controller page's colours (`ink`, `accent`, `accentText`, `surface`, `pressed`, `background`, `good`, `wait`, `bad`) and its texts, by name (a letter, then letters and digits, up to 32), up to 16 colours and 32 texts of 200 characters.
 - `rumble(place, { ms, strong, weak })`: vibrates the controller at the place, up to 5000 ms, each strength 0 to 1.

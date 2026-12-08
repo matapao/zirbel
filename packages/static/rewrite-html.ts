@@ -2,8 +2,10 @@
 // (scripts, stylesheets, pictures, sounds, icons) becomes something the frame holds. A module script becomes an inline
 // module that imports the module's address, which the frame's import map holds; a classic script and any other file a
 // data: URL; a stylesheet a <style> with its own references inlined (rewrite-css.ts); an inline module's specifiers
-// absolute as a module file's are (rewrite-js.ts). The page's own <base> goes: the frame's document has its own. What
-// isn't one of the game's files stays as it is, and the frame's policy refuses it as before.
+// absolute as a module file's are (rewrite-js.ts). The page's own <base> goes: the frame's document has its own. So does
+// a policy of its own (a Content-Security-Policy <meta>): the frame's is the page's, and the game's, which can only add
+// to it, would refuse what the page inlines (a script-src 'self', a base-uri 'none'). What isn't one of the game's files
+// stays as it is, and the frame's policy refuses it as before.
 //
 // No DOM: a small tokenizer that knows tags, attributes, comments and the elements whose text is raw (script, style),
 // so the same code runs in the page and in Node's tests.
@@ -143,6 +145,8 @@ function rewriteTag(tag: Tag, raw: string, text: string | undefined, base: strin
   });
   const without = (...names: string[]) => attributes.filter((item) => !names.includes(item.name));
   if (tag.name === 'base') return '';
+  if (tag.name === 'meta' && (get(tag, 'http-equiv') ?? '').trim().toLowerCase() === 'content-security-policy')
+    return '';
   if (tag.name === 'script') {
     const type = (get(tag, 'type') ?? '').trim().toLowerCase();
     const module = type === 'module';

@@ -4,7 +4,8 @@
 // space through the page (spaces.bridge), and its net module joins it with via: 'parent', never holding a credential. A
 // game sharing state (zirbel.send and onRoom, a git clone's .zirbel/game.json with maxPlayers and no net) plays over the
 // built-in rules shared-state-v1: each player's state is its member's value, the room its members. Where the host can't
-// open one, a space in the page lets the game play alone.
+// open one, a space in the page lets the game play alone. On a split screen each pane is a member of its own, P1's
+// pane's space joined again by its link by every other pane, one at a time (asAnother).
 import type { CatalogGame } from './game-load.ts';
 
 type Member = { id: string; n: number; name: string; role: 'participant' | 'observer'; connected: boolean };
@@ -55,20 +56,58 @@ const seatOf = (member: Member) => ({
   connected: member.connected,
 });
 
-/** The session of a game for several screens: invite is the link for other screens (none for one joined by a link);
- *  room hears a game sharing state's room as it changes. */
-export async function gameSession(game: CatalogGame, options: { name: string; room(room: Room): void }) {
+let joining: Promise<unknown> = Promise.resolve();
+/** Joins a space this page holds a member of already, as another member: the spaces SDK keeps one member's resume token
+ *  a space in this tab's session storage, and would resume that member, so the join goes without it, by the link's
+ *  invitation, and the first member's token stays. One such join at a time. */
+function asAnother<T>(link: string, join: () => Promise<T>) {
+  const key = 'skalet.space.' + (/skalet\.space=([0-9a-f]{12})/.exec(link)?.[1] ?? '');
+  const run = async () => {
+    let kept: string | null = null;
+    try {
+      kept = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+    } catch {
+      // no storage: nothing to resume
+    }
+    try {
+      return await join();
+    } finally {
+      try {
+        if (kept) sessionStorage.setItem(key, kept);
+      } catch {
+        // as above
+      }
+    }
+  };
+  const done = joining.then(run, run);
+  joining = done.catch(() => undefined);
+  return done;
+}
+
+/** The session of a game for several screens: invite is the link for other screens (none for one joined by a link), and
+ *  link the space's own, which another pane of this screen joins by (pane: its promise, from P1's pane); room hears a
+ *  game sharing state's room as it changes. */
+export async function gameSession(
+  game: CatalogGame,
+  options: { name: string; room(room: Room): void; pane?: Promise<string | undefined> },
+) {
   const spaces = await spacesSdk();
   if (!spaces) return undefined;
   const rules = game.shared ? 'shared-state-v1' : null;
   const binary = Boolean(game.net);
   let space: Space | undefined;
   let invite: string | undefined;
-  if (namesSpace(location.hash)) {
-    const link = location.href;
-    space = await spaces.join({ link, name: options.name, role: 'participant', binary }).catch(() => undefined);
+  let link: string | undefined;
+  const join = (at: string) => spaces.join({ link: at, name: options.name, role: 'participant', binary });
+  if (options.pane) {
+    const first = await options.pane;
+    if (first) space = await asAnother(first, () => join(first)).catch(() => undefined);
+  } else if (namesSpace(location.hash)) {
+    const at = location.href;
+    space = await join(at).catch(() => undefined);
     history.replaceState(null, '', location.pathname + location.search);
-    if (space) invite = link;
+    if (space) invite = link = at;
   } else {
     try {
       const opened = await spaces.open({
@@ -78,7 +117,8 @@ export async function gameSession(game: CatalogGame, options: { name: string; ro
         binary,
         graceSeconds: 60,
       });
-      space = await spaces.join({ link: opened.link, name: options.name, role: 'participant', binary });
+      space = await join(opened.link);
+      link = opened.link;
       invite = playLink(opened.link, game.id);
     } catch (reason) {
       console.warn('Zirbel: no space for others to join', reason);
@@ -107,6 +147,7 @@ export async function gameSession(game: CatalogGame, options: { name: string; ro
   let timer: ReturnType<typeof setTimeout> | undefined;
   return {
     invite,
+    link,
     /** Shares the space with the game's frame (a net game), until end. */
     bridge(frame: HTMLIFrameElement) {
       if (game.net) ends.push(spaces.bridge(frame, joined, {}));

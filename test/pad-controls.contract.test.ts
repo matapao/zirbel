@@ -8,7 +8,10 @@ import { openPad } from '../packages/web/pads-client.ts';
 import { hostsUnderTest } from './helpers.ts';
 import { inbox, ofType, raw, screen, startHost, state } from './pads-contract-fixture.ts';
 
-const jump = { right: [{ type: 'button', id: 'a', label: 'Hopp', size: 'l' }] };
+const jump = {
+  right: [{ type: 'button', id: 'a', label: 'Hopp', size: 'l' }],
+  center: [{ type: 'tilt', id: 'steer', label: 'Tilt', size: 's', color: '#2f7fd6' }],
+};
 const fly = { right: [{ type: 'slider', id: 'fly', axis: 'y', knob: 'plane', start: 'Opp' }], title: 'Fly!' };
 const plane = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22%3E%3C/svg%3E';
 

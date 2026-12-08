@@ -369,6 +369,62 @@ test('any game names the keys gamepads press in zirbel.json, and each place’s,
   );
 });
 
+test('a game gives its phones a layout in zirbel.json, kept where a game could send it, in the order both hosts write', (t) => {
+  const { projects, releases } = install(t);
+  const files = (controls: unknown) => ({ ...folder, 'zirbel.json': base64(JSON.stringify({ controls })) });
+  const game = (layout: unknown, keys?: unknown) =>
+    head(importGameFolder(projects, { files: files({ keys, layout }) }), 'main').game!;
+  const given = {
+    title: 'GO',
+    right: [{ label: 'GAS', axis: 'y', id: 'rt', type: 'slider', size: 'm', color: '#ff5a1f' }],
+    left: [{ type: 'stick', id: 'ls', label: 'STEER' }],
+    top: [],
+  };
+  assert.equal(
+    JSON.stringify(game(given).controls),
+    '{"layout":{"top":[],"left":[{"type":"stick","id":"ls","label":"STEER"}],' +
+      '"right":[{"type":"slider","id":"rt","label":"GAS","size":"m","color":"#ff5a1f","axis":"y"}],"title":"GO"}}',
+  );
+  assert.deepEqual(game({ title: 'GO' }, { a: 'Space' }).controls, { keys: { a: 'Space' }, layout: { title: 'GO' } });
+  const list = (n: number, label: string) =>
+    Array.from({ length: n }, (_, i) => ({ type: 'button', id: 'b' + String.fromCharCode(97 + (i % 26)), label }));
+  const zones = (n: number, label: string) => ({
+    top: list(n, label),
+    left: list(n, label),
+    center: list(n, label),
+    right: list(n, label),
+  });
+  assert.ok(game(zones(10, 'W'.repeat(130))).controls, '40 controls in 8 KB');
+  for (const wrong of [
+    { left: [{ type: 'wheel', id: 'ls' }] },
+    { lefty: [] },
+    { left: [{ type: 'button', id: 'a', onPress: 'go' }] },
+    { left: [{ type: 'button', id: '' }] },
+    { left: [{ type: 'button', id: 'a'.repeat(39) }] },
+    { left: list(17, 'A') },
+    { title: 'T'.repeat(201) },
+    { titleColor: 'url(x)' },
+    { image: 'https://example.com/a.png' },
+    { left: [{ type: 'button', id: 'a', size: 'xl' }] },
+    [],
+    'GO',
+    null,
+    zones(10, 'W'.repeat(190)), // past 8 KB
+    zones(16, 'A'), // past 256 values
+  ]) {
+    assert.equal(game(wrong).controls, undefined, JSON.stringify(wrong).slice(0, 80));
+    assert.deepEqual(game(wrong, { a: 'Space' }).controls, { keys: { a: 'Space' } });
+  }
+
+  // Its release keeps it, and its page carries it for game-sdk to send.
+  const project = importGameFolder(projects, { files: files({ layout: { title: 'GO' } }) });
+  const release = releases.package(project.id, 'main', rights, false);
+  assert.match(
+    gamePage(release, 'http://h/runtime/r/', "'self'", 'http://h/game/r/key/').html,
+    /<script type="application\/json" id="zirbel-controls">\{"layout":\{"title":"GO"\}\}<\/script>/,
+  );
+});
+
 test('a harness edit of a net game keeps the adapter its game/zirbel.json names, while that file is there', async (t) => {
   const { runHarnessChat } = await import('../packages/server/harness-chat.ts');
   const { projects } = install(t);

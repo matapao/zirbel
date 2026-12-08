@@ -1,0 +1,181 @@
+// Split screen on the static player (packages/static/): the grid a screen splits into for a count of panes and a game's
+// orientation (pane-grid.ts), zirbel.json's screen (sdk/screen.ts) as the catalog reads it, the frame's document of a
+// pane that isn't heard (frame-document.ts), and the pairing for one seat, a pane's (controls.ts).
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { screenOf } from '../packages/sdk/screen.ts';
+import { readCatalog } from '../packages/static/catalog.ts';
+import { seatPairing } from '../packages/static/controls.ts';
+import { frameDocument } from '../packages/static/frame-document.ts';
+import { paneGrid, type Grid } from '../packages/static/pane-grid.ts';
+
+/** A grid as rows of text: each cell as [column, row, columns, rows]. */
+const cells = (grid: Grid) => [grid.columns, grid.rows, grid.cells.map((c) => [c.column, c.row, c.columns, c.rows])];
+
+test('a screen splits into rows of panes as close to the game’s shape as they can be, none empty', () => {
+  // On a 16:9 screen, for a landscape game: one; two above each other; three with the last wide; four in a square.
+  assert.deepEqual(cells(paneGrid(1, 1920, 1080)), [1, 1, [[1, 1, 1, 1]]]);
+  assert.deepEqual(cells(paneGrid(2, 1920, 1080)), [
+    1,
+    2,
+    [
+      [1, 1, 1, 1],
+      [1, 2, 1, 1],
+    ],
+  ]);
+  assert.deepEqual(cells(paneGrid(3, 1920, 1080)), [
+    2,
+    2,
+    [
+      [1, 1, 1, 1],
+      [2, 1, 1, 1],
+      [1, 2, 2, 1],
+    ],
+  ]);
+  assert.deepEqual(cells(paneGrid(4, 1280, 800)), [
+    2,
+    2,
+    [
+      [1, 1, 1, 1],
+      [2, 1, 1, 1],
+      [1, 2, 1, 1],
+      [2, 2, 1, 1],
+    ],
+  ]);
+  // Five: three above, two below them, wider; on a squarer screen, two columns of three and two (P1 to P3 down the first).
+  assert.deepEqual(cells(paneGrid(5, 1920, 1080)), [
+    6,
+    2,
+    [
+      [1, 1, 2, 1],
+      [3, 1, 2, 1],
+      [5, 1, 2, 1],
+      [1, 2, 3, 1],
+      [4, 2, 3, 1],
+    ],
+  ]);
+  assert.deepEqual(cells(paneGrid(5, 1280, 800)), [
+    2,
+    6,
+    [
+      [1, 1, 1, 2],
+      [1, 3, 1, 2],
+      [1, 5, 1, 2],
+      [2, 1, 1, 3],
+      [2, 4, 1, 3],
+    ],
+  ]);
+  // A portrait game's two panes stand side by side; on a portrait screen, a landscape game's are stacked.
+  assert.deepEqual(cells(paneGrid(2, 1920, 1080, 'portrait')), [
+    2,
+    1,
+    [
+      [1, 1, 1, 1],
+      [2, 1, 1, 1],
+    ],
+  ]);
+  assert.deepEqual(cells(paneGrid(3, 800, 1280)), [
+    1,
+    3,
+    [
+      [1, 1, 1, 1],
+      [1, 2, 1, 1],
+      [1, 3, 1, 1],
+    ],
+  ]);
+  // Every count from 1 to 8 fills the grid: the cells cover it once each.
+  const screens: [number, number][] = [
+    [1920, 1080],
+    [1280, 800],
+    [800, 1280],
+    [3440, 1440],
+  ];
+  for (const [width, height] of screens)
+    for (let count = 1; count <= 8; count++) {
+      const grid = paneGrid(count, width, height);
+      assert.equal(grid.cells.length, count);
+      const covered = new Set<string>();
+      for (const cell of grid.cells)
+        for (let x = cell.column; x < cell.column + cell.columns; x++)
+          for (let y = cell.row; y < cell.row + cell.rows; y++) {
+            assert.ok(!covered.has(x + ' ' + y), 'a cell holds one pane');
+            covered.add(x + ' ' + y);
+          }
+      assert.equal(covered.size, grid.columns * grid.rows, `${count} on ${width}×${height} leaves no cell empty`);
+    }
+  // Out of range: one pane at least, eight at most; a screen of no size is taken as 16:9.
+  assert.equal(paneGrid(0, 0, 0).cells.length, 1);
+  assert.equal(paneGrid(12, 1920, 1080).cells.length, 8);
+});
+
+test("zirbel.json's screen: up to 8 on one screen, never more than its players, and its orientation", () => {
+  assert.deepEqual(screenOf({ screen: { players: 4 } }, 4), { players: 4 });
+  assert.deepEqual(screenOf({ screen: { players: 4, orientation: 'portrait' } }, 2), {
+    players: 2,
+    orientation: 'portrait',
+  });
+  assert.deepEqual(screenOf({ screen: { players: 12, orientation: 'landscape' } }, 16), { players: 8 });
+  for (const wrong of [
+    {},
+    { screen: 1 },
+    { screen: { players: 1 } },
+    { screen: { players: 2.5 } },
+    { screen: { players: '2' } },
+    null,
+  ])
+    assert.equal(screenOf(wrong, 4), undefined);
+  assert.equal(screenOf({ screen: { players: 4 } }, 1), undefined, 'a game for one');
+});
+
+test('the catalog carries a game’s screen, and a pane that isn’t heard says so in its document', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'zirbel-screen-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const write = async (path: string, text: string) => {
+    await mkdir(join(root, path, '..'), { recursive: true });
+    await writeFile(join(root, path), text);
+  };
+  await write('race/index.html', '<title>Race</title>');
+  await write('race/zirbel.json', JSON.stringify({ players: { max: 3 }, screen: { players: 4 } }));
+  await write('solo/index.html', '<title>Solo</title>');
+  await write('solo/zirbel.json', JSON.stringify({ screen: { players: 4 } }));
+  assert.deepEqual(
+    readCatalog(root).map((game) => [game.id, game.screen]),
+    [
+      ['race', { players: 3 }],
+      ['solo', undefined],
+    ],
+  );
+  const input = {
+    key: 'k1',
+    base: 'http://tv.test/games/race/',
+    runtime: 'http://tv.test/runtime/',
+    html: '<title>Race</title>',
+    sources: {
+      resource: () => undefined,
+      stylesheet: () => undefined,
+      module: () => false,
+      inlineModule: (source: string) => source,
+      style: (css: string) => css,
+    },
+    modules: new Map<string, string>(),
+    files: [],
+    sdk: '',
+  };
+  assert.match(frameDocument({ ...input, sound: false }).html, /id="zirbel-assets" data-key="k1" data-sound="off">/);
+  assert.doesNotMatch(frameDocument(input).html, /data-sound/);
+});
+
+test("a pane's pairing asks for its seat: the host's own, else the link with skalet.seat", () => {
+  const pairing = { link: 'http://tv.test/.skalet/controller#skalet.space=0123456789ab&skalet.invite=x', code: 'K7Q2' };
+  assert.deepEqual(seatPairing({ pairing }, 3), { link: pairing.link + '&skalet.seat=3', code: 'K7Q2' });
+  assert.deepEqual(seatPairing({ pairing: { link: 'http://tv.test/c', code: null } }, 2), {
+    link: 'http://tv.test/c#skalet.seat=2',
+    code: null,
+  });
+  assert.equal(seatPairing({ pairing: null }, 2), null);
+  const own = { link: 'http://tv.test/own', code: 'ABCD' };
+  assert.deepEqual(seatPairing({ pairing, pairingFor: (seat) => (seat === 2 ? own : null) }, 2), own);
+});

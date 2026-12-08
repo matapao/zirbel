@@ -1,0 +1,158 @@
+/* A game on the static player's screen (panes.ts): its panes in a grid with hairlines between them and no gap, each
+   pane nobody holds dimmed under its own phone card; and the picker that asks how many play on this screen
+   (pane-picker.ts), drawn as a terminal draws a window: monospace, hairlines, a miniature of the split. */
+.panes {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 1px;
+  background: rgba(242, 239, 231, 0.42);
+}
+.pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+  container-type: size;
+}
+.panes[data-count='1'] {
+  background: #000;
+}
+.pane .game-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.pane-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 6, 18, 0);
+  pointer-events: none;
+  transition: background 0.45s;
+}
+.pane-cover.shown {
+  background: rgba(8, 6, 18, 0.62);
+}
+
+.picker {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 4vh 4vw;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 42%, #2a2350 0%, rgba(27, 23, 51, 0) 70%),
+    linear-gradient(180deg, var(--z-bg, #1b1733), #151129);
+  font-family: var(--z-mono, monospace);
+}
+.picker-frame {
+  position: relative;
+  display: grid;
+  gap: 1.4rem;
+  justify-items: center;
+  width: min(62rem, 100%);
+  padding: 2.4rem 2.2rem 1.6rem;
+  border: 1px solid var(--z-line2, #f2efe730);
+  background: rgba(17, 14, 34, 0.72);
+}
+.picker-title {
+  position: absolute;
+  top: 0;
+  left: 1.6rem;
+  margin: 0;
+  padding: 0 0.6rem;
+  transform: translateY(-50%);
+  background: var(--z-deep, #110e22);
+  font: 700 0.95rem var(--z-mono, monospace);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--z-acc, #efbc68);
+}
+.picker-question {
+  margin: 0;
+  font-size: 1.35rem;
+  color: var(--z-ink, #f2efe7);
+}
+.picker-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem;
+}
+.picker-choice {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: 6.2rem;
+  padding: 0.7rem 0.6rem 0.8rem;
+  border: 1px solid var(--z-line2, #f2efe730);
+  background: none;
+  color: var(--z-mute, #bab3cf);
+  font-family: var(--z-mono, monospace);
+  cursor: pointer;
+}
+.picker-choice:focus,
+.picker-choice:hover {
+  border-color: var(--z-acc, #efbc68);
+  background: rgba(239, 188, 104, 0.08);
+  color: var(--z-ink, #f2efe7);
+  outline: none;
+}
+.picker-count {
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.picker-choice:focus .picker-count {
+  color: var(--z-acc, #efbc68);
+}
+.mini {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  border: 1px solid currentColor;
+  background: currentColor;
+}
+.mini-cell {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  background: var(--z-deep, #110e22);
+  font-size: 0.75rem;
+}
+.picker-preview {
+  width: min(30rem, 70vw);
+  color: var(--z-line2, #f2efe730);
+}
+.picker-preview .mini {
+  border-color: rgba(242, 239, 231, 0.42);
+  background: rgba(242, 239, 231, 0.42);
+}
+.picker-preview .mini-cell {
+  color: var(--z-mute, #bab3cf);
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+}
+.picker-help {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--z-mute, #bab3cf);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .picker-frame {
+    animation: picker-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes picker-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.6rem);
+    }
+  }
+}

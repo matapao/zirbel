@@ -4,7 +4,7 @@
 // zirbel.controls together (game-static.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkedSeats, type Display, type Seat } from '../packages/static/controls.ts';
+import { checkedSeats, forControls, type Display, type Seat } from '../packages/static/controls.ts';
 import { ownPads, padName } from '../packages/static/own-pads.ts';
 import { layoutIds, seatReader } from '../packages/static/seat-input.ts';
 import { cleanState, gameControls, type ControlPlace } from '../packages/web/game-controls.ts';
@@ -63,6 +63,29 @@ function stubDisplay() {
   };
   return { display, states, pressed };
 }
+
+test("a game's layout goes to the host's controls without its tilts, which they don't know, and the rest as it is", () => {
+  const layout = {
+    title: 'Steer',
+    left: [
+      { type: 'tilt', id: 'steer', label: 'Tilt' },
+      { type: 'dpad', id: 'move', axes: 'x' },
+    ],
+    center: [{ type: 'tilt', id: 'lean' }],
+    right: [{ type: 'button', id: 'a', label: 'Go' }, 'junk', null],
+    image: 'car',
+  };
+  assert.deepEqual(forControls(layout), {
+    title: 'Steer',
+    left: [{ type: 'dpad', id: 'move', axes: 'x' }],
+    center: [],
+    right: [{ type: 'button', id: 'a', label: 'Go' }, 'junk', null],
+    image: 'car',
+  });
+  assert.equal(layout.left.length, 2, 'the game’s own layout stays as it was');
+  const plain = { top: [{ type: 'stick', id: 'ls' }], text: 'Hi' };
+  assert.deepEqual(forControls(plain), plain);
+});
 
 test('the page reads each connected phone at its place, its taps too, and nothing while nothing changes', () => {
   const { display, states, pressed } = stubDisplay();

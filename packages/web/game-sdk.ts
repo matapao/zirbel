@@ -5,6 +5,7 @@ import type { RegisteredObject } from '../sdk/game.ts';
 import type { SeatInfo } from '../sdk/contracts.ts';
 import { checkedControls, checkedLabel, MAX_PLACES, type Controls, type PlaceLabel } from '../sdk/controls.ts';
 import { pressKeys } from './game-keys.ts';
+import { muteSound } from './game-mute.ts';
 import { screenPads } from './game-pads.ts';
 import { staticFrame } from './game-static.ts';
 import { checkedFrame, checkedLocal, checkedPads, type PadEntry } from './pad-state.ts';
@@ -26,6 +27,8 @@ function publishObjects() {
 }
 
 const gameData = document.getElementById('zirbel-assets')!;
+// A game the static player's page says is heard nowhere (a split screen's panes but P1's), before its scripts run.
+if (gameData.dataset.sound === 'off') muteSound();
 /** What a place's player drives, for the screen and the place's phone to show: an adapter's to say, never a game's. */
 const place = (index: number, label: PlaceLabel) => {
   const checked = checkedLabel(label);
@@ -77,7 +80,8 @@ const sdk = {
 };
 Object.defineProperty(window, 'zirbel', { value: Object.freeze(sdk) });
 // A game that reads only the keyboard gets each place's keys from its zirbel.json, and the screen the names and colours
-// it gives its places.
+// it gives its places. The layout it declares there goes to its phones as the game starts, as the game's own would: they
+// show it until the game sends one of its own.
 let controls: Controls | undefined;
 try {
   controls = checkedControls(JSON.parse(document.getElementById('zirbel-controls')?.textContent ?? 'null'));
@@ -85,6 +89,7 @@ try {
   controls = undefined;
 }
 if (controls) {
+  if (controls.layout) staticPage.api.layout(controls.layout);
   pressKeys(controls);
   controls.players?.forEach(({ name, color }, index) => {
     if (name || color) place(index, { name, color });

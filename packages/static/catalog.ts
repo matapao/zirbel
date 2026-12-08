@@ -4,15 +4,16 @@
 // sharing state, not bringing its own netcode, says so in .zirbel/game.json as a git clone of a game does
 // ({ "maxPlayers": 2 to 4 }). Hidden paths (a segment starting with a dot) stay out. The catalog lists every game with
 // its looks (sdk/looks.ts: its title, zirbel.json's, else its page's <title>; its cover, cover.webp, .png or .jpg beside
-// index.html, and zirbel.json's cover: { hue, focus: [x, y] }; its stage, back, madeBy and credits), players and files
-// with their sizes; a game the player can't serve, or a zirbel.json that isn't JSON or whose looks aren't right, fails
-// the build.
+// index.html, and zirbel.json's cover: { hue, focus: [x, y] }; its stage, back, madeBy and credits), players, how many
+// play it on one screen (zirbel.json's screen) and files with their sizes; a game the player can't serve, or a
+// zirbel.json that isn't JSON or whose looks aren't right, fails the build.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describedGame, GAME_BYTES } from '../core/game-files.ts';
 import { checkedControls } from '../sdk/controls.ts';
 import { gameFilePath, MAX_GAME_FILES, NET_PLAYERS, SHARED_PLAYERS } from '../sdk/game.ts';
 import { COVERS, gameLooks, hueOf } from '../sdk/looks.ts';
+import { screenOf } from '../sdk/screen.ts';
 import type { CatalogGame } from './game-load.ts';
 import { decodeEntities } from './rewrite-html.ts';
 
@@ -97,6 +98,10 @@ export function catalogGame(id: string, dir: string): CatalogGame {
   const maxPlayers = described.net ? described.maxPlayers : (own.maxPlayers ?? 1);
   if (!net && maxPlayers > SHARED_PLAYERS)
     throw new Error(where + ': a game sharing state has up to ' + SHARED_PLAYERS + ' players.');
+  // How many may play it on one screen, each in a pane (sdk/screen.ts): gameLooks read zirbel.json as JSON already.
+  const screen = paths.includes('zirbel.json')
+    ? screenOf(JSON.parse(read('zirbel.json').toString('utf8')), maxPlayers)
+    : undefined;
   // Without netcode of its own, a game for several shares state.
   let over: { net?: true; shared?: true } = {};
   if (net) over = { net: true };
@@ -112,6 +117,7 @@ export function catalogGame(id: string, dir: string): CatalogGame {
     ...over,
     ...(described.adapter ? { adapter: described.adapter } : {}),
     ...(controls ? { controls } : {}),
+    ...(screen ? { screen } : {}),
     files,
   };
 }

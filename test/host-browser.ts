@@ -165,6 +165,18 @@ for (const host of hosts) {
       await page.frameLocator('iframe').locator('#out').filter({ hasText: '2 players' }).waitFor({ timeout: 15_000 });
     assert.equal(await second.locator('#badge').textContent(), 'Code ' + code);
     assert.match(second.url(), /\/join\/[^?#]+\?net=lag%3A20#/);
+    // The game alone, filling the page; the browser's Back leaves it for the lobby in one step.
+    assert.equal(await second.locator('header').count(), 0);
+    assert.deepEqual(
+      await second.locator('iframe.authored-game').evaluate((frame) => {
+        const box = frame.getBoundingClientRect();
+        return [box.top, box.height === innerHeight, box.width === innerWidth];
+      }),
+      [0, true, true],
+    );
+    await second.goBack();
+    await second.waitForURL(player + '/?net=lag:20');
+    await second.locator('#sessions li').filter({ hasText: 'Lobby game' }).waitFor();
     assert.deepEqual(failures, []);
   });
 }

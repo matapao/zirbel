@@ -1,6 +1,6 @@
 // The TV page's places (tv.ts): P1 to P8, each with the controller that holds it (a phone, a gamepad on the box, or a
-// gamepad of this device's own) and what it drives there, in its colour. A phone takes the next free place by the big QR
-// code, or a place by its own; "Press A to take P3" gives a place to the next controller whose A goes down; two places
+// gamepad of this device's own) and what it drives there, in its colour. A phone takes the next free place by the one
+// QR code, or by the code; "Press A to take P3" gives a place to the next controller whose A goes down; two places
 // swap, and a place's controller is let go. The host keeps the places of the screen's controllers, and this page those
 // of the device's own gamepads, which it tells the host so it gives them to no one else.
 import type { openScreen, PadInfo } from './pads-client.ts';
@@ -84,13 +84,12 @@ export class Places {
     return this.claim !== undefined || (this.took?.source === source && performance.now() - this.took.at < 1000);
   }
 
-  /** The address that adds a phone at a place, or at the next free one: it carries the screen's token, which lasts as
-   *  long as the screen (its code changes every 10 minutes). */
-  padLink(place?: number) {
+  /** The address that adds a phone at the next free place: it carries the screen's token, which lasts as long as the
+   *  screen (its code changes every 10 minutes). */
+  padLink() {
     const token = this.context.token();
     if (!token) return undefined;
     const link = new URL('pad', this.context.base());
-    if (place !== undefined) link.searchParams.set('place', String(place));
     link.hash = token;
     return link.href;
   }
@@ -262,8 +261,6 @@ export class Places {
       const who = this.holderText(place, holder);
       tile.append(el('span', label(place), 'tag'), el('span', who, 'who'));
       tile.setAttribute('aria-label', label(place) + ': ' + who);
-      const link = holder ? undefined : this.padLink(place);
-      if (link) tile.append(this.picture(link, 'QR code that adds a phone at ' + label(place)));
       tile.addEventListener('click', () => this.choose(place));
       item.append(tile);
       list.append(item);

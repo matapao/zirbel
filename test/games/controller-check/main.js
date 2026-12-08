@@ -1,6 +1,7 @@
 // A check of what a game gets from Zirbel: the gamepads at their places (navigator.getGamepads(), index = place),
-// zirbel.controls (a layout of its own with a slider, the slider's value and the taps of a button at P1), and its own
-// files by relative paths (a module, a stylesheet, JSON by fetch, a picture made as it runs).
+// zirbel.controls (a layout of its own with a slider, the slider's value and the taps of a button at P1, and a tilt, which
+// the static player leaves out of what the host's controls get), and its own files by relative paths (a module, a
+// stylesheet, JSON by fetch, a picture made as it runs).
 import { describe } from './lib/draw.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,6 +31,7 @@ const controls = window.zirbel?.controls;
 const LAYOUT = {
   title: 'Controller check',
   left: [{ type: 'slider', id: 'speed', axis: 'y', label: 'Speed' }],
+  center: [{ type: 'tilt', id: 'steer', label: 'Tilt' }],
   right: [
     { type: 'button', id: 'boost', label: 'Boost', size: 'l', color: 'accent' },
     { type: 'button', id: 'b', label: 'B' },

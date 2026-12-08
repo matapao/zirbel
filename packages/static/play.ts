@@ -2,29 +2,32 @@
 // this page, and what goes over it. To the frame: its places (zirbel.seats: the controls' phones and this device's own
 // gamepads, P1 to P8 as places 0 to 7), each phone's input (zirbel.input), the files it asks for (zirbel.file), and a
 // game sharing state's room (zirbel.room). From the frame: what it asks of its controllers (zirbel.controls: layouts,
-// pictures, theme, rumble, checked here as the host's controls take them), a gamepad's rumble, its state, its errors,
-// and Escape that it left alone (zirbel.leave), which goes back to the library. A net game's space is shared with the
-// frame (multiplayer.ts).
+// its zirbel.json's first, pictures, theme, rumble, checked here as the host's controls take them; a display that opens
+// later gets its layouts again), a gamepad's rumble, its state and its errors. A net game's space is shared with the
+// frame (multiplayer.ts). On a split screen each pane is a frame of its own (panes.ts), a member of the space of its
+// own, and only P1's is heard (pane).
 import { MAX_PLACES } from '../sdk/controls.ts';
 import { isPlace, rumbleEffect, type PlaceInput } from '../web/game-controls.ts';
-import type { Display, Seat } from './controls.ts';
+import { forControls, type Display, type Seat } from './controls.ts';
 import { fileAnswer, loadGame, type CatalogGame, type Place } from './game-load.ts';
 import { gameSession } from './multiplayer.ts';
 
-type Context = {
+/** What a game asks of the host's controls: on a split screen, a pane's are its own seat's (panes.ts). */
+export type GameControls = Pick<Display, 'layout' | 'assets' | 'theme' | 'rumble'>;
+export type Context = {
   game: CatalogGame;
   place: Place;
   sdk: string;
   /** Calls the host's controls, where there are some; what they refuse changes nothing. */
-  call: (what: (display: Display) => void) => void;
+  call: (what: (display: GameControls) => void) => void;
   /** The seats now, and the browser's gamepad at a local one. */
   seats: () => readonly Seat[];
   gamepadOf: (seat: Seat) => { index: number; id: string } | undefined;
   /** A layout the game set, whose controls' taps count from now on. */
   learn: (layout: unknown) => void;
   say: (text: string) => void;
-  /** The game asks to go back to the library: Escape, which the game left alone. */
-  leave: () => void;
+  /** A pane of a split screen: its member's name, whether it is heard, and P1's pane's space, which it joins. */
+  pane?: { name: string; sound: boolean; joins?: Promise<string | undefined> };
 };
 
 const NAME = /^[a-z][A-Za-z0-9]{0,31}$/;
@@ -59,6 +62,9 @@ export async function playGame(view: HTMLElement, context: Context) {
   frame.referrerPolicy = 'no-referrer';
   let port: MessagePort | undefined;
   let themed = false;
+  /** The layouts the game set, for every place and for each (its zirbel.json's first, which the frame sends for it), to
+   *  show again on a display that opens after them. */
+  let layouts: unknown[] = [];
   const post = (type: string, value: unknown, transfer: Transferable[] = []) =>
     port?.postMessage({ type, value }, transfer);
 
@@ -74,10 +80,15 @@ export async function playGame(view: HTMLElement, context: Context) {
         }
       }),
     );
-  const built = await loadGame(game, place, context.sdk, key, net);
+  const built = await loadGame(game, place, context.sdk, key, net, context.pane?.sound ?? true);
+  const { name = 'TV', joins } = context.pane ?? {};
   const session =
     game.net || game.shared
-      ? await gameSession(game, { name: 'TV', room: (room) => post('zirbel.room', room) }).catch(() => undefined)
+      ? await gameSession(game, {
+          name,
+          room: (room) => post('zirbel.room', room),
+          ...(joins ? { pane: joins } : {}),
+        }).catch(() => undefined)
       : undefined;
 
   /** The places as the frame hears of them. */
@@ -114,10 +125,12 @@ export async function playGame(view: HTMLElement, context: Context) {
     const message = record(value);
     if (!message) return;
     if (message.op === 'layout') {
-      const layout = record(message.layout);
-      if (!layout || JSON.stringify(layout).length > LAYOUT_BYTES) return;
+      const given = record(message.layout);
+      if (!given || JSON.stringify(given).length > LAYOUT_BYTES) return;
       const at = message.place;
       if (at !== undefined && !isPlace(at)) return;
+      // Without its tilts, which the host's controls don't know.
+      const layout = forControls(given);
       context.learn(layout);
       call((display) => display.layout(layout, at === undefined ? undefined : at + 1));
     } else if (message.op === 'assets') {
@@ -153,13 +166,16 @@ export async function playGame(view: HTMLElement, context: Context) {
         },
         (reason: unknown) => post('zirbel.file', { id, error: String((reason as Error)?.message ?? reason) }),
       );
-    } else if (type === 'zirbel.controls') fromControls(value);
-    else if (type === 'zirbel.rumble' && message && isPlace(message.slot) && phoneAt(message.slot)) {
+    } else if (type === 'zirbel.controls') {
+      const at = message?.place;
+      if (message?.op === 'layout' && (at === undefined || isPlace(at)))
+        layouts = at === undefined ? [value] : [...layouts.filter((sent) => record(sent)?.place !== at), value];
+      fromControls(value);
+    } else if (type === 'zirbel.rumble' && message && isPlace(message.slot) && phoneAt(message.slot)) {
       const effect = rumbleEffect(message.duration, message.strong, message.weak);
       const at = message.slot;
       call((display) => display.rumble(at + 1, effect));
-    } else if (type === 'zirbel.leave') context.leave();
-    else if (type === 'zirbel.error' && typeof value === 'string') context.say(value.slice(0, 500));
+    } else if (type === 'zirbel.error' && typeof value === 'string') context.say(value.slice(0, 500));
     else if (type === 'zirbel.state') session?.send(value);
   }
 
@@ -187,6 +203,8 @@ export async function playGame(view: HTMLElement, context: Context) {
   return {
     frame,
     invite: session?.invite,
+    /** The space's own link, which the other panes of a split screen join by. */
+    link: session?.link,
     /** The seats changed: the frame hears of its places. */
     seatsChanged() {
       post('zirbel.seats', places());
@@ -197,6 +215,10 @@ export async function playGame(view: HTMLElement, context: Context) {
         'zirbel.input',
         list.filter((item) => item.place < MAX_PLACES),
       );
+    },
+    /** The display opened after the game set its layouts: it shows them. */
+    again() {
+      for (const value of layouts) fromControls(value);
     },
     /** Ends the game: its port, its space, its frame, and the layouts it set on the controllers. */
     close(layout: object) {

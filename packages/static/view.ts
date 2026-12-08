@@ -1,8 +1,9 @@
 // What the static player shows (index.html): the library's games as cartridges (packages/web/game-cards.ts, the look of
-// every library of Zirbel's, with zirbel.app's colours and wordmark), the controls' pairing in a corner (a small QR code
-// and the code), the players as they join (a chip each in its place's colour, P1 to P8), and in a game nothing but a
-// toast as someone joins or leaves.
+// every library of Zirbel's, with zirbel.app's colours and wordmark), the controls' pairing in a corner (the phone
+// card, packages/web/phone-card.ts), the players as they join (a chip each in its place's colour, P1 to P8), and in a
+// game nothing but a toast as someone joins or leaves.
 import { renderCards } from '../web/game-cards.ts';
+import { phoneCard } from '../web/phone-card.ts';
 import { qrPicture } from '../web/qr.ts';
 import { PLACE_COLORS } from '../web/tv-places.ts';
 import type { Pairing, Seat } from './controls.ts';
@@ -37,27 +38,17 @@ export function renderLibrary(games: readonly CatalogGame[], choose: (game: Cata
   byId('no-games').hidden = games.length > 0;
 }
 
-let shownLink = '';
-/** The pairing: a QR code of the controller link, and the code to type at the host's door; none without the host's
- *  controls. alone: nobody has joined, and the pairing is a little larger. */
+const pairCard = phoneCard({ size: 'small' });
+/** The pairing: the phone card (packages/web/phone-card.ts) with the controller link and the code to type at the host's
+ *  door; none without the host's controls. alone: nobody has joined, and the card is a little larger, with its hint. */
 export async function renderPairing(pairing: Pairing | null | undefined, alone: boolean) {
   const corner = byId('pair');
+  if (pairCard.element.parentElement !== corner) corner.replaceChildren(pairCard.element);
   corner.hidden = !pairing;
   corner.classList.toggle('alone', alone);
-  byId('pair-code').textContent = pairing?.code ?? '';
-  byId('pair-code-line').hidden = !pairing?.code;
-  const box = byId('pair-qr');
-  // The link the QR code holds, on the element too: for a test, or a person who copies it.
-  box.dataset.link = pairing?.link ?? '';
-  if (!pairing) {
-    shownLink = '';
-    box.replaceChildren();
-    return;
-  }
-  if (pairing.link === shownLink) return;
-  shownLink = pairing.link;
-  const picture = await qrPicture(pairing.link, 'QR code: a phone that scans it becomes a controller');
-  if (shownLink === pairing.link) box.replaceChildren(picture);
+  pairCard.element.classList.toggle('alone', alone);
+  if (!pairing) return pairCard.hide();
+  await pairCard.show({ link: pairing.link, code: pairing.code, hint: alone });
 }
 
 /** A seat as people read it: P1 · iPhone, in its place's colour. */
