@@ -316,7 +316,9 @@ test("a device's gamepad and a keyboard read as pads, and a frame's pads are che
   ])
     assert.equal(checkedFrame(wrong), undefined, JSON.stringify(wrong));
   const entry = { slot: 0, kind: 'phone', name: 'x'.repeat(80), connected: true };
-  assert.deepEqual(checkedPads([entry]), [{ ...entry, name: 'x'.repeat(64) }]);
+  // A pad is called by its place in the game, whatever name came with it.
+  assert.deepEqual(checkedPads([entry]), [{ ...entry, name: 'P1' }]);
+  assert.deepEqual(checkedPads([{ ...entry, slot: 3, name: 'iPhone' }]), [{ ...entry, slot: 3, name: 'P4' }]);
   for (const wrong of [
     [entry, entry],
     [{ ...entry, kind: 'mouse' }],

@@ -89,7 +89,7 @@ for (const host of hostsUnderTest())
       await until(async () => (await logged(laptopGame)).includes('keydown KeyF "f" 70'), 'P1’s key from the phone');
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await until(async () => (await logged(laptopGame)).includes('keyup KeyF'), 'P1’s key let go');
-      await panel.locator('.places li').first().filter({ hasText: 'Phone: Phone 1 · Red car' }).waitFor();
+      await panel.locator('.places li').first().filter({ hasText: 'Phone · Red car' }).waitFor();
       // The game rumbles the phone.
       await laptopGame.evaluate(() => (globalThis as unknown as { rumble(index: number): Promise<unknown> }).rumble(0));
       await until(

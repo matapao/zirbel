@@ -204,7 +204,8 @@ export function openScreen(options: ScreenOptions = {}) {
               slot: Number(pad.slot),
               place: Number(pad.place),
               kind: pad.kind === 'box' ? 'box' : 'phone',
-              name: String(pad.name),
+              // A controller is called by its place: whatever name the host has for it goes no further.
+              name: 'P' + (Number(pad.slot) + 1),
               connected: pad.connected === true,
               label: labelOf(pad.label),
             })),

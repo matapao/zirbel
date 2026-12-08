@@ -140,7 +140,7 @@ function frame(now: number) {
     seen.add(gamepad.index);
     const input = gamepadInput(gamepad);
     const down = PadNavigator.pressing(input);
-    if (down && !pressing.get(gamepad.index)) places.pressed(gamepad.index, gamepad.id, (input.pressed & 1) === 1);
+    if (down && !pressing.get(gamepad.index)) places.pressed(gamepad.index, (input.pressed & 1) === 1);
     pressing.set(gamepad.index, down);
     pads.update('device:' + gamepad.index, input, now);
   }

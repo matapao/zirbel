@@ -1,5 +1,6 @@
-// The TV page's places (tv.ts): P1 to P8, each with the controller that holds it (a phone, a gamepad on the box, or a
-// gamepad of this device's own) and what it drives there, in its colour. A phone takes the next free place by the one
+// The TV page's places (tv.ts): P1 to P8, each with the kind of controller that holds it (a phone, a gamepad on the box,
+// or a gamepad of this device's own, never a name of one: a player is its place) and what it drives there, in its
+// colour. A phone takes the next free place by the one
 // QR code, or by the code; "Press A to take P3" gives a place to the next controller whose A goes down; two places
 // swap, and a place's controller is let go. The host keeps the places of the screen's controllers, and this page those
 // of the device's own gamepads, which it tells the host so it gives them to no one else.
@@ -25,15 +26,14 @@ const CLAIM_MS = 30_000;
 
 type Holder = {
   kind: 'phone' | 'box' | 'gamepad';
-  name: string;
   label: { name: string; color: string } | null;
   slot?: number;
 };
-/** A place's controller as its tile names it. */
+/** A place's controller as its tile says it: what kind it is, never which. */
 function holderKind(holder: Holder) {
   if (holder.kind === 'phone') return 'Phone';
   if (holder.kind === 'box') return 'Gamepad on the box';
-  return holder.name;
+  return 'Gamepad';
 }
 type Context = {
   /** The screen, once open; the lobby's address for other devices; the screen's code. */
@@ -62,7 +62,7 @@ const colour = (place: number, holder?: Holder) =>
 export class Places {
   private pads: PadInfo[] = [];
   /** The device's own gamepads' places, by gamepad index. */
-  private readonly native = new Map<number, { place: number; name: string }>();
+  private readonly native = new Map<number, { place: number }>();
   private claim: { place: number; until: number; timer: ReturnType<typeof setInterval> } | undefined;
   /** The controller that took the last place waiting for A, and when: that A chooses nothing here either. */
   private took?: { source: string; at: number };
@@ -106,8 +106,8 @@ export class Places {
     const holders: (Holder | undefined)[] = Array.from({ length: PLACES }, () => undefined);
     for (const pad of this.pads)
       if (pad.connected && pad.place >= 0 && pad.place < PLACES)
-        holders[pad.place] = { kind: pad.kind, name: pad.name, label: pad.label, slot: pad.slot };
-    for (const { place, name } of this.native.values()) holders[place] ??= { kind: 'gamepad', name, label: null };
+        holders[pad.place] = { kind: pad.kind, label: pad.label, slot: pad.slot };
+    for (const { place } of this.native.values()) holders[place] ??= { kind: 'gamepad', label: null };
     return holders;
   }
 
@@ -129,13 +129,13 @@ export class Places {
   }
 
   /** A device gamepad's button went down: one without a place takes the place waiting for A, or the first free one. */
-  pressed(index: number, name: string, a: boolean) {
+  pressed(index: number, a: boolean) {
     if (this.native.has(index) && !(a && this.claim)) return;
     const holders = this.holders();
     const own = this.native.get(index);
     const place = this.placeFor(a, holders, own);
     if (place === undefined || place < 0) return;
-    this.native.set(index, { place, name: name.replace(/\s*\(.*$/, '').slice(0, 40) || 'Gamepad' });
+    this.native.set(index, { place });
     if (this.claim?.place === place) {
       this.took = { source: 'device:' + index, at: performance.now() };
       this.endClaim();
