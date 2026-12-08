@@ -11,10 +11,13 @@ export type CssSources = {
 const URL_REF = /url\(\s*(["']?)([^"')]*?)\1\s*\)/gi;
 const IMPORT = /@import\s+(["'])([^"']+)\1/gi;
 
-const absolute = (reference: string, base: string) => {
-  if (!reference || /^(?:data|blob|about|javascript):/i.test(reference) || reference.startsWith('#')) return undefined;
+/** A reference as an absolute address against base; none for one that names no file (data:, blob:, about:,
+ *  javascript:, mailto:, a #fragment) or no address at all. The page's references too (rewrite-html.ts). */
+export const absolute = (reference: string | undefined, base: string) => {
+  const trimmed = reference?.trim();
+  if (!trimmed || /^(?:data|blob|about|javascript|mailto):/i.test(trimmed) || trimmed.startsWith('#')) return undefined;
   try {
-    return new URL(reference, base).href;
+    return new URL(trimmed, base).href;
   } catch {
     return undefined;
   }

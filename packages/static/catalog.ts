@@ -12,13 +12,13 @@ import { describedGame, GAME_BYTES } from '../core/game-files.ts';
 import { checkedControls } from '../sdk/controls.ts';
 import { gameFilePath, MAX_GAME_FILES, NET_PLAYERS, SHARED_PLAYERS } from '../sdk/game.ts';
 import type { CatalogGame } from './game-load.ts';
+import { decodeEntities } from './rewrite-html.ts';
 
 /** A game's folder name, which is its id in the catalog and in ?game=. */
 const GAME_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const MAX_GAMES = 200;
 const OWN_JSON = '.zirbel/game.json';
 const COVERS = ['cover.webp', 'cover.png', 'cover.jpg'];
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
 const hidden = (file: string) => file.split('/').some((segment) => segment.startsWith('.'));
 
@@ -37,15 +37,7 @@ function filesUnder(dir: string, prefix = ''): string[] {
 /** A page's title, as its <title> says it. */
 export function pageTitle(html: string) {
   const raw = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '';
-  return raw
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
-      if (name[0] !== '#') return ENTITIES[name.toLowerCase()] ?? whole;
-      const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-    })
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 80);
+  return decodeEntities(raw).replace(/\s+/g, ' ').trim().slice(0, 80);
 }
 
 /** What .zirbel/game.json says of the players: a number from 1 to 16, and net. */

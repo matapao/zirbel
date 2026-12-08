@@ -4,6 +4,7 @@
 // made absolute (rewrite-js.ts), and the files its page and stylesheets name as they are parsed (rewrite-html.ts,
 // rewrite-css.ts). The rest of the game's files wait for the frame to ask (fileAnswer), as its game reads them.
 import type { Controls } from '../sdk/controls.ts';
+import { RUNTIME_PATH } from '../web/frame-files.ts';
 import { dataUrl, frameDocument, typeOf, withoutQuery } from './frame-document.ts';
 import { cssReferences, rewriteCss } from './rewrite-css.ts';
 import { htmlReferences } from './rewrite-html.ts';
@@ -30,8 +31,6 @@ export type CatalogGame = {
  *  a file's bytes are read. */
 export type Place = { base: string; runtime: string; origin: string; read(url: string): Promise<Uint8Array> };
 
-const RUNTIME_FILE =
-  /^(?:three\.module\.js|three\/addons\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*)$/;
 const decoder = new TextDecoder();
 const text = (bytes: Uint8Array) => decoder.decode(bytes);
 
@@ -42,8 +41,12 @@ const gamePath = (game: CatalogGame, place: Place, url: string) => {
   const path = withoutQuery(url.slice(place.base.length));
   return Object.prototype.hasOwnProperty.call(game.files, path) ? path : undefined;
 };
-const isRuntime = (place: Place, url: string) =>
-  url.startsWith(place.runtime) && RUNTIME_FILE.test(url.slice(place.runtime.length)) && !url.includes('..');
+const isRuntime = (place: Place, url: string) => {
+  const path = url.slice(place.runtime.length);
+  return (
+    url.startsWith(place.runtime) && (path === 'three.module.js' || RUNTIME_PATH.test(path)) && !url.includes('..')
+  );
+};
 
 /** A stylesheet's text with its references inlined, reading what it needs (and the stylesheets it imports). */
 async function inlinedCss(url: string, source: string, known: (url: string) => boolean, place: Place) {

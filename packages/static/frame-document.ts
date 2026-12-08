@@ -9,7 +9,7 @@
 // hands over, the SDK (game-sdk.js), then the game's page, then a net game's adapter as a module.
 import type { Controls } from '../sdk/controls.ts';
 import { GAME_FILE_TYPES } from '../sdk/file-types.ts';
-import { rewriteHtml, type HtmlSources } from './rewrite-html.ts';
+import { escapeAttribute, rewriteHtml, type HtmlSources } from './rewrite-html.ts';
 
 export type FrameInput = {
   /** The document's own key, which its SDK names when it opens its port: the page takes no other document's. */
@@ -60,7 +60,6 @@ export const moduleUrl = (source: string) => dataUrl('text/javascript;charset=ut
 
 /** JSON for a <script> element's text: no '<', so nothing in it closes the element. */
 const json = (value: unknown) => JSON.stringify(value).replaceAll('<', '\\u003c');
-const attribute = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 
 /** The frame's policy: no network, and nothing loaded but what the document holds. base: the game's folder, its <base>.
  *  blob: is what the file shim gives an element for one of the game's files, a stylesheet's <link> too. */
@@ -88,14 +87,14 @@ export function frameDocument(input: FrameInput) {
   const page = rewriteHtml(input.html.replace(/^﻿?\s*<!doctype\s+html\s*>/i, ''), input.base, input.sources);
   const head =
     '<!doctype html><meta http-equiv="Content-Security-Policy" content="' +
-    attribute(policy) +
+    escapeAttribute(policy) +
     '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<base href="' +
-    attribute(input.base) +
+    escapeAttribute(input.base) +
     '"><script type="importmap">' +
     json({ imports }) +
     '</script><script type="application/json" id="zirbel-assets" data-key="' +
-    attribute(input.key) +
+    escapeAttribute(input.key) +
     '"' +
     (input.registerObjects === false ? ' data-registration="off"' : '') +
     '>' +

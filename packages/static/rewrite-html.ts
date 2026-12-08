@@ -7,7 +7,7 @@
 //
 // No DOM: a small tokenizer that knows tags, attributes, comments and the elements whose text is raw (script, style),
 // so the same code runs in the page and in Node's tests.
-import { cssReferences } from './rewrite-css.ts';
+import { absolute, cssReferences } from './rewrite-css.ts';
 
 /** What the page's references become. resource: a file's data: URL; stylesheet: its rewritten text; module: whether
  *  the address is a module the frame's import map holds; inlineModule: an inline module's text with its specifiers
@@ -26,7 +26,8 @@ type Tag = { name: string; attributes: Attribute[]; selfClosing: boolean };
 const RAW_TEXT = new Set(['script', 'style', 'textarea', 'title', 'xmp', 'noembed', 'noframes', 'iframe']);
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-const decode = (value: string) =>
+/** Text with its character references as the characters (the common names, and numbers). */
+export const decodeEntities = (value: string) =>
   value.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (all, entity: string) => {
     if (entity[0] === '#') {
       const code =
@@ -35,7 +36,8 @@ const decode = (value: string) =>
     }
     return ENTITIES[entity.toLowerCase()] ?? all;
   });
-const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+/** Text for an attribute's value in double quotes. */
+export const escapeAttribute = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 
 /** The tag that starts at html[at] ('<' and a letter), and where it ends; none where it never closes. */
 function readTag(html: string, at: number): { tag: Tag; end: number } | undefined {
@@ -69,12 +71,12 @@ function readTag(html: string, at: number): { tag: Tag; end: number } | undefine
       if (quote === '"' || quote === "'") {
         const close = html.indexOf(quote, cursor + 1);
         if (close < 0) return undefined;
-        value = decode(html.slice(cursor + 1, close));
+        value = decodeEntities(html.slice(cursor + 1, close));
         cursor = close + 1;
       } else {
         const begin = cursor;
         while (cursor < html.length && !/[\s>]/.test(html[cursor] ?? '')) cursor++;
-        value = decode(html.slice(begin, cursor));
+        value = decodeEntities(html.slice(begin, cursor));
       }
       index = cursor;
     }
@@ -87,21 +89,15 @@ function readTag(html: string, at: number): { tag: Tag; end: number } | undefine
 const get = (tag: Tag, name: string) => tag.attributes.find((attribute) => attribute.name === name)?.value;
 const serialize = (name: string, attributes: Attribute[], selfClosing = false) =>
   '<' + name + attributes.map((attribute) => ' ' + attribute.raw).join('') + (selfClosing ? ' />' : '>');
-const attribute = (name: string, value: string): Attribute => ({ name, value, raw: name + '="' + escape(value) + '"' });
+const attribute = (name: string, value: string): Attribute => ({
+  name,
+  value,
+  raw: name + '="' + escapeAttribute(value) + '"',
+});
 /** Text inside <script> or <style> may not close the element early. */
 const rawSafe = (text: string, element: string) =>
   // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- script or style only
   text.replace(new RegExp('</(' + element + ')', 'gi'), '<\\/$1');
-
-const absolute = (reference: string | undefined, base: string) => {
-  const trimmed = reference?.trim();
-  if (!trimmed || /^(?:data|blob|about|javascript|mailto):/i.test(trimmed) || trimmed.startsWith('#')) return undefined;
-  try {
-    return new URL(trimmed, base).href;
-  } catch {
-    return undefined;
-  }
-};
 
 /** A srcset with each candidate's address a data: URL where sources has one. */
 function rewriteSrcset(value: string, base: string, sources: HtmlSources) {

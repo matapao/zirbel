@@ -19,7 +19,8 @@ type Open = (this: XMLHttpRequest, method: string, url: string | URL, ...rest: u
 type Send = (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) => void;
 type SetAttribute = (this: Element, name: string, value: string) => void;
 type Accessor = { get?: (this: object) => unknown; set?: (this: object, value: unknown) => void; enumerable?: boolean };
-const RUNTIME_PATH = /^three\/addons\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+/** A runtime file the frame may ask for: one of three.js's addons (three.js itself is in the frame's import map). */
+export const RUNTIME_PATH = /^three\/addons\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 /** The document's settings for the shim, from #zirbel-files, and its import map's modules; none outside the static
  *  player. */
