@@ -9,7 +9,7 @@ Zirbel is a games console in the browser. Open [zirbel.app](https://zirbel.app) 
 
 - **Controllers.** Each phone that scans the QR code gets the game's own buttons and the next free place, P1 to P8. Gamepads, the keyboard, the mouse and touch work too. In a game the QR code shrinks to a phone button in the corner, so others can join at any time.
 - **Split screen.** The library's **Split screen** button splits the screen into 2 to 4 panes. Each pane picks its own game, or joins a game another pane is playing.
-- **Several screens.** Derby and Drifting can be played together from different screens, anywhere: the other screens join by link or QR code.
+- **Several screens.** Derby and Drifting can be played together from different screens, anywhere: the other screens join the game's room by its link or QR code, each chooses how many play on it, and the first screen starts the game. A screen can also join a game that has started, from the phone button in the corner.
 
 ## Games
 
