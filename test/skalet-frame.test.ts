@@ -119,7 +119,7 @@ test("the frame's document: its policy first, a <base> at the game's folder, the
     key: 'k1',
     base: BASE,
     runtime: RUNTIME,
-    html: '﻿<!DOCTYPE html><title>Demo</title><script type="module" src="main.js"></script>',
+    html: '\uFEFF<!DOCTYPE html><title>Demo</title><script type="module" src="main.js"></script>',
     sources: sources([BASE + 'main.js']),
     modules,
     files: ['data/level.json'],

@@ -90,7 +90,7 @@ export function frameDocument(input: FrameInput) {
   const policy = framePolicy(input.base);
   const imports: Record<string, string> = {};
   for (const [address, source] of input.modules) imports[address] = moduleUrl(source);
-  const page = rewriteHtml(input.html.replace(/^﻿?\s*<!doctype\s+html\s*>/i, ''), input.base, input.sources);
+  const page = rewriteHtml(input.html.replace(/^\uFEFF?\s*<!doctype\s+html\s*>/i, ''), input.base, input.sources);
   const head =
     '<!doctype html><meta http-equiv="Content-Security-Policy" content="' +
     escapeAttribute(policy) +

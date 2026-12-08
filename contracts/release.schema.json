@@ -343,7 +343,8 @@
                           "button",
                           "dpad",
                           "slider",
-                          "stick"
+                          "stick",
+                          "tilt"
                         ]
                       },
                       "id": {
@@ -428,7 +429,8 @@
                           "button",
                           "dpad",
                           "slider",
-                          "stick"
+                          "stick",
+                          "tilt"
                         ]
                       },
                       "id": {
@@ -513,7 +515,8 @@
                           "button",
                           "dpad",
                           "slider",
-                          "stick"
+                          "stick",
+                          "tilt"
                         ]
                       },
                       "id": {
@@ -598,7 +601,8 @@
                           "button",
                           "dpad",
                           "slider",
-                          "stick"
+                          "stick",
+                          "tilt"
                         ]
                       },
                       "id": {
