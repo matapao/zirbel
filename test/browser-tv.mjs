@@ -169,7 +169,7 @@ test(
     // A phone joins by the code and takes P1.
     const pad = await phone(t, player, code);
     assert.equal(pad.place(), 0);
-    await page.getByRole('button', { name: 'P1: Phone' }).waitFor();
+    await page.getByRole('button', { name: 'P1: Connected' }).waitFor();
 
     // A remote's arrows, then the phone's d-pad and stick: right to Walk, left to Garden, and so again.
     const walk = await page.getByRole('button', { name: 'Play: Walk' }).getAttribute('data-key');
@@ -219,7 +219,7 @@ test(
     assert.equal(await page.locator('header').count(), 0);
     await page.goBack();
     await page.waitForURL(player + '/tv');
-    await page.getByRole('button', { name: 'P1: Phone' }).waitFor();
+    await page.getByRole('button', { name: 'P1: Connected' }).waitFor();
     assert.equal(await page.locator('.join .code').textContent(), code);
 
     // A place for the next controller's A: P2 waits, and A on the phone takes it there rather than choosing here.
@@ -230,12 +230,12 @@ test(
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: /^P2: Press A · (30|29) s$/ }).waitFor();
     pad.press([0]);
-    await page.getByRole('button', { name: 'P2: Phone' }).waitFor();
+    await page.getByRole('button', { name: 'P2: Connected' }).waitFor();
     await until(async () => pad.place() === 1, 'the phone hears its new place');
     assert.ok(await page.locator('.menu').isHidden(), 'A took the place and chose nothing here');
 
     // Two places swap, P2 with P4; then P4's phone is let go.
-    await page.getByRole('button', { name: 'P2: Phone' }).focus();
+    await page.getByRole('button', { name: 'P2: Connected' }).focus();
     await page.keyboard.press('Enter');
     assert.equal(await focused(page), 'menu:0');
     assert.equal(await page.getByRole('button', { name: 'Swap P2 with…' }).getAttribute('data-key'), 'menu:0');
@@ -243,9 +243,9 @@ test(
     assert.ok(await page.getByText('Choose the place to swap P2 with.').isVisible());
     await page.getByRole('button', { name: 'P4: Free' }).focus();
     await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'P4: Phone' }).waitFor();
+    await page.getByRole('button', { name: 'P4: Connected' }).waitFor();
     await until(async () => pad.place() === 3, 'the phone hears it is at P4');
-    await page.getByRole('button', { name: 'P4: Phone' }).focus();
+    await page.getByRole('button', { name: 'P4: Connected' }).focus();
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Let P4 go' }).waitFor();
     await page.keyboard.press('ArrowDown');

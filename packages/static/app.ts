@@ -81,7 +81,7 @@ function showSeats(before: readonly Seat[] = seats) {
   const last = came[came.length - 1] ?? left[left.length - 1];
   if (!last) return;
   if (!came.includes(last)) toast(last, 'left');
-  else toast(last, last.kind === 'phone' ? 'connected' : 'joined');
+  else toast(last, 'connected');
 }
 
 /** The tiles that may take focus now: those shown, in the order they are drawn. */

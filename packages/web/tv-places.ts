@@ -1,5 +1,5 @@
-// The TV page's places (tv.ts): P1 to P8, each with the kind of controller that holds it (a phone, or a gamepad of
-// this device's own, never a name of one: a player is its place) and what it drives there, in its colour. A phone
+// The TV page's places (tv.ts): P1 to P8, each in its colour with whether a controller holds it and what it drives
+// there: never what the controller is, which one, or how it came (a player is its place). A phone
 // takes the next free place by the one QR code, or by the code; "Press A to take P3" gives a place to the next
 // controller whose A goes down; two places swap, and a place's controller is let go. The host keeps the places of the screen's controllers, and this page those
 // of the device's own gamepads, which it tells the host so it gives them to no one else.
@@ -24,15 +24,9 @@ export const PLACE_COLORS = [
 const CLAIM_MS = 30_000;
 
 type Holder = {
-  kind: 'phone' | 'gamepad';
   label: { name: string; color: string } | null;
   slot?: number;
 };
-/** A place's controller as its tile says it: what kind it is, never which. */
-function holderKind(holder: Holder) {
-  if (holder.kind === 'phone') return 'Phone';
-  return 'Gamepad';
-}
 type Context = {
   /** The screen, once open; the lobby's address for other devices; the screen's code. */
   screen: () => Screen | undefined;
@@ -92,9 +86,9 @@ export class Places {
     return link.href;
   }
 
-  /** What a place's tile says: its holder's label and kind, else a claim's countdown, else Free. */
+  /** What a place's tile says: what its holder drives, and that it is connected, else a claim's countdown, else Free. */
   private holderText(place: number, holder: Holder | undefined) {
-    if (holder) return [holder.label?.name, holderKind(holder)].filter(Boolean).join(' · ');
+    if (holder) return [holder.label?.name, 'Connected'].filter(Boolean).join(' · ');
     if (this.claim?.place === place)
       return 'Press A · ' + Math.max(0, Math.ceil((this.claim.until - Date.now()) / 1000)) + ' s';
     return 'Free';
@@ -104,8 +98,8 @@ export class Places {
     const holders: (Holder | undefined)[] = Array.from({ length: PLACES }, () => undefined);
     for (const pad of this.pads)
       if (pad.connected && pad.place >= 0 && pad.place < PLACES)
-        holders[pad.place] = { kind: pad.kind, label: pad.label, slot: pad.slot };
-    for (const { place } of this.native.values()) holders[place] ??= { kind: 'gamepad', label: null };
+        holders[pad.place] = { label: pad.label, slot: pad.slot };
+    for (const { place } of this.native.values()) holders[place] ??= { label: null };
     return holders;
   }
 

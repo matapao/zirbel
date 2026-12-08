@@ -1,12 +1,11 @@
 // The player page's Controllers panel, which the phone card's More… opens (player-card.ts): how phones join this screen
-// (its code in large letters; the card holds the one QR code), P1 and every other place a controller holds, each with
-// its controller and what it drives there, in its colour, "Press A to take Pk", swapping two places, letting a
-// controller go, and Show on TV while the host shows a screen of its own (its TV page).
+// (its code in large letters; the card holds the one QR code), P1 and every other place a controller holds, each in its
+// colour with whether it is connected and what it drives there (never what the controller is, or how it came),
+// "Press A to take Pk", swapping two places, letting a controller go, and Show on TV while the host shows a screen of
+// its own (its TV page).
 import { MAX_PLACES } from '../sdk/controls.ts';
 import type { Controllers } from './controllers.ts';
 import { slotColour } from './pad-state.ts';
-
-const KINDS = { phone: 'Phone', own: 'Gamepad on this device' } as const;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') {
   const node = document.createElement(tag);
@@ -61,7 +60,7 @@ export function controllersPanel(
       const who = controllers.occupant(place);
       item.append(element('strong', 'P' + (place + 1), 'place-tag'));
       const what = element('span', '', 'who');
-      what.textContent = who ? KINDS[who.kind] : 'Empty';
+      what.textContent = who ? 'Connected' : 'Empty';
       if (label?.name) what.append(element('span', ' · ' + label.name, 'drives'));
       item.append(what);
       if (who) {

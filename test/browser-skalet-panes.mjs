@@ -217,7 +217,7 @@ test('a game for several on one screen: the picker, then 2 and 4 panes, a QR cod
   assert.equal(await card(page, 1).getAttribute('data-state'), 'shown');
   await stub(page, 'input', 2, { 'ls.x': 1 });
   const second = await status(page, (value) => value.x === 1, 10_000, paneFrame(page, 2));
-  assert.equal(second.pad, 'Zirbel phone 1', 'the frame’s place 0, P1');
+  assert.equal(second.pad, 'Zirbel P1', 'the frame’s place 0, P1');
   const first = await status(page, () => true, 10_000, paneFrame(page, 1));
   assert.deepEqual([first.pad, first.x], ['', 0]);
   await stub(page, 'input', 2, {});
