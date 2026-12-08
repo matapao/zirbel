@@ -16,7 +16,7 @@ func memoryMB() int {
 	if err != nil {
 		return 0
 	}
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		if fields := strings.Fields(line); len(fields) >= 2 && fields[0] == "MemTotal:" {
 			kilobytes, err := strconv.ParseFloat(fields[1], 64)
 			if err == nil {
