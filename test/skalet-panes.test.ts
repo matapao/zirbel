@@ -130,14 +130,27 @@ test("zirbel.json's screen: up to 8 on one screen, never more than its players, 
   ])
     assert.equal(screenOf(wrong, 4), undefined);
   assert.equal(screenOf({ screen: { players: 4 } }, 1), undefined, 'a game for one');
-  // Any game plays in a split screen's pane, but one whose screen.split is false.
-  for (const json of [undefined, {}, { screen: { players: 4 } }, { screen: { split: true } }, { screen: 'no' }])
-    assert.equal(splitOf(json), true);
+  // Any game plays in every pane of a split screen, but one whose screen.split is false (in none), or a number 1 to 3
+  // (in that many at once).
+  for (const json of [
+    undefined,
+    {},
+    { screen: { players: 4 } },
+    { screen: { split: true } },
+    { screen: 'no' },
+    { screen: { split: 0 } },
+    { screen: { split: 4 } },
+    { screen: { split: 1.5 } },
+    { screen: { split: '2' } },
+  ])
+    assert.equal(splitOf(json), undefined, JSON.stringify(json));
   assert.equal(splitOf({ screen: { split: false } }), false);
   assert.equal(splitOf({ screen: { players: 4, split: false } }), false);
+  assert.equal(splitOf({ screen: { split: 1 } }), 1);
+  assert.equal(splitOf({ screen: { players: 2, split: 3 } }), 3);
 });
 
-test('the catalog carries a game’s screen and whether it plays in a split screen, and a pane’s document says whether it is heard', async (t) => {
+test('the catalog carries a game’s screen and in how many panes of a split screen it plays, and a pane’s document says whether it is heard', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'zirbel-screen-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const write = async (path: string, text: string) => {
@@ -150,9 +163,12 @@ test('the catalog carries a game’s screen and whether it plays in a split scre
   await write('solo/zirbel.json', JSON.stringify({ screen: { players: 4 } }));
   await write('whole/index.html', '<title>Whole</title>');
   await write('whole/zirbel.json', JSON.stringify({ players: { max: 2 }, screen: { players: 2, split: false } }));
+  await write('heavy/index.html', '<title>Heavy</title>');
+  await write('heavy/zirbel.json', JSON.stringify({ screen: { split: 2 } }));
   assert.deepEqual(
     readCatalog(root).map((game) => [game.id, game.screen, game.split]),
     [
+      ['heavy', undefined, 2],
       ['race', { players: 3 }, undefined],
       ['solo', undefined, undefined],
       ['whole', { players: 2 }, false],

@@ -13,7 +13,8 @@ import { isPlace, rumbleEffect, type PlaceInput } from '../web/game-controls.ts'
 import { controlsDo, forControls, type Display, type Seat } from './controls.ts';
 import type { Sound } from './frame-document.ts';
 import { fileAnswer, loadGame, type CatalogGame, type Place } from './game-load.ts';
-import { gameSession } from './multiplayer.ts';
+import { joinSession, sessionOf, type Joined } from './multiplayer.ts';
+import { joinRoom } from './room.ts';
 
 /** What a game asks of the host's controls: on a split screen, a pane's are its own seat's (panes.ts). */
 export type GameControls = Pick<Display, 'layout' | 'assets' | 'theme' | 'rumble'>;
@@ -34,6 +35,9 @@ export type Context = {
   /** A pane of a split screen: its member's name, whether it is heard (frame-document.ts), and P1's pane's space, which
    *  it joins, or its own space before the page was loaded again, which it joins again where it still can. */
   pane?: { name: string; sound: Sound; joins?: Promise<string | undefined>; again?: string | undefined };
+  /** The session's member the game's room joined for it already (game-room.ts), with the frame it shares its space
+   *  with: the game plays in that frame. */
+  ready?: { session: RoomSession; frame: HTMLIFrameElement };
 };
 
 const NAME = /^[a-z][A-Za-z0-9]{0,31}$/;
@@ -56,16 +60,38 @@ function named(value: unknown, most: number) {
 const randomKey = () =>
   [...crypto.getRandomValues(new Uint8Array(12))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
-/** Opens the game in a frame inside view. */
-export async function playGame(view: HTMLElement, context: Context) {
-  const { game, place, call } = context;
-  const key = randomKey();
+/** A game's sandboxed frame, empty until its document comes. */
+export function gameFrame(game: CatalogGame) {
   const frame = document.createElement('iframe');
   frame.className = 'game-frame';
   frame.title = game.title;
   frame.sandbox.add('allow-scripts', 'allow-pointer-lock');
   frame.allow = 'gamepad; fullscreen';
   frame.referrerPolicy = 'no-referrer';
+  return frame;
+}
+
+/** A member of the session of a game for several as a game plays in it: it takes part in its room (started: the game
+ *  plays already), until it ends. */
+export function sessionIn(game: CatalogGame, joined: Joined, started: boolean) {
+  const played = sessionOf(game, joined);
+  const out = joinRoom(played.space, started);
+  return {
+    ...played,
+    end() {
+      out();
+      played.end();
+    },
+  };
+}
+export type RoomSession = ReturnType<typeof sessionIn>;
+
+/** Opens the game in a frame inside view. */
+export async function playGame(view: HTMLElement, context: Context) {
+  const { game, place, call } = context;
+  const given = context.ready;
+  const key = randomKey();
+  const frame = given?.frame ?? gameFrame(game);
   let port: MessagePort | undefined;
   let themed = false;
   /** Whether the page last said it is heard, for a frame whose sound it switches: told again as its port opens. */
@@ -89,16 +115,16 @@ export async function playGame(view: HTMLElement, context: Context) {
       }),
     );
   const built = await loadGame(game, place, context.sdk, key, net, context.pane?.sound ?? true);
-  const { name = 'TV', joins, again } = context.pane ?? {};
-  const session =
-    game.net || game.shared
-      ? await gameSession(game, {
-          name,
-          room: (room) => post('zirbel.room', room),
-          ...(joins ? { pane: joins } : {}),
-          ...(again ? { again } : {}),
-        }).catch(() => undefined)
-      : undefined;
+  const { name = 'P1', joins, again } = context.pane ?? {};
+  const played =
+    given?.session ??
+    (game.net || game.shared
+      ? await joinSession(game, { name, ...(joins ? { pane: joins } : {}), again }).then(
+          (joined) => joined && sessionIn(game, joined, true),
+          () => undefined,
+        )
+      : undefined);
+  played?.listen((room) => post('zirbel.room', room));
 
   /** The places as the frame hears of them. */
   function places() {
@@ -185,7 +211,7 @@ export async function playGame(view: HTMLElement, context: Context) {
       const at = message.slot;
       call((display) => display.rumble(at + 1, effect));
     } else if (type === 'zirbel.error' && typeof value === 'string') context.say(value.slice(0, 500));
-    else if (type === 'zirbel.state') session?.send(value);
+    else if (type === 'zirbel.state') played?.send(value);
     else if (type === 'zirbel.used') context.used?.();
   }
 
@@ -203,19 +229,19 @@ export async function playGame(view: HTMLElement, context: Context) {
     };
     post('zirbel.seats', places());
     if (heard !== undefined) post('zirbel.sound', heard);
-    session?.room();
+    played?.room();
   };
   window.addEventListener('message', ready);
 
   frame.srcdoc = built.html;
   view.prepend(frame);
-  session?.bridge(frame);
+  if (!given) played?.bridge(frame);
 
   return {
     frame,
-    invite: session?.invite,
+    invite: played?.invite,
     /** The space's own link, which the other panes of a split screen join by. */
-    link: session?.link,
+    link: played?.link,
     /** The seats changed: the frame hears of its places. */
     seatsChanged() {
       post('zirbel.seats', places());
@@ -241,7 +267,7 @@ export async function playGame(view: HTMLElement, context: Context) {
       window.removeEventListener('message', ready);
       port?.close();
       port = undefined;
-      session?.end();
+      played?.end();
       frame.remove();
       // A layout for every seat replaces each seat's own.
       call((display) => {

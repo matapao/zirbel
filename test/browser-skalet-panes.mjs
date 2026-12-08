@@ -6,7 +6,7 @@
 // hairlines between them and a card of its own in each pane nobody holds, whose QR code asks for that pane's seat,
 // until this screen plays in that pane; the phone at seat 2 drives pane 2 as its gamepad 0, its layouts go to that
 // seat alone, and only P1's pane is heard. With Skalet's binary (SKALET=): the panes of a net game are members of one
-// session, whose invitation for other screens waits while a card shows (skalet-browser-fixture.mjs).
+// session, whose door for other screens waits behind the phone button while a card shows (skalet-browser-fixture.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { calls, focused, frames, screen, SKALET, start, status, stub, tap } from './skalet-browser-fixture.mjs';
@@ -291,14 +291,15 @@ test(
   async (t) => {
     const { served, browser } = await start(t, SKALET);
     const page = await screen(browser, served.url + '/?game=net-dots');
+    // Alone in its room, the choice starts the game.
+    await page.locator('.room-panel .screen-door:not([hidden])').waitFor();
     await page.locator('[data-key="panes:2"]').click();
     const together = (value) => value.online && value.peers === 1;
     const one = await status(page, together, 15_000, paneFrame(page, 1));
     const two = await status(page, together, 15_000, paneFrame(page, 2));
     assert.notEqual(one.id, two.id);
-    // One QR code at a time: the session's invitation for other screens waits while the panes' cards show.
-    await page.waitForFunction(() => document.getElementById('invite')?.dataset.link);
-    assert.equal(await page.locator('#invite').isHidden(), true);
+    // The panes' cards show; the door for another screen waits behind the phone button.
     assert.equal(await page.locator('img.qr').filter({ visible: true }).count(), 2);
+    assert.equal(await page.locator('.corner-door').isHidden(), true);
   },
 );

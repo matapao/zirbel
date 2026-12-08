@@ -1,10 +1,9 @@
 // What the static player shows (index.html): the library's games as cartridges (packages/web/game-cards.ts, the look of
 // every library of Zirbel's, with zirbel.app's colours and wordmark), the controls' pairing in a corner (the phone
 // card, packages/web/phone-card.ts), the players as they join (a chip each in its place's colour, P1 to P8), and in a
-// game nothing but a toast as someone joins or leaves.
+// game nothing but a toast as someone joins or leaves, or a word the screen should know.
 import { renderCards } from '../web/game-cards.ts';
 import { phoneCard } from '../web/phone-card.ts';
-import { qrPicture } from '../web/qr.ts';
 import { PLACE_COLORS } from '../web/tv-places.ts';
 import type { Pairing, Seat } from './controls.ts';
 import type { CatalogGame } from './game-load.ts';
@@ -97,15 +96,11 @@ export function toast(seat: Seat, what: string) {
   toastTimer = setTimeout(() => line.classList.remove('shown'), TOAST_MS);
 }
 
-/** A game's invitation for other screens, as a QR code in a corner for a while; none for a game of one screen. */
-export async function renderInvite(link: string | undefined, forMs = 12_000) {
-  const box = byId('invite');
-  box.hidden = !link;
-  box.dataset.link = link ?? '';
-  if (!link) return box.replaceChildren();
-  const picture = await qrPicture(link, 'QR code: another screen that opens it plays this game with you');
-  box.replaceChildren(picture, el('span', '', 'Play on another screen'));
-  setTimeout(() => {
-    if (box.dataset.link === link) box.hidden = true;
-  }, forMs);
+/** A moment's word over the screen, in a toast: what the screen should know, such as a game playing alone. */
+export function notice(text: string) {
+  const line = byId('toast');
+  line.replaceChildren(el('span', 'notice', text));
+  line.classList.add('shown');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => line.classList.remove('shown'), TOAST_MS * 2);
 }

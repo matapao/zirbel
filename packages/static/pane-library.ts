@@ -141,33 +141,38 @@ export function paneLibrary(
       if (!taken && link) void card.show({ link: link.link, hint: false });
       else card.hide();
     },
-    /** A command from the pane's controller or the screen's keyboard: a direction moves the selection, choose picks. */
+    /** A command from the pane's controller or the screen's keyboard: a direction moves the selection, choose picks.
+     *  Whether it took it: none for a direction with no tile or answer that way (the screen's remote goes on to the
+     *  next pane there, split.ts), or for Back with no question. */
     command(what: Command) {
       if (asked) {
-        if (what === 'back' || what === 'choose') answered(what === 'back' ? undefined : asked.at);
-        else {
-          const step = what === 'up' || what === 'left' ? -1 : 1;
-          asked.at = Math.max(0, Math.min(asked.answers.length - 1, asked.at + step));
-          draw();
-          if (focusedHere()) asked.answers[asked.at]?.focus();
+        if (what === 'back' || what === 'choose') {
+          answered(what === 'back' ? undefined : asked.at);
+          return true;
         }
-        return;
+        const at = asked.at + (what === 'up' || what === 'left' ? -1 : 1);
+        if (at < 0 || at >= asked.answers.length) return false;
+        asked.at = at;
+        draw();
+        if (focusedHere()) asked.answers[at]?.focus();
+        return true;
       }
-      if (what === 'back') return;
+      if (what === 'back') return false;
       if (what === 'choose') {
         const game = games[selected];
         if (game) options.pick(game, false);
-        return;
+        return true;
       }
       const next = nextFocus(
         tiles.map((tile) => tile.getBoundingClientRect()),
         selected,
         what,
       );
-      if (next === undefined) return;
+      if (next === undefined) return false;
       selected = next;
       draw();
       if (focusedHere()) tiles[selected]?.focus({ preventScroll: false });
+      return true;
     },
     /** Gives the page's focus to the selected tile, or answer: the pane has the screen's focus. */
     focus() {
