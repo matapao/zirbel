@@ -8,6 +8,7 @@ import (
 	"math"
 	"net"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -219,16 +220,31 @@ func (s *Spaces) Open(participants int, code string) (spaceOpened, error) {
 	return spaceOpened{opened.Space, invite}, nil
 }
 
+// inviteNames are the names a space's link may give its invitation, in the
+// order open in spaces.ts takes them: join.invite (Skalet's links to an app's
+// own page), skalet.invite (as it wrote them before) and invite (its links to
+// its own controller page).
+var inviteNames = []string{"join.invite", "skalet.invite", "invite"}
+
 // linkInvite is the invitation a space's link holds, as open in spaces.ts
 // reads it with URLSearchParams: in the text between the link's first # and
-// the next, the value of the first name skalet.invite (+ a space, %XX its
-// byte, any other % as it is), or none.
+// the next, the value of the first pair named the first of inviteNames that
+// any pair is named (+ a space, %XX its byte, any other % as it is), or none.
 func linkInvite(link string) string {
 	_, fragment, _ := strings.Cut(link, "#")
 	fragment, _, _ = strings.Cut(fragment, "#")
+	found := map[string]string{}
 	for pair := range strings.SplitSeq(strings.TrimPrefix(fragment, "?"), "&") {
-		if name, value, _ := strings.Cut(pair, "="); formDecoded(name) == "skalet.invite" {
-			return formDecoded(value)
+		name, value, _ := strings.Cut(pair, "=")
+		if name = formDecoded(name); slices.Contains(inviteNames, name) {
+			if _, seen := found[name]; !seen {
+				found[name] = formDecoded(value)
+			}
+		}
+	}
+	for _, name := range inviteNames {
+		if invite, ok := found[name]; ok {
+			return invite
 		}
 	}
 	return ""

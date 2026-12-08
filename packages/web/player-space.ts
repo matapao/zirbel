@@ -1,6 +1,8 @@
 // A net game's space on the player page. Its link is /join/<room>#skalet.space=<id> with the space's invitation
 // (&skalet.invite=) or a one-time ticket (&skalet.ticket=: the lobby's, or from Show on TV the member's own place, handed
-// over); a reload resumes the member the SDK keeps for this tab. The page joins with it, holds the connection, proves to
+// over), or the same with join. before each key, as Skalet writes links to an app's own page now (#join.space=…&join.ticket=),
+// one form a link: a link with any join. key is read by those alone. Plain keys (#space=) are the page's own, never a
+// space's. A reload resumes the member the SDK keeps for this tab. The page joins with it, holds the connection, proves to
 // the host which member it is (the room's info is for members alone), and shares the space with the game's sandboxed
 // frame (spaces.bridge), which joins through its parent and never holds a credential. Alone (a playtest, a host without
 // the kernel) it shares a space of the page's own, and the game plays alone. The spaces SDK is the kernel's
@@ -32,14 +34,17 @@ const SECRET = /^[A-Za-z0-9_-]{16,128}$/;
  *  member who dropped, before the page gives up its place too. */
 const FRAME_BACK = 15_000;
 
-/** The space a player page's address names, with the credential it holds; none for a room's own links. */
+/** The space a player page's address names, with the credential it holds; none for a room's own links. Its keys have
+ *  join. before them, as Skalet writes them now, where any key has; else skalet., as it wrote them before. */
 export function spaceLink(hash: string): SpaceLink | undefined {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
-  const space = params.get('skalet.space') ?? '';
+  const prefix = [...params.keys()].some((key) => key.startsWith('join.')) ? 'join.' : 'skalet.';
+  const value = (name: string) => params.get(prefix + name) ?? '';
+  const space = value('space');
   if (!SPACE_ID.test(space)) return undefined;
-  const secret = (name: string) => {
-    const value = params.get('skalet.' + name) ?? '';
-    return SECRET.test(value) ? { [name]: value } : {};
+  const secret = (name: 'invite' | 'ticket') => {
+    const given = value(name);
+    return SECRET.test(given) ? { [name]: given } : {};
   };
   return { space, ...secret('invite'), ...secret('ticket') };
 }

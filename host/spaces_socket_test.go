@@ -107,13 +107,17 @@ func asSent(text string) string {
 }
 
 // A space's link as open in packages/server/spaces.ts reads its invitation:
-// new URLSearchParams(link.split('#')[1] ?? "").get('skalet.invite'), which
-// the host takes only where it is a secret.
+// of new URLSearchParams(link.split('#')[1] ?? ""), get('join.invite'), else
+// get('skalet.invite'), else get('invite'), which the host takes only where
+// it is a secret.
 func FuzzSpaceInvite(f *testing.F) {
 	for _, link := range []string{"http://h:8/.skalet/join?space=0123456789ab#skalet.invite=AAAAAAAAAAAAAAAAAAAAAA",
 		"#skalet.invite=AAAAAAAAAAAAAAAAAAAAAA#more", "#?skalet.invite=AAAAAAAAAAAAAAAAAAAAAA", "#skalet%2Einvite=AAAAAAAAAAAAAAAAAAAAA%41",
 		"#skalet.invite=bad;&skalet.invite=AAAAAAAAAAAAAAAAAAAAAA", "#skalet.invite=%zz&skalet.invite=AAAAAAAAAAAAAAAAAAAAAA",
-		"#a=1&&skalet.invite=AAAA+AAAAAAAAAAAAAAAAA", "#skalet.invite", "no fragment", "#skalet.invite=%%41%4"} {
+		"#a=1&&skalet.invite=AAAA+AAAAAAAAAAAAAAAAA", "#skalet.invite", "no fragment", "#skalet.invite=%%41%4",
+		"#join.space=0123456789ab&join.invite=AAAAAAAAAAAAAAAAAAAAAA", "#invite=AAAAAAAAAAAAAAAAAAAAAA&skalet.invite=BBBBBBBBBBBBBBBBBBBBBB",
+		"#invite=CCCCCCCCCCCCCCCCCCCCCC&join.invite=AAAAAAAAAAAAAAAAAAAAAA&skalet.invite=BBBB", "#space=0123456789ab&invite=AAAAAAAAAAAAAAAAAAAAAA",
+		"#join%2Einvite=AAAAAAAAAAAAAAAAAAAAAA&join.invite=bad"} {
 		f.Add(link, []byte("a secret of sixteen bytes or more"))
 	}
 	percent := regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
@@ -126,11 +130,14 @@ func FuzzSpaceInvite(f *testing.F) {
 	f.Fuzz(func(t *testing.T, link string, secret []byte) {
 		want := ""
 		if parts := strings.Split(link, "#"); len(parts) > 1 {
-			for pair := range strings.SplitSeq(strings.TrimPrefix(parts[1], "?"), "&") {
-				name, value, _ := strings.Cut(pair, "=")
-				if pair != "" && decoded(name) == "skalet.invite" {
-					want = decoded(value)
-					break
+		names:
+			for _, wanted := range []string{"join.invite", "skalet.invite", "invite"} {
+				for pair := range strings.SplitSeq(strings.TrimPrefix(parts[1], "?"), "&") {
+					name, value, _ := strings.Cut(pair, "=")
+					if pair != "" && decoded(name) == wanted {
+						want = decoded(value)
+						break names
+					}
 				}
 			}
 		}
@@ -142,9 +149,11 @@ func FuzzSpaceInvite(f *testing.F) {
 		if !spaceSecret.MatchString(invite) {
 			return
 		}
-		made := "http://h:8/.skalet/join?space=0123456789ab&skalet.invite=no#a=1&skalet.invite=" + invite + "&skalet.invite=no#" + link
-		if got := linkInvite(made); got != invite {
-			t.Fatalf("%q: invitation %q", made, got)
+		for _, name := range []string{"join.invite", "skalet.invite", "invite"} {
+			made := "http://h:8/.skalet/join?space=0123456789ab&" + name + "=no#a=1&" + name + "=" + invite + "&" + name + "=no#" + link
+			if got := linkInvite(made); got != invite {
+				t.Fatalf("%q: invitation %q", made, got)
+			}
 		}
 	})
 }

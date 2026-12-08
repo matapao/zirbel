@@ -134,6 +134,25 @@ for (const host of hosts) {
     },
   );
 
+  test(host.name + " host reads a space's invitation from a kernel whose links say join. or plain keys", async (t) => {
+    for (const keys of ['join', 'plain']) {
+      const { data, player, lobby } = await editorWith(t, host.command, kernelsUnderTest()[0]!.binary, {
+        FAKE_SPACES_LINKS: keys,
+      });
+      // The session opens, its space's invitation read from the kernel's link; Zirbel's own links stay skalet.*, which
+      // every Skalet reads.
+      const started = await lobby('sessions', { release: data.net.id, name: 'Ada' });
+      assert.equal(started.status, 201, keys + ': ' + JSON.stringify(started.body));
+      const ada = spaceLink((started.body as { link: string }).link);
+      const seated = await member(t, player, ada.space, { ticket: ada.credential });
+      assert.deepEqual(seated.seated, ['Ada', 'participant'], keys);
+      // The kernel's own links, a hand-over's here, have its keys.
+      const { link } = await seated.ask<{ link: string }>('space.handover');
+      const prefix = keys === 'join' ? 'join.' : '';
+      assert.ok(link.startsWith(player + '/join#' + prefix + 'space=' + ada.space + '&' + prefix + 'ticket='), link);
+    }
+  });
+
   test(host.name + ' host drops the sessions of a kernel that went, and starts another', async (t) => {
     const { data, child, lobby, rooms } = await editorWith(t, host.command, kernelsUnderTest()[0]!.binary);
     assert.equal((await lobby('sessions', { release: data.net.id, name: 'Ada' })).status, 201);

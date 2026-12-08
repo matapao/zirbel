@@ -143,7 +143,10 @@ export class Spaces implements SpaceKernel {
         graceSeconds: GRACE_SECONDS,
       }),
     );
-    const invite = new URLSearchParams(opened.link.split('#')[1] ?? '').get('skalet.invite') ?? '';
+    // The kernel's link names it join.invite (to an app's own page), skalet.invite (as it did before) or invite (to its
+    // own controller page): the first of these it has.
+    const fragment = new URLSearchParams(opened.link.split('#')[1] ?? '');
+    const invite = fragment.get('join.invite') ?? fragment.get('skalet.invite') ?? fragment.get('invite') ?? '';
     if (!secretPattern.test(invite)) {
       this.close(opened.space);
       throw new SpacesError('protocol', 'The spaces kernel gave a link without its invitation.');

@@ -6,6 +6,7 @@
 import type { Credit, Maker, Stage } from '../sdk/looks.ts';
 import { renderCards } from './game-cards.ts';
 import { playerLink } from './lobby-link.ts';
+import { spaceLink } from './player-space.ts';
 import { qrPicture } from './qr.ts';
 import { navigateTiles } from './tile-nav.ts';
 
@@ -161,10 +162,10 @@ byId('back').addEventListener('click', () => {
 const invited = new URLSearchParams(location.search).get('code');
 if (invited) void join(invited);
 
-// A link the spaces kernel formed names a space alone (/join#skalet.space=…): the lobby finds its room on this listener
-// and goes on to that room's player page, with the same credential.
-const named = location.pathname === '/join' ? new URLSearchParams(location.hash.slice(1)).get('skalet.space') : null;
-if (named && /^[0-9a-f]{12}$/.test(named)) {
+// A link the spaces kernel formed names a space alone (/join#join.space=…, or #skalet.space=… as it once did): the lobby
+// finds its room on this listener and goes on to that room's player page, with the same credential.
+const named = location.pathname === '/join' ? spaceLink(location.hash)?.space : undefined;
+if (named) {
   home.hidden = true;
   void call<{ room: string }>('spaces/' + named).then(
     ({ room }) => location.replace('/join/' + room + location.search + location.hash),
