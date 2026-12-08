@@ -4,6 +4,7 @@
 // made absolute (rewrite-js.ts), and the files its page and stylesheets name as they are parsed (rewrite-html.ts,
 // rewrite-css.ts). The rest of the game's files wait for the frame to ask (fileAnswer), as its game reads them.
 import type { Controls } from '../sdk/controls.ts';
+import type { Screen } from '../sdk/screen.ts';
 import { RUNTIME_PATH } from '../web/frame-files.ts';
 import { dataUrl, frameDocument, typeOf, withoutQuery } from './frame-document.ts';
 import { cssReferences, rewriteCss } from './rewrite-css.ts';
@@ -23,6 +24,8 @@ export type CatalogGame = {
   shared?: true;
   adapter?: string;
   controls?: Controls;
+  /** Split screen: how many may play on one screen, a pane each. */
+  screen?: Screen;
   /** Every file besides index.html, by path, with its size. */
   files: Record<string, number>;
 };
@@ -89,13 +92,15 @@ async function inlinedCss(url: string, source: string, known: (url: string) => b
 }
 
 /** The frame's document for a game: key is its own, sdk the frame's SDK (game-sdk.js); net, the host's modules a net game
- *  imports (/.skalet/net.js and /.skalet/spaces.js, by address), where the page could read them. */
+ *  imports (/.skalet/net.js and /.skalet/spaces.js, by address), where the page could read them; sound false, a game
+ *  heard nowhere (a split screen's panes but P1's). */
 export async function loadGame(
   game: CatalogGame,
   place: Place,
   sdk: string,
   key: string,
   net: ReadonlyMap<string, string> = new Map(),
+  sound = true,
 ) {
   const html = text(await place.read(place.base + 'index.html'));
   const known = (url: string) => gamePath(game, place, url) !== undefined;
@@ -158,6 +163,7 @@ export async function loadGame(
     files: Object.keys(game.files),
     sdk,
     controls: game.controls,
+    sound,
     adapter: game.adapter === undefined ? undefined : place.base + game.adapter,
   });
 }

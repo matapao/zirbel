@@ -1,7 +1,7 @@
 // Screens and their controllers in a real browser, over the Node host, against a fake of the pads socket in the browser
-// (Playwright's routeWebSocket), which says exactly what the pages send: the player page as a screen (its Controllers
-// panel, the game's frame given every controller as a gamepad at its place, a keyboard-only game its places' keys, Show
-// on TV), and the pad page as a phone. End to end over each host: pads-browser-hosts.ts. Run with `pnpm test:browser`.
+// (Playwright's routeWebSocket), which says exactly what the pages send: the player page as a screen (the game alone with
+// the phone card while nobody holds P1, the card's More… the Controllers panel, the game's frame given every controller as
+// a gamepad at its place, a keyboard-only game its places' keys, Show on TV), and the pad page as a phone. End to end over each host: pads-browser-hosts.ts. Run with `pnpm test:browser`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -90,7 +90,17 @@ test(
     });
     await page.addInitScript(ownGamepad);
     const screen = await fakePads(page, 'screen', (socket) => {
-      socket.send(JSON.stringify({ type: 'screen', id: 'one', code: 'K7QX', resume: 'r-one', box: false, tv: true }));
+      socket.send(
+        JSON.stringify({
+          type: 'screen',
+          id: 'one',
+          code: 'K7QX',
+          token: 'tok-one',
+          resume: 'r-one',
+          box: false,
+          tv: true,
+        }),
+      );
       socket.send(
         JSON.stringify({
           type: 'pads',
@@ -144,6 +154,34 @@ test(
       { type: 'rumble', slot: 1, duration: 200, strong: 1, weak: 0.5 },
     );
 
+    // Nothing of Zirbel's around the game but the phone card, while nobody holds P1: one QR code, of the pad page for the
+    // next free place with the screen's token, and the screen's code.
+    assert.equal(await page.locator('header, #leave, #full, #controllers, #connection').count(), 0);
+    const card = page.locator('#game .phone-card');
+    await card.locator('img.qr').waitFor();
+    assert.equal(await page.locator('img.qr').count(), 1);
+    assert.equal(await card.getAttribute('data-link'), new URL(link).origin + '/pad#tok-one');
+    assert.equal(await card.locator('.phone-card-code').textContent(), 'K7QX');
+    // A phone at P1 fades it with a toast, and it comes back when the phone goes.
+    const phones = (...pads: { slot: number; place: number }[]) =>
+      screen.socket.send(
+        JSON.stringify({
+          type: 'pads',
+          pads: pads.map((pad) => ({ ...pad, kind: 'phone', name: 'Phone', connected: true, label: null })),
+        }),
+      );
+    phones({ slot: 0, place: 0 }, { slot: 1, place: 1 });
+    await page.locator('#toast.shown').filter({ hasText: 'Phone connected' }).waitFor();
+    await page.locator('#game .phone-card[data-state="hidden"]').waitFor();
+    phones({ slot: 1, place: 1 });
+    await page.locator('#game .phone-card[data-state="shown"]').waitFor();
+    // Its More… opens the Controllers panel, without taking the game's focus; the card stays while the panel is open.
+    await page.locator('iframe.authored-game').focus();
+    await card.getByRole('button', { name: 'More…' }).click();
+    assert.equal(await page.evaluate(() => document.activeElement?.className), 'authored-game');
+    const panel = page.locator('#controllers-panel');
+    await panel.getByRole('heading', { name: 'Controllers' }).waitFor();
+
     // The device's own gamepad takes the first free place when first pressed, P1, and presses P1's keys.
     await frame.evaluate(pressOwn, { down: true, announce: false });
     await page.evaluate(pressOwn, { down: true, announce: true });
@@ -153,18 +191,16 @@ test(
       screen.sent.findLast((message) => (message as { type?: string }).type === 'local'),
       { type: 'local', places: [0] },
     );
+    await page.locator('#toast.shown').filter({ hasText: 'Gamepad connected' }).waitFor();
 
-    // The panel: the code and its QR codes, each place with its controller and what it drives.
-    await page.getByRole('button', { name: 'Controllers' }).click();
-    const panel = page.locator('#controllers-panel');
-    await panel.getByRole('heading', { name: 'Controllers' }).waitFor();
+    // The panel: the code (the card holds the one QR code), and P1 and the places held, each with its controller and
+    // what it drives.
     assert.equal(await panel.locator('.pad-code').textContent(), 'K7QX');
-    await panel.getByRole('img', { name: 'QR code that makes a phone a controller at the next free place' }).waitFor();
-    assert.equal(await panel.getByRole('img', { name: /^QR code that makes a phone P\d$/ }).count(), 6);
+    assert.equal(await panel.locator('img').count(), 0);
     const rows = await panel.locator('.places li').allTextContents();
+    assert.equal(rows.length, 2);
     assert.match(rows[0]!, /^P1Gamepad on this device: Test pad · Red car/);
     assert.match(rows[1]!, /^P2Phone: Phone/);
-    assert.match(rows[2]!, /^P3EmptyPress A to take P3/);
     const accessibility = await new AxeBuilder({ page }).exclude('iframe').analyze();
     assert.deepEqual(
       accessibility.violations
@@ -172,9 +208,10 @@ test(
         .map(({ id }) => id),
       [],
     );
-    // Press A to take P3, a swap, letting go, and a gamepad on the box.
-    await panel.getByRole('button', { name: 'Press A to take P3' }).click();
-    await panel.getByText('Press A on the controller that takes P3').waitFor();
+    // Letting the device's gamepad go, Press A to take P1, a swap, letting go, and a gamepad on the box.
+    await panel.getByRole('button', { name: 'Let go of P1’s controller' }).click();
+    await panel.getByRole('button', { name: 'Press A to take P1' }).click();
+    await panel.getByText('Press A on the controller that takes P1').waitFor();
     await panel.getByLabel('Swap P2 with').selectOption('P4');
     await panel.getByRole('button', { name: 'Let go of P2’s controller' }).click();
     await panel.getByRole('button', { name: 'Use a controller on the box' }).click();
@@ -182,7 +219,7 @@ test(
       ['claim', 'move', 'release'].includes((message as { type: string }).type),
     );
     assert.deepEqual(asked, [
-      { type: 'claim', place: 2 },
+      { type: 'claim', place: 0 },
       { type: 'move', from: 1, to: 3 },
       { type: 'release', slot: 1 },
       { type: 'claim' },

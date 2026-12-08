@@ -1,12 +1,15 @@
 // A game with its own netcode: every screen moves its own dot with P1's controller or the arrow keys and streams it to
 // the others over the host's net module, joined through the player page (via: 'parent'). Without a host it plays alone.
+// Up to 4 on one screen, a pane each (zirbel.json's screen): its status says whose gamepad 0 is and where it points.
 const COLORS = ['#ef5b4f', '#3f8fe5', '#f2c33a', '#46c06a', '#a46be3', '#f28b3c', '#36c6c0', '#e16fb3'];
 const canvas = document.getElementById('field');
 const context = canvas.getContext('2d');
 const dots = new Map();
 const me = { x: 100 + Math.random() * 760, y: 100 + Math.random() * 340 };
 const keys = new Set();
-const status = { online: false, id: 0, peers: 0 };
+const status = { online: false, id: 0, peers: 0, pad: '', x: 0 };
+// Its phones show a stick: on a split screen, each pane's phone alone.
+window.zirbel?.controls?.layout({ title: 'Net dots', left: [{ type: 'stick', id: 'ls' }] });
 addEventListener('keydown', (event) => keys.add(event.code));
 addEventListener('keyup', (event) => keys.delete(event.code));
 
@@ -47,6 +50,8 @@ function frame() {
   for (const [id, dot] of dots) draw(dot, COLORS[(id - 1) % COLORS.length]);
   draw(me, COLORS[((status.id || 1) - 1) % COLORS.length]);
   status.peers = dots.size;
+  status.pad = pad ? pad.id.split(' (')[0] : '';
+  status.x = pad?.axes[0] ?? 0;
   document.body.dataset.status = JSON.stringify(status);
   requestAnimationFrame(frame);
 }
