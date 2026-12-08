@@ -1,5 +1,5 @@
 # zirbel-next: Zirbel's player on the internet, served by Skalet from the image deploy/fly/Dockerfile builds. From the
-# repository's root, with its submodule checked out (the owner's to run):
+# repository's root, with deps/skalet checked out at a Skalet whose serve takes --public (the owner's to run):
 #   fly apps create zirbel-next
 #   fly deploy . --config deploy/fly/fly.toml --dockerfile deploy/fly/Dockerfile \
 #     --ignorefile deploy/fly/Dockerfile.dockerignore --ha=false

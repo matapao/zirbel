@@ -4,8 +4,9 @@
 # distroless. Fly's proxy ends TLS and passes requests on to the app's lan listener, play, which Skalet takes as sent to
 # the public origin (skalet serve --public, from SKALET_PUBLIC in fly.toml). Skalet's launcher, the app's owner
 # listener, skalet mcp and inference stay on loopback; the image has no runtime, and with no bubblewrap Skalet runs
-# none. Built from the repository's root with its submodule checked out:
-#   git submodule update --init && docker build --file deploy/fly/Dockerfile --tag zirbel-next .
+# none. Built from the repository's root with deps/skalet checked out at a Skalet whose serve takes --public, newer than
+# the submodule's own commit, which the editor's SDK still needs:
+#   git -C deps/skalet checkout <a Skalet with serve --public> && docker build --file deploy/fly/Dockerfile --tag zirbel-next .
 # Nothing is kept between starts: each machine starts from the installed app, its spaces in memory.
 
 # The Node of .nvmrc, for the build alone.
@@ -21,8 +22,9 @@ WORKDIR /src
 COPY . .
 # Skalet as its skalet-build binaries makes it (static, trimmed), the Shared build; one that can't serve at a public
 # origin stops the build.
-RUN cd deps/skalet && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/skalet ./cmd/skalet \
-  && /out/skalet serve -help 2>&1 | grep -q -- '-public'
+RUN cd deps/skalet && { CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/skalet ./cmd/skalet \
+  && /out/skalet serve -help 2>&1 | grep -q -- '-public'; } \
+  || { echo 'deps/skalet is no Skalet whose serve takes --public: check out a newer one there' >&2; exit 1; }
 # Zirbel's player as Skalet's app: dist-skalet/zirbel-<version>.tgz.
 RUN pnpm install --frozen-lockfile && pnpm package:skalet
 # Skalet's own user, skalet, as its Linux layout has it (home /var/lib/skalet, its folders data/ and account/ private
