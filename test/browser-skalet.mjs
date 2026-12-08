@@ -30,9 +30,10 @@ test('the library, the pairing and the places, and a game played with a phone an
   // A cover's picture where the game has one, and a sunset in its hue where it has none.
   await page.locator('[data-key="game:kattene-hopper"] img.cart-art.on').waitFor();
   assert.equal(await page.locator('[data-key="game:controller-check"] .cart-gen').count(), 1);
-  // Who made a game, on its back, links to them where its zirbel.json gives a url.
-  const maker = page.getByRole('group', { name: 'About Drifting', includeHidden: true }).locator('.cart-made a');
-  assert.equal(await maker.getAttribute('href'), 'https://github.com/bestrand');
+  // A game's back says what it is and what it credits, never who made it.
+  const about = page.getByRole('group', { name: 'About Drifting', includeHidden: true });
+  assert.equal((await about.locator('.cart-credits li').count()) > 0, true);
+  assert.doesNotMatch(await about.textContent(), /Made by/);
   assert.equal(await page.locator('#pair .phone-card-code').innerText(), 'K7Q2');
   await page.locator('#pair .phone-card-qr img.qr').waitFor();
   assert.match(await page.locator('#pair .phone-card').getAttribute('data-link'), /\/\.skalet\/controller#/);
@@ -301,45 +302,33 @@ test('with Skalet: a phone paired by the QR code chooses a game and plays it', w
   await status(tv, (value) => value.boosts === 1);
 });
 
-for (const { game, together } of [
-  { game: 'net-dots', together: (value) => value.online && value.peers === 1 },
-  { game: 'shared-dots', together: (value) => value.seats === 2 && value.states === 2 },
-])
-  test(`with Skalet: ${game} on two screens, the second by the first one's invitation`, withSkalet, async (t) => {
+// A guest's address opens 3 spaces at most on a local host: the controls' session and two others. A room closes as its
+// last member leaves, so tries that fail hold none; and a page loaded again goes back into its room.
+test(
+  'with Skalet: a game for several screens that could not start holds no space, and a reload keeps its room',
+  withSkalet,
+  async (t) => {
     const { served, browser } = await start(t, SKALET);
-    // A game for several on one screen asks how many play here: one.
-    const one = async (page) => {
-      if (game === 'net-dots') await page.locator('[data-key="panes:1"]').click();
+    const page = await screen(browser, served.url + '/');
+    await page.waitForFunction(() => document.querySelector('#pair .phone-card')?.dataset.link);
+    const broken = '**/games/net-dots/index.html';
+    const room = async () => {
+      await page.locator('.room-panel .screen-door:not([hidden])').waitFor();
+      return page.locator('.room-panel .screen-door').getAttribute('data-link');
     };
-    const first = await screen(browser, served.url + '/?game=' + game);
-    await one(first);
-    await first.waitForFunction(() => document.getElementById('invite')?.dataset.link);
-    const second = await screen(browser, await first.locator('#invite').getAttribute('data-link'));
-    await one(second);
-    await status(first, together, 15_000);
-    await status(second, together, 15_000);
-    // This page's link, by the keys a page of the app's own has: join., or skalet. on an older host.
-    assert.match(
-      await first.locator('#invite').getAttribute('data-link'),
-      /\/\?game=[a-z-]+#(join|skalet)\.space=[0-9a-f]{12}&\1\.invite=[^&]+$/,
-    );
-    assert.doesNotMatch(second.url(), /invite=/, 'the invitation leaves the address');
-  });
-
-// A guest's address opens 3 spaces at most: the controls' session and two games' would be all.
-test('with Skalet: a game for several screens that could not start holds no space', withSkalet, async (t) => {
-  const { served, browser } = await start(t, SKALET);
-  const page = await screen(browser, served.url + '/');
-  await page.waitForFunction(() => document.querySelector('#pair .phone-card')?.dataset.link);
-  const broken = '**/games/net-dots/index.html';
-  await page.route(broken, (route) => route.fulfill({ status: 404, body: 'Not found' }));
-  for (let tries = 0; tries < 2; tries++) {
+    await page.route(broken, (route) => route.fulfill({ status: 404, body: 'Not found' }));
+    for (let tries = 0; tries < 3; tries++) {
+      await page.locator('[data-key="game:net-dots"]').click();
+      await room();
+      await page.locator('[data-key="panes:1"]').click();
+      await page.waitForFunction(() => document.getElementById('error')?.textContent?.startsWith('The game could not'));
+    }
+    await page.unroute(broken);
     await page.locator('[data-key="game:net-dots"]').click();
+    const before = await room();
+    await page.reload();
+    assert.equal(await room(), before, 'the same room');
     await page.locator('[data-key="panes:1"]').click();
-    await page.waitForFunction(() => document.getElementById('error')?.textContent?.startsWith('The game could not'));
-  }
-  await page.unroute(broken);
-  await page.locator('[data-key="game:net-dots"]').click();
-  await page.locator('[data-key="panes:1"]').click();
-  await page.waitForFunction(() => document.getElementById('invite')?.dataset.link, null, { timeout: 10_000 });
-});
+    await status(page, (value) => value.online, 15_000);
+  },
+);

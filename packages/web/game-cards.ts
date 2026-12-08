@@ -1,11 +1,11 @@
 // The game library's cards, one look wherever Zirbel lists games (public/library.css): the static app's library
 // (packages/static/view.ts), the lobby page (lobby.ts) and the editor's Library and recent games (library-cards.ts).
 // Each game is a cartridge about the size of a handheld's: its picture on the label (or a sunset in its hue), a badge
-// for its stage, and its title, with a small flip (i) that turns it to its back: the lines its zirbel.json gives, who
-// made it, the works it credits (sdk/looks.ts) and the page's own buttons. Choosing the card plays the game; a long
+// for its stage, and its title, with a small flip (i) that turns it to its back: the lines its zirbel.json gives, the
+// works it credits (sdk/looks.ts) and the page's own buttons. Choosing the card plays the game; a long
 // press turns it, as the flip does. With nav (the static app's library, the lobby) the card and its flip are tiles a
 // d-pad moves between (data-nav: the static app's own keys, tile-nav.ts the lobby's), the flip just under its card.
-import type { Credit, Maker, Stage } from '../sdk/looks.ts';
+import type { Credit, Stage } from '../sdk/looks.ts';
 
 export type CardGame = {
   /** The card's key, unique in its list: its play button's data-key, and its flip's with about: before it. */
@@ -17,7 +17,6 @@ export type CardGame = {
   focus?: readonly [number, number] | undefined;
   stage?: Stage | undefined;
   back?: readonly string[] | undefined;
-  madeBy?: Maker | undefined;
   credits?: readonly Credit[] | undefined;
   /** How many may play it at once. */
   players?: number | undefined;
@@ -95,13 +94,6 @@ const players = (most: number | undefined) => {
   return most === 1 ? '1 player' : 'Up to ' + most + ' players';
 };
 
-/** Who made it, with a link to them where it has one. */
-function madeBy(maker: Maker) {
-  const line = el('p', 'cart-made', 'Made by ');
-  line.append(maker.url ? outLink(maker.name, maker.url) : maker.name);
-  return line;
-}
-
 /** A link out of the page, in a tab of its own. */
 function outLink(text: string, url: string) {
   const link = el('a', '', text);
@@ -146,14 +138,13 @@ function backOf<T extends CardGame>(game: T, options: CardOptions<T>, id: string
   back.append(el('h3', 'cart-name', game.title));
   if (meta) back.append(el('p', 'cart-meta', meta));
   if (game.back?.length) back.append(el('p', 'cart-lines', game.back.join(' ')));
-  if (game.madeBy) back.append(madeBy(game.madeBy));
   if (game.credits?.length) {
     const list = el('ul', 'cart-credits');
     list.setAttribute('aria-label', 'Credits');
     list.append(...game.credits.map(creditLine));
     back.append(el('p', 'cart-credits-title', 'Credits'), list);
   }
-  if (!game.back?.length && !game.madeBy && !game.credits?.length)
+  if (!game.back?.length && !game.credits?.length)
     back.append(el('p', 'cart-lines', 'Its maker hasn’t written its back yet.'));
   const actions = options.backActions?.(game) ?? [];
   if (actions.length) back.append(buttons(actions, 'cart-back-actions'));

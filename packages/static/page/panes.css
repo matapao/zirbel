@@ -341,6 +341,74 @@
 .split .pane-cover {
   z-index: 1;
 }
+/* A playing pane's menu for the screen's remote (split.ts): over the foot of its game while it has the page's focus. */
+.pane-menu {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6em;
+  padding: 2.4em 1em 1.2em;
+  background: linear-gradient(180deg, rgba(8, 6, 18, 0), rgba(8, 6, 18, 0.78) 45%);
+  font-size: clamp(12px, 2.2vmin, 22px);
+  font-size: clamp(12px, 4.2cqmin, 22px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.pane-menu:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+.pane-menu-item {
+  padding: 0.55em 1.1em;
+  border: 1px solid var(--z-line2, #f2efe730);
+  border-radius: 0.6em;
+  background: rgba(17, 14, 34, 0.86);
+  color: var(--z-mute, #bab3cf);
+  font: 600 1em var(--z-text, system-ui, sans-serif);
+  cursor: pointer;
+}
+.pane-menu-item[hidden] {
+  display: none;
+}
+.pane-menu-item[aria-pressed='true'] {
+  color: var(--z-acc, #efbc68);
+}
+.pane-menu-item:focus,
+.pane-menu-item:hover {
+  outline: none;
+  border-color: var(--z-acc, #efbc68);
+  box-shadow: 0 0 0 0.2em rgba(239, 188, 104, 0.35);
+  color: var(--z-ink, #f2efe7);
+}
+/* The speaker on the pane that is heard: the focused pane's game. */
+.pane-heard {
+  position: absolute;
+  z-index: 2;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: var(--pane-button);
+  height: var(--pane-button);
+  border-radius: 50%;
+  background: rgba(17, 14, 34, 0.6);
+  color: var(--z-acc, #efbc68);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.pane-heard[hidden] {
+  display: none;
+}
+.pane-heard svg {
+  width: 56%;
+  height: 56%;
+}
 /* A pane's question in place of its games (pane-library.ts ask): join another pane's session, or a new one. */
 .pane-ask {
   display: flex;

@@ -7,8 +7,9 @@
 // until someone plays and then a phone button that opens it (panes.ts, phone-corner.ts). A game is an entry in the
 // browser's history (?game=<id>): its Back comes back to the
 // library, as Home on a controller does. A game for several on one screen asks first how many play here, and splits the
-// screen into a pane each (pane-picker.ts, panes.ts). ?game=<id> opens a game at once, and a link with a space in its
-// hash joins another screen's session of it (multiplayer.ts). The library's Split screen asks how many panes, 2 to 4,
+// screen into a pane each (pane-picker.ts, panes.ts); a game for several screens asks it in its room, which other
+// screens join by its QR code or link before or while it plays (game-room.ts). ?game=<id> opens a game at once, and a
+// link with a space in its hash joins another screen's room of it (multiplayer.ts). The library's Split screen asks how many panes, 2 to 4,
 // each a library of its own whose player picks a game for it (split.ts): an entry in the history too, whose address
 // keeps the panes' games (?split=4&p1=derby&p3=kattene-hopper) for a reload, and whose Back leaves every pane.
 import { STANDARD_LAYOUT, standardPad } from '../web/standard-pad.ts';
@@ -16,13 +17,15 @@ import { nextFocus } from '../web/tv-focus.ts';
 import { gamepadInput, keyCommand, PadNavigator, padInput, type Command } from '../web/tv-input.ts';
 import { checkedSeats, openControls, seatPairing, type Display, type Pairing, type Seat } from './controls.ts';
 import { placeOf, type CatalogGame } from './game-load.ts';
+import { gameRoom, type Ready } from './game-room.ts';
+import { together } from './multiplayer.ts';
 import { ownPads } from './own-pads.ts';
 import { panePicker } from './pane-picker.ts';
 import { playScreen } from './panes.ts';
 import { splitAsked, splitSearch, type PanePick } from './split-address.ts';
 import { seatOfSource, splitScreen, type SplitScreen } from './split.ts';
 import { seatReader } from './seat-input.ts';
-import { byId, renderInvite, renderLibrary, renderPairing, renderPlayers, toast } from './view.ts';
+import { byId, notice, renderLibrary, renderPairing, renderPlayers, toast } from './view.ts';
 
 /** What phones show outside a game: a remote. */
 const REMOTE_LAYOUT = {
@@ -49,7 +52,8 @@ let seatsKey = '';
 let pairing: Pairing | null | undefined;
 let games: CatalogGame[] = [];
 let playing: Awaited<ReturnType<typeof playScreen>> | undefined;
-let picker: ReturnType<typeof panePicker> | undefined;
+/** What asks how many play on this screen: the picker, or a game's room. */
+let picker: { first: string; key(event: KeyboardEvent): boolean; remove(): void } | undefined;
 let split: SplitScreen | undefined;
 let starting = false;
 /** Each game entered, so one left while it started is closed as it comes. */
@@ -81,7 +85,7 @@ function showSeats(before: readonly Seat[] = seats) {
   const last = came[came.length - 1] ?? left[left.length - 1];
   if (!last) return;
   if (!came.includes(last)) toast(last, 'left');
-  else toast(last, last.kind === 'phone' ? 'connected' : 'joined');
+  else toast(last, 'connected');
 }
 
 /** The tiles that may take focus now: those shown, in the order they are drawn. */
@@ -126,7 +130,7 @@ const menus = new PadNavigator((what, source) => {
 });
 
 /** Enters a game: a new entry in the history (push), or the one the browser is at (a link, Forward). A game for
- *  several on one screen asks how many play here first. */
+ *  several on one screen asks how many play here first, and a game for several screens in its room. */
 function start(game: CatalogGame, push: boolean) {
   if (playing || starting || picker || split) return;
   say('');
@@ -136,25 +140,34 @@ function start(game: CatalogGame, push: boolean) {
   byId('library-view').hidden = true;
   byId('game').hidden = false;
   const most = game.screen?.players ?? 1;
-  if (most <= 1) {
+  if (together(game))
+    picker = gameRoom(byId('game'), game, {
+      play(count, ready) {
+        picker?.remove();
+        picker = undefined;
+        void run(game, count, ready);
+      },
+      say: notice,
+    });
+  else if (most <= 1) {
     void run(game, 1);
     return;
-  }
-  picker = panePicker(byId('game'), {
-    title: game.title,
-    most,
-    orientation: game.screen?.orientation ?? 'landscape',
-    pick(count) {
-      picker?.remove();
-      picker = undefined;
-      void run(game, count);
-    },
-  });
+  } else
+    picker = panePicker(byId('game'), {
+      title: game.title,
+      most,
+      orientation: game.screen?.orientation ?? 'landscape',
+      pick(count) {
+        picker?.remove();
+        picker = undefined;
+        void run(game, count);
+      },
+    });
   focus(picker.first);
 }
 
-/** Plays the game in count panes. */
-async function run(game: CatalogGame, count: number) {
+/** Plays the game in count panes (ready: the room's member for P1's). */
+async function run(game: CatalogGame, count: number, ready?: Ready) {
   starting = true;
   const turn = ++entered;
   call((shown) => shown.layout({ ...STANDARD_LAYOUT, title: game.title.slice(0, 200) }));
@@ -168,11 +181,7 @@ async function run(game: CatalogGame, count: number) {
       gamepadOf: (seat) => pads.gamepadOf(seat),
       learn: (layout) => reader?.learn(layout),
       say,
-      // This screen plays: the invitation for other screens stays out of its way.
-      used: () => {
-        invited = true;
-        byId('invite').hidden = true;
-      },
+      ...(ready ? { ready } : {}),
       pairing: (seat) => {
         const shown = display && (seat === undefined ? display.pairing : seatPairing(display, seat));
         return shown ? { link: shown.link, code: shown.code } : undefined;
@@ -181,8 +190,6 @@ async function run(game: CatalogGame, count: number) {
     // Left while it started: it goes at once.
     if (turn !== entered) return started.close(REMOTE_LAYOUT);
     playing = started;
-    invited = false;
-    drawInvite();
     playing.frame.focus();
   } catch (reason) {
     if (turn === entered) leaveGame('The game could not start: ' + String((reason as Error)?.message ?? reason));
@@ -258,23 +265,6 @@ async function enterSplit(count: number, picks: readonly PanePick[]) {
   }
 }
 
-/** A net game's invitation for other screens, a QR code for a while: one QR code at a time, so only once no phone card
- *  shows, and never once this screen has played in the game. Its link is on the page from the start (#invite's
- *  data-link), hidden while a card is. */
-let invited = false;
-function drawInvite() {
-  const link = playing?.invite;
-  if (!link) return;
-  const box = byId('invite');
-  if (playing!.carded() || playing!.played()) {
-    if (box.dataset.link !== link) void renderInvite(link);
-    box.hidden = true;
-  } else if (!invited) {
-    invited = true;
-    void renderInvite(link);
-  }
-}
-
 /** Leaves the game as the browser's Back does: back to the library's entry, or where there is none, to the library in
  *  this one. said: what to say there. */
 function leaveGame(said = '') {
@@ -303,7 +293,6 @@ function leave(said = '') {
   split = undefined;
   call((controls) => controls.layout(REMOTE_LAYOUT));
   say(said);
-  void renderInvite(undefined);
   byId('game').hidden = true;
   byId('library-view').hidden = false;
   showSeats();
@@ -360,7 +349,6 @@ function frame(now: number) {
     showSeats(before);
     playing?.seatsChanged();
     split?.seatsChanged();
-    drawInvite();
   }
   const input = reader?.read(seats);
   /** The controllers whose Home was pressed this frame. */
@@ -461,7 +449,6 @@ async function connect() {
     void renderPairing(pairing, seats.length === 0);
     playing?.pairingChanged();
     split?.pairingChanged();
-    drawInvite();
   });
   // In a game (or one starting), the standard pad and the layouts the game set, which went before the display was here;
   // on a split screen, each pane's.

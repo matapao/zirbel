@@ -3,7 +3,8 @@
 // hairlines. A choice for each count, 1 (or 2) to the most, each with a miniature of its split, and a larger miniature of
 // the one in focus, as this screen would split now. Any controller's d-pad, a remote's or keyboard's arrows, and a
 // pointer move between them (the page's own focus, data-nav); one press picks: A, OK, Enter, a click or a tap, or a
-// digit on the keyboard.
+// digit on the keyboard. A game for several screens asks it in its room (game-room.ts), whose panel goes beside it
+// (side) and its Start under it (foot); there a choice may say how many play here and wait for Start (mark).
 import type { Orientation } from './pane-grid.ts';
 import { paneGrid, placeCells } from './pane-grid.ts';
 
@@ -29,10 +30,18 @@ function miniature(count: number, orientation: Orientation, named: boolean) {
 }
 
 /** Draws the picker into view for a game of title for up to most on one screen (from least, 1 unless it says); pick
- *  hears the count chosen. */
+ *  hears the count chosen. With side, a room's panel beside the choices (none where most is 1), and foot under them. */
 export function panePicker(
   view: HTMLElement,
-  options: { title: string; most: number; least?: number; orientation: Orientation; pick(count: number): void },
+  options: {
+    title: string;
+    most: number;
+    least?: number;
+    orientation: Orientation;
+    pick(count: number): void;
+    side?: HTMLElement;
+    foot?: HTMLElement;
+  },
 ) {
   const least = Math.max(1, Math.min(options.least ?? 1, options.most));
   const box = el('section', 'picker');
@@ -45,6 +54,9 @@ export function panePicker(
   choices.setAttribute('role', 'group');
   choices.setAttribute('aria-label', 'Players on this screen');
   const lays: (() => void)[] = [];
+  const buttons: HTMLButtonElement[] = [];
+  /** The most a choice may be now: fewer where the room has fewer places free. */
+  let most = options.most;
   const preview = el('div', 'picker-preview');
   let previewed = 0;
   const show = (count: number) => {
@@ -69,9 +81,17 @@ export function panePicker(
     choice.addEventListener('pointerenter', () => show(count));
     choice.addEventListener('click', () => options.pick(count));
     choices.append(choice);
+    buttons.push(choice);
   }
   const help = el('p', 'picker-help', '←→ choose · A or Enter starts · Back leaves');
-  frame.append(head, question, choices, preview, help);
+  const here = el('div', 'picker-here');
+  if (options.most > 1 || !options.side) here.append(question, choices, preview);
+  if (options.side) {
+    const body = el('div', 'picker-body');
+    body.append(here, options.side);
+    frame.classList.add('with-side');
+    frame.append(head, body, ...(options.foot ? [options.foot] : []), help);
+  } else frame.append(head, here, help);
   box.append(frame);
   view.append(box);
   show(options.most);
@@ -81,10 +101,30 @@ export function panePicker(
   return {
     /** The choice that takes focus first: the most, which a game for several is for. */
     first: 'panes:' + options.most,
+    /** Marks the count this screen chose, which waits for Start (none: nothing marked). */
+    mark(chosen: number | undefined) {
+      buttons.forEach((choice, at) => {
+        choice.classList.toggle('chosen', at + least === chosen);
+        choice.setAttribute('aria-pressed', String(at + least === chosen));
+      });
+    },
+    /** The most a choice may be now (a room with fewer places free): the others wait. */
+    limit(count: number) {
+      most = Math.max(least, Math.min(count, options.most));
+      buttons.forEach((choice, at) => {
+        choice.disabled = at + least > most;
+        if (choice.disabled) delete choice.dataset.nav;
+        else choice.dataset.nav = '';
+      });
+    },
+    /** What the help line says. */
+    help(text: string) {
+      help.textContent = text;
+    },
     /** A key pressed while the picker shows: a digit picks that count; whether it was one. */
     key(event: KeyboardEvent) {
       const count = /^Digit([1-8])$/.exec(event.code)?.[1] ?? /^Numpad([1-8])$/.exec(event.code)?.[1];
-      if (!count || Number(count) > options.most || Number(count) < least) return false;
+      if (!count || Number(count) > most || Number(count) < least) return false;
       options.pick(Number(count));
       return true;
     },

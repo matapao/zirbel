@@ -102,14 +102,8 @@ export function screenPads(rumble: (effect: Rumble) => void, alone = false) {
   function snapshot(controller: Controller): PadLike {
     const pad = controller.pad!;
     return Object.freeze({
-      id:
-        'Zirbel ' +
-        controller.kind +
-        ' ' +
-        (controller.slot + 1) +
-        ' (' +
-        (pad.standard ? 'STANDARD GAMEPAD' : controller.name || 'gamepad') +
-        ')',
+      // Its place alone, never what the controller is.
+      id: 'Zirbel P' + (controller.slot + 1) + ' (' + (pad.standard ? 'STANDARD GAMEPAD' : 'gamepad') + ')',
       index: controller.slot,
       mapping: pad.standard ? ('standard' as const) : ('' as const),
       connected: true,

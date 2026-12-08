@@ -7,7 +7,8 @@
 // session of its own, named Pk (multiplayer.ts), and it is heard only in P1's pane. A pane nobody holds shows a phone
 // card of its own over the dimmed game, for a phone to take its seat, until this screen plays in it: its own key, click
 // or tap in that pane's game, or a click on the card, which gives that pane the focus. A pane this screen plays and no
-// controller holds can still take a phone, by the phone button in the corner.
+// controller holds can still take a phone, by the phone button in the corner, which also opens the door for another
+// screen to the game's room (game-room.ts), where it has one. P1's pane plays in the member its room joined.
 import type { PlaceInput } from '../web/game-controls.ts';
 import { phoneCard, type PhoneCard, type Shown } from '../web/phone-card.ts';
 import { SEATS, type Seat } from './controls.ts';
@@ -74,6 +75,7 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
   const corner = phoneCorner(view, {
     fold: count === 1 && heldNow() === 0 ? 'compact' : 'folded',
     held: heldNow(),
+    title: game.title,
     game: () => playing[focused]?.frame.focus(),
   });
   /** The panes this screen plays in, by its own keys, mouse or touch. */
@@ -94,16 +96,13 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
           return card;
         })
       : [];
-  let carded = false;
   function drawCards() {
     // A pane's card has no code: one typed at the door takes the next free seat, not the pane's.
     let free: number | undefined;
-    carded = false;
     cards.forEach((card, at) => {
       const seat = at + 1;
       if (!held(seat) && ours.has(at)) free ??= seat;
       const shown = held(seat) || ours.has(at) ? undefined : screen.pairing(seat);
-      carded ||= Boolean(shown);
       card.element.parentElement?.classList.toggle('shown', Boolean(shown));
       if (shown) void card.show({ link: shown.link });
       else card.hide();
@@ -114,8 +113,7 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
       const pairing = screen.pairing(free);
       link = pairing && { link: pairing.link };
     }
-    corner.draw(link, heldNow());
-    carded ||= corner.carded();
+    corner.draw(link, heldNow(), playing[0]?.invite);
   }
   /** This screen's own key, click or tap in pane at's game: the corner's card folds, and that pane's card goes. */
   function used(at: number) {
@@ -126,11 +124,15 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
     screen.used?.();
   }
 
+  // The room's member, where the game's room joined one, is P1's pane's.
+  const { ready, ...shared } = screen;
   const contextOf = (at: number, joins?: Promise<string | undefined>): Context => {
-    if (count === 1) return { ...screen, used: () => used(at) };
+    const own = at === 0 && ready ? { ready } : {};
+    if (count === 1) return { ...shared, ...own, used: () => used(at) };
     const seat = at + 1;
     return {
-      ...screen,
+      ...shared,
+      ...own,
       used: () => used(at),
       ...seatContext(screen, seat),
       pane: { name: 'P' + seat, sound: at === 0, ...(joins ? { joins } : {}) },
@@ -138,6 +140,8 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
   };
   const end = (playing: readonly Playing[], layout: object) => {
     for (const one of playing) one.close(layout);
+    // A room's member whose game never started leaves too.
+    if (!playing.some((one) => one.frame === ready?.frame)) ready?.session.end();
     removeEventListener('resize', lay);
     grid.remove();
     for (const card of cards) card.remove();
@@ -171,11 +175,6 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
   return {
     /** P1's frame, which takes focus as the game starts. */
     frame: playing[0].frame,
-    invite: playing[0].invite,
-    /** Whether a phone card shows now, in the corner or a pane. */
-    carded: () => carded,
-    /** Whether this screen's own keys, mouse or touch played in the game. */
-    played: () => ours.size > 0,
     /** The phone button, where it shows: the page's d-pad focus reaches it. */
     button: () => corner.button(),
     /** The seats changed: each pane hears of its own, and the cards show where nobody is. */

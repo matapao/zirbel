@@ -26,9 +26,10 @@ export type CatalogGame = Pick<Looks, 'stage' | 'back' | 'madeBy' | 'credits'> &
   shared?: true;
   adapter?: string;
   controls?: Controls;
-  /** Split screen: how many may play on one screen, a pane each; split false, never in a pane beside other games. */
+  /** Split screen: how many may play on one screen, a pane each; split false, never in a pane beside other games, and a
+   *  number, in that many of them at once at most. */
   screen?: Screen;
-  split?: false;
+  split?: false | number;
   /** Every file besides index.html, by path, with its size. */
   files: Record<string, number>;
 };
