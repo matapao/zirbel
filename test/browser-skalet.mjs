@@ -116,6 +116,20 @@ test('the library, the pairing and the places, and a game played with a phone an
     boosts: 0,
   });
   assert.equal(await page.locator('#library-view').isHidden(), true, 'nothing of the library in a game');
+  // A stylesheet the game adds as it runs loads, as a game's code-split CSS does.
+  const added = await page
+    .frames()
+    .find((item) => item !== page.mainFrame())
+    ?.evaluate(
+      () =>
+        new Promise((done) => {
+          const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'style.css' });
+          link.addEventListener('load', () => done('load'));
+          link.addEventListener('error', () => done('error'));
+          document.head.append(link);
+        }),
+    );
+  assert.equal(added, 'load');
   // Someone joins and leaves: a toast each time, and nothing else.
   const pixel = { seat: 1, n: 2, name: 'Pixel', kind: 'phone', connected: true };
   await stub(page, 'seat', [pixel, { seat: 2, name: 'iPhone', kind: 'phone', connected: true }]);

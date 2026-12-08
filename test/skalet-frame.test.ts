@@ -105,7 +105,7 @@ test("the frame's document: its policy first, a <base> at the game's folder, the
   const policy = framePolicy(BASE);
   assert.equal(
     policy,
-    "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:; style-src 'unsafe-inline' data:; " +
+    "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:; style-src 'unsafe-inline' data: blob:; " +
       'img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src data: blob:; worker-src blob:; ' +
       "frame-src 'none'; form-action 'none'; base-uri " +
       BASE,

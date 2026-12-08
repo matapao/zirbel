@@ -127,7 +127,7 @@ In a game, a controller's Home and the keyboard's Escape go back to the library:
 There the page builds the game's frame itself, and the frame has no network at all: a sandboxed `srcdoc` frame (`allow-scripts allow-pointer-lock`) with an opaque origin, and this policy, where `<folder>` is the game's folder, `<origin>/games/<id>/`:
 
 ```
-default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:; style-src 'unsafe-inline' data:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src data: blob:; worker-src blob:; frame-src 'none'; form-action 'none'; base-uri <folder>
+default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:; style-src 'unsafe-inline' data: blob:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src data: blob:; worker-src blob:; frame-src 'none'; form-action 'none'; base-uri <folder>
 ```
 
 The document's `<base>` is the game's folder, so relative addresses, `document.baseURI` and `import.meta.url` read as they do on a host, and the page hands the files over:

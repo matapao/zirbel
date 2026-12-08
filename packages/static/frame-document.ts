@@ -57,12 +57,13 @@ export const moduleUrl = (source: string) => dataUrl('text/javascript;charset=ut
 const json = (value: unknown) => JSON.stringify(value).replaceAll('<', '\\u003c');
 const attribute = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 
-/** The frame's policy: no network, and nothing loaded but what the document holds. base: the game's folder, its <base>. */
+/** The frame's policy: no network, and nothing loaded but what the document holds. base: the game's folder, its <base>.
+ *  blob: is what the file shim gives an element for one of the game's files, a stylesheet's <link> too. */
 export function framePolicy(base: string) {
   return [
     "default-src 'none'",
     "script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:",
-    "style-src 'unsafe-inline' data:",
+    "style-src 'unsafe-inline' data: blob:",
     'img-src data: blob:',
     'media-src data: blob:',
     'font-src data: blob:',
