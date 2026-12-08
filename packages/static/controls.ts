@@ -19,6 +19,8 @@ type Rumble = { ms: number; strong: number; weak: number };
 /** The display client's session, as much of it as the static player uses. */
 export type Display = {
   readonly pairing: Pairing | null | undefined;
+  /** The pairing for one seat, whose link asks for that seat: where the host's controls have it (seatPairing). */
+  pairingFor?(seat: number): Pairing | null;
   readonly seats: readonly Seat[];
   on(event: 'seats', listener: (seats: readonly Seat[]) => void): unknown;
   /** null while the display has no session: the host ended one, and the display opens another a moment later. */
@@ -65,6 +67,17 @@ export function checkedSeats(value: unknown): Seat[] {
     });
   }
   return seats.sort((a, b) => a.seat - b.seat);
+}
+
+/** The pairing for one seat (a pane's of a split screen): a phone that scans its link asks for that seat, and takes
+ *  it where it is free. The host's own where its controls have one (pairingFor); else the pairing's link with
+ *  skalet.seat=<seat> in its hash, which a controller page that knows it asks for, and one that doesn't leaves alone,
+ *  taking the next free seat as from the pairing's own. */
+export function seatPairing(display: Pick<Display, 'pairing' | 'pairingFor'>, seat: number): Pairing | null {
+  if (typeof display.pairingFor === 'function') return display.pairingFor(seat);
+  const { pairing } = display;
+  if (!pairing) return null;
+  return { link: pairing.link + (pairing.link.includes('#') ? '&' : '#') + 'skalet.seat=' + seat, code: pairing.code };
 }
 
 /** Opens a controls session as a display named name: 'none' where the host has no controls (a plain web server), and

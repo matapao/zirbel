@@ -45,7 +45,7 @@ A game without files sets them in `propose`'s `writeGame` (`maxPlayers`, `net`).
 
 ## zirbel.json
 
-`zirbel.json` beside `index.html` describes the game, as it did for the earlier Zirbel. Zirbel reads `players.max`, a net game's `multiplayer.adapter` (`zirbel://guide/multiplayer`) and `controls` (below) from it, and the static player its `title` and `cover` too (On the static player, below):
+`zirbel.json` beside `index.html` describes the game, as it did for the earlier Zirbel. Zirbel reads `players.max`, a net game's `multiplayer.adapter` (`zirbel://guide/multiplayer`) and `controls` (below) from it, and the static player its `title`, `cover` and `screen` too (On the static player, below):
 
 ```json
 { "players": { "min": 1, "max": 8 } }
@@ -122,7 +122,15 @@ The library shows each game as the front of a box: a spine with its title, its c
 
 `title` (1 to 80 characters) names the game in the library, before its page's `<title>`. `cover.hue` (0 to 360) colours the spine's edge, the lettering's shadow and the glow of the box in focus; without it, the hue comes from the game's id. `cover.focus` (`[x, y]`, each from 0 to 1, from the top left) is the point of the picture kept in view where the box crops it; without it, the middle. A game without a cover gets a sunset over a grid in its hue. A `title` or `cover` that isn't right fails the build.
 
-In a game, a controller's Home and the keyboard's Escape go back to the library: Escape only when the game leaves it alone, so a game that uses Escape itself calls `event.preventDefault()` on it.
+A game is an entry in the browser's history: its Back goes back to the library, as a controller's Home does. Nothing else of Zirbel's is on the screen but a toast as someone joins or leaves, and the phone card in a corner while nobody holds P1: a QR code a phone's camera opens the controller page by, and the code to type at the door. Escape and every other key are the game's.
+
+A game for several may be played by several on one screen, which splits into a pane each, as `zirbel.json`'s `screen` says:
+
+```json
+{ "players": { "min": 1, "max": 4 }, "screen": { "players": 4, "orientation": "landscape" } }
+```
+
+`screen.players` (an integer, 2 to 8, and never more than the game's own `players.max`; anything else is one) is the most on one screen; `screen.orientation` is the shape of the game's view, `landscape` (about 16:9, the default) or `portrait` (about 9:16). As such a game starts, the screen asks how many play here, 1 to that most, and splits into that many panes, with a hairline between them, in the grid whose panes come closest to the game's shape on that screen. Each pane is the game's own frame, its own player of the session (a member of its space, named P1, P2 …), so a net game plays split screen as it plays on several screens, with no change. Pane k is P(k)'s: the controller at seat k is the frame's place 0, its gamepad 0, and what the frame asks of its controllers (`layout`, `rumble`) goes to seat k's alone. Only P1's pane is heard: the others' Web Audio and media elements are silent. A pane nobody holds shows a QR code for its own seat over the dimmed game.
 
 There the page builds the game's frame itself, and the frame has no network at all: a sandboxed `srcdoc` frame (`allow-scripts allow-pointer-lock`) with an opaque origin, and this policy, where `<folder>` is the game's folder, `<origin>/games/<id>/`:
 

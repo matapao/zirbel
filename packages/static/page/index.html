@@ -9,6 +9,8 @@
     <link rel="preload" href="zirbel-address.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="zirbel.css" />
     <link rel="stylesheet" href="cover.css" />
+    <link rel="stylesheet" href="phone-card.css" />
+    <link rel="stylesheet" href="panes.css" />
     <script type="module" src="zirbel.js"></script>
   </head>
   <body>
@@ -31,12 +33,7 @@
         <ul id="games" class="boxes"></ul>
         <p id="no-games" class="empty" hidden>No games yet.</p>
       </section>
-      <aside id="pair" class="pair" hidden aria-label="Controllers">
-        <span id="pair-qr" class="pair-qr"></span>
-        <span class="pair-text"
-          >Play with your phone<span id="pair-code-line" hidden> · <b id="pair-code"></b></span
-        ></span>
-      </aside>
+      <div id="pair" class="pair" hidden></div>
       <ol id="players" class="players" aria-label="Players"></ol>
     </main>
     <section id="game" class="game" hidden aria-label="Game">

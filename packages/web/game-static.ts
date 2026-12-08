@@ -2,9 +2,9 @@
 // controllers from the host's controls, which the page passes on as places (zirbel.seats) and input (zirbel.input), and
 // zirbel.controls (game-controls.ts). Each phone at a place is a standard gamepad there too, for navigator.getGamepads
 // and the keys of a keyboard-only game (game-pads.ts, game-keys.ts); a device's own gamepad at a place is the browser's
-// own, as the hosts' player page places it. Escape that the game leaves alone (not defaultPrevented) goes back to the
-// library (zirbel.leave). On a host's player page the places come from its pads instead (places), and its phones that
-// draw the game's layout send their input as zirbel.input too.
+// own, as the hosts' player page places it. The browser's Back leaves the game, never a key in it. On a host's player
+// page the places come from its pads instead (places), and its phones that draw the game's layout send their input as
+// zirbel.input too.
 import { filesConfig, serveFiles, type FileAnswer } from './frame-files.ts';
 import { checkedInput, checkedPlaces, gameControls, type ControlPlace } from './game-controls.ts';
 import type { screenPads } from './game-pads.ts';
@@ -33,14 +33,6 @@ export function staticFrame(send: (type: string, value: unknown) => void, pads: 
       return new Promise<FileAnswer>((resolve, reject) => {
         asked.set(id, { resolve, reject });
         send('zirbel.file', { id, kind, path });
-      });
-    });
-  if (files)
-    addEventListener('keydown', (event) => {
-      // A person's Escape only (not a key a phone's buttons stand for), and only once the game has had it.
-      if (event.key !== 'Escape' || !event.isTrusted) return;
-      setTimeout(() => {
-        if (!event.defaultPrevented) send('zirbel.leave', null);
       });
     });
   const controls = gameControls((value) => send('zirbel.controls', value), gamepads);

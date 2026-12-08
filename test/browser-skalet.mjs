@@ -3,67 +3,12 @@
 // controls (test/skalet-stub/controls.js): the library's covers moved around with the keyboard and a phone's d-pad, the
 // pairing and the players as they join, a game chosen and played full screen in its frame with its files and nothing of
 // Zirbel's but a toast as someone joins or leaves, a phone's input as a gamepad, as keys and through zirbel.controls, the
-// layouts, pictures and rumble a game asks of the controllers, Home and Escape back to the library, three.js with a model
-// beside it, and Kattene Hopper. With Skalet's binary (SKALET=/path/to/skalet, its kernel run by `skalet spaces`): a real
+// layouts, pictures and rumble a game asks of the controllers, Home and the browser's Back to the library (never
+// Escape, the game's), three.js with a model beside it, and Kattene Hopper (skalet-browser-fixture.mjs). With Skalet's binary (SKALET=/path/to/skalet, its kernel run by `skalet spaces`): a real
 // phone controller paired by the QR code's link, and the games for several screens, by net and by shared state.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
-import { chromium } from 'playwright';
-import { serveSkalet } from './skalet-serve.mjs';
-
-const SKALET = process.env.SKALET;
-const ROOT = 'dist-skalet-test/package';
-if (!existsSync(ROOT + '/skalet.json')) throw new Error('Build the test package first: pnpm test:skalet.');
-
-/** A browser and the served package, both closed after the test. */
-async function start(t, skalet) {
-  const served = await serveSkalet({ root: path.resolve(ROOT), skalet });
-  const browser = await chromium.launch();
-  t.after(async () => {
-    await browser.close();
-    await served.close();
-  });
-  return { served, browser };
-}
-
-/** A page that fails the test on an error of its own or its frame's, or a request that fails. */
-async function screen(browser, url, errors = []) {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  page.on('requestfailed', (request) => errors.push('failed: ' + request.url()));
-  await page.goto(url);
-  return page;
-}
-
-/** The game frame's status (its body's data-status), once it has one. */
-async function status(page, check = () => true, timeout = 10_000) {
-  const until = Date.now() + timeout;
-  for (;;) {
-    const frame = page.frames().find((item) => item !== page.mainFrame());
-    const text = await frame?.evaluate(() => document.body?.dataset.status).catch(() => undefined);
-    const value = text ? JSON.parse(text) : undefined;
-    if (value && check(value)) return value;
-    if (Date.now() > until) throw new Error('The frame never got there: ' + text);
-    await page.waitForTimeout(100);
-  }
-}
-
-const stub = (page, what, ...values) =>
-  page.evaluate(([name, list]) => window.__controls[name](...list), [what, values]);
-const calls = (page, name) => page.evaluate((kind) => window.__controls.calls.filter((call) => call[0] === kind), name);
-const focused = (page) => page.evaluate(() => document.activeElement?.dataset.key ?? '');
-/** A tap on a phone: its state with the control, for a few frames, then without. */
-async function tap(page, seat, state) {
-  await stub(page, 'input', seat, state);
-  await page.waitForTimeout(80);
-  await stub(page, 'input', seat, {});
-  await page.waitForTimeout(80);
-}
+import { calls, focused, frames, screen, SKALET, start, status, stub, tap } from './skalet-browser-fixture.mjs';
 
 test('the library, the pairing and the places, and a game played with a phone and its controls', async (t) => {
   const { served, browser } = await start(t);
@@ -82,9 +27,9 @@ test('the library, the pairing and the places, and a game played with a phone an
   // A cover's picture where the game has one, and a sunset in its hue where it has none.
   await page.locator('[data-key="game:kattene-hopper"] img.keyart.on').waitFor();
   assert.equal(await page.locator('[data-key="game:controller-check"] .gen').count(), 1);
-  assert.equal(await page.locator('#pair-code').innerText(), 'K7Q2');
-  await page.locator('#pair-qr img.qr').waitFor();
-  assert.match(await page.locator('#pair-qr').getAttribute('data-link'), /\/\.skalet\/controller#/);
+  assert.equal(await page.locator('#pair .phone-card-code').innerText(), 'K7Q2');
+  await page.locator('#pair .phone-card-qr img.qr').waitFor();
+  assert.match(await page.locator('#pair .phone-card').getAttribute('data-link'), /\/\.skalet\/controller#/);
   assert.deepEqual(await page.evaluate(() => window.__controls.opened), [
     { listener: 'play', seats: 8, assign: 'auto', name: 'TV' },
   ]);
@@ -133,7 +78,7 @@ test('the library, the pairing and the places, and a game played with a phone an
   // Someone joins and leaves: a toast each time, and nothing else.
   const pixel = { seat: 1, n: 2, name: 'Pixel', kind: 'phone', connected: true };
   await stub(page, 'seat', [pixel, { seat: 2, name: 'iPhone', kind: 'phone', connected: true }]);
-  await page.waitForFunction(() => document.querySelector('#toast.shown')?.textContent === 'P2iPhonejoined');
+  await page.waitForFunction(() => document.querySelector('#toast.shown')?.textContent === 'P2iPhoneconnected');
   await stub(page, 'seat', [pixel]);
   await page.waitForFunction(() => document.querySelector('#toast.shown')?.textContent === 'P2iPhoneleft');
   const layouts = await calls(page, 'layout');
@@ -158,8 +103,8 @@ test('the library, the pairing and the places, and a game played with a phone an
 
   // The host ends the session: the display opens another, with a pairing of its own.
   await stub(page, 'renew', 'R3NW');
-  await page.waitForFunction(() => document.getElementById('pair-code')?.textContent === 'R3NW');
-  assert.match(await page.locator('#pair-qr').getAttribute('data-link'), /#renewed$/);
+  await page.waitForFunction(() => document.querySelector('#pair .phone-card-code')?.textContent === 'R3NW');
+  assert.match(await page.locator('#pair .phone-card').getAttribute('data-link'), /#renewed$/);
   assert.deepEqual(errors, []);
 });
 
@@ -186,9 +131,13 @@ test("a keyboard game's keys from a phone, three.js with a model beside it, and 
       setTimeout(() => void Promise.reject(new Error(text)));
     }, said);
   await page.waitForFunction((text) => document.getElementById('error')?.textContent === text, said);
-  // Escape in the game, which it leaves alone, comes back to the library.
+  // Escape is the game's: it stays. Home on a phone comes back to the library, which this tab opened no entry of.
   await page.keyboard.press('Escape');
+  await frames(page);
+  assert.equal(await page.locator('#library-view').isHidden(), true, 'still in the game');
+  await tap(page, 1, { home: 1 });
   await page.locator('#library-view').waitFor();
+  assert.equal(new URL(page.url()).search, '');
   assert.equal(await focused(page), 'game:keyboard-dash');
   assert.equal(await page.locator('#error').textContent(), '');
 
@@ -198,7 +147,7 @@ test("a keyboard game's keys from a phone, three.js with a model beside it, and 
     model: 'loaded',
     turns: 0,
   });
-  await page.keyboard.press('Escape');
+  await page.goBack();
   await page.locator('#library-view').waitFor();
 
   await page.locator('[data-key="game:kattene-hopper"]').click();
@@ -230,17 +179,6 @@ test("a keyboard game's keys from a phone, three.js with a model beside it, and 
     [],
   );
 });
-
-/** A few of the page's frames, each of which reads the controllers again. */
-const frames = (page, count = 10) =>
-  page.evaluate(
-    (left) =>
-      new Promise((done) => {
-        const next = () => (--left > 0 ? requestAnimationFrame(next) : done());
-        requestAnimationFrame(next);
-      }),
-    count,
-  );
 
 test("this device's gamepad: A held on after a game that can't start is no second choice, and only a standard Home leaves", async (t) => {
   const { served, browser } = await start(t);
@@ -305,10 +243,10 @@ const withSkalet = { skip: !SKALET && 'SKALET is not set' };
 test('with Skalet: a phone paired by the QR code chooses a game and plays it', withSkalet, async (t) => {
   const { served, browser } = await start(t, SKALET);
   const tv = await screen(browser, served.url + '/');
-  await tv.waitForFunction(() => document.getElementById('pair-qr')?.dataset.link);
-  assert.match(await tv.locator('#pair-code').innerText(), /^[A-Z0-9]{4,8}$/);
+  await tv.waitForFunction(() => document.querySelector('#pair .phone-card')?.dataset.link);
+  assert.match(await tv.locator('#pair .phone-card-code').innerText(), /^[A-Z0-9]{4,8}$/);
   const phone = await (await browser.newContext({ viewport: { width: 800, height: 400 }, hasTouch: true })).newPage();
-  await phone.goto(await tv.locator('#pair-qr').getAttribute('data-link'));
+  await phone.goto(await tv.locator('#pair .phone-card').getAttribute('data-link'));
   await tv.waitForFunction(() => document.querySelector('#players .chip')?.textContent?.startsWith('P1'));
   const press = async (id) => {
     const button = phone.locator(`[data-key="${id}"]`).first();
@@ -332,9 +270,15 @@ for (const { game, together } of [
 ])
   test(`with Skalet: ${game} on two screens, the second by the first one's invitation`, withSkalet, async (t) => {
     const { served, browser } = await start(t, SKALET);
+    // A game for several on one screen asks how many play here: one.
+    const one = async (page) => {
+      if (game === 'net-dots') await page.locator('[data-key="panes:1"]').click();
+    };
     const first = await screen(browser, served.url + '/?game=' + game);
+    await one(first);
     await first.waitForFunction(() => document.getElementById('invite')?.dataset.link);
     const second = await screen(browser, await first.locator('#invite').getAttribute('data-link'));
+    await one(second);
     await status(first, together, 15_000);
     await status(second, together, 15_000);
     assert.doesNotMatch(second.url(), /skalet\.invite/, 'the invitation leaves the address');
@@ -344,14 +288,16 @@ for (const { game, together } of [
 test('with Skalet: a game for several screens that could not start holds no space', withSkalet, async (t) => {
   const { served, browser } = await start(t, SKALET);
   const page = await screen(browser, served.url + '/');
-  await page.waitForFunction(() => document.getElementById('pair-qr')?.dataset.link);
+  await page.waitForFunction(() => document.querySelector('#pair .phone-card')?.dataset.link);
   const broken = '**/games/net-dots/index.html';
   await page.route(broken, (route) => route.fulfill({ status: 404, body: 'Not found' }));
   for (let tries = 0; tries < 2; tries++) {
     await page.locator('[data-key="game:net-dots"]').click();
+    await page.locator('[data-key="panes:1"]').click();
     await page.waitForFunction(() => document.getElementById('error')?.textContent?.startsWith('The game could not'));
   }
   await page.unroute(broken);
   await page.locator('[data-key="game:net-dots"]').click();
+  await page.locator('[data-key="panes:1"]').click();
   await page.waitForFunction(() => document.getElementById('invite')?.dataset.link, null, { timeout: 10_000 });
 });

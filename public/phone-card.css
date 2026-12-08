@@ -1,0 +1,203 @@
+/* The phone card (packages/web/phone-card.ts), on the static player and a host's player page alike: in zirbel.app's
+   colours, which a page may set itself (--card-*). Its QR code sits on white with a quiet zone, the size a phone's
+   camera reads across a room on a TV (corner), or within a pane (pane). Only the card takes the pointer. */
+.phone-card {
+  --card-ink: #f2efe7;
+  --card-mute: #bab3cf;
+  --card-face: rgba(17, 14, 34, 0.86);
+  --card-line: #f2efe730;
+  --card-accent: #efbc68;
+  --card-mono: 'Zirbel Address', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  padding: 0.55em 1.2em 0.55em 0.55em;
+  border: 1px solid var(--card-line);
+  border-radius: 16px;
+  background: var(--card-face);
+  box-shadow: 0 0.6rem 2rem rgba(0, 0, 0, 0.35);
+  color: var(--card-mute);
+  font:
+    400 1rem / 1.35 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  pointer-events: auto;
+  user-select: none;
+  transition:
+    opacity 0.45s,
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s;
+}
+.phone-card *,
+.phone-card *::before,
+.phone-card *::after {
+  box-sizing: border-box;
+}
+.phone-card [hidden] {
+  display: none !important;
+}
+.phone-card[data-state='hidden'] {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(0.8rem) scale(0.97);
+  pointer-events: none;
+  transition:
+    opacity 0.45s,
+    transform 0.45s,
+    visibility 0s 0.45s;
+}
+.phone-card-qr {
+  display: block;
+  flex: none;
+  width: 4.4em;
+  height: 4.4em;
+  padding: 0.25em;
+  border-radius: 10px;
+  background: #fff;
+}
+.phone-card-qr .qr {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+}
+.phone-card-text {
+  display: grid;
+  gap: 0.3em;
+  justify-items: start;
+  min-width: 0;
+}
+.phone-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  color: var(--card-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.phone-card-phone {
+  flex: none;
+  width: 0.8em;
+  height: 1.2em;
+  color: var(--card-accent);
+}
+.phone-card-at {
+  white-space: pre;
+}
+.phone-card-code {
+  font: 700 1.1em var(--card-mono);
+  letter-spacing: 0.08em;
+  color: var(--card-accent);
+}
+.phone-card-hint {
+  max-width: 17em;
+  font-size: 0.86em;
+}
+.phone-card-more {
+  margin: 0.1em 0 0;
+  padding: 0.15em 0.7em;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: none;
+  color: var(--card-mute);
+  font: inherit;
+  font-size: 0.8em;
+  cursor: pointer;
+}
+.phone-card-more:hover {
+  color: var(--card-ink);
+}
+
+/* In the static player's library: small, and a little larger with its hint while nobody has joined. */
+.phone-card.card-small.alone {
+  font-size: 1.08em;
+}
+.phone-card.card-small.alone .phone-card-qr {
+  width: 5.6em;
+  height: 5.6em;
+}
+
+/* In a game: bottom left, the QR code as big as a sofa needs. */
+.phone-card.card-corner {
+  position: fixed;
+  z-index: 5;
+  left: max(1.2rem, 2vh);
+  bottom: max(1.2rem, 2vh);
+  align-items: flex-end;
+  max-width: calc(100vw - 2.4rem);
+  font-size: clamp(14px, 2.1vh, 26px);
+}
+.phone-card.card-corner .phone-card-qr {
+  width: min(26vh, 240px);
+  height: min(26vh, 240px);
+  padding: min(1.6vh, 14px);
+}
+.phone-card.card-corner .phone-card-text {
+  padding-bottom: 0.3em;
+}
+.phone-card.card-corner .phone-card-title {
+  font-size: 1.2em;
+}
+
+/* In a pane of a split screen: centred, with the pane's place. */
+.phone-card.card-pane {
+  flex-direction: column;
+  gap: 0.5em;
+  padding: 0.8em;
+  max-width: 92%;
+  max-height: 92%;
+  text-align: center;
+  font-size: clamp(11px, 1.6vmin, 22px);
+}
+.phone-card.card-pane .phone-card-qr {
+  width: min(18vmin, 200px);
+  height: min(18vmin, 200px);
+  padding: min(0.6vmin, 10px);
+  /* Within the pane, where the page made it a container (cq units: Chromium 105, Safari 16). */
+  width: min(38cqmin, 200px);
+  height: min(38cqmin, 200px);
+  padding: min(1.2cqmin, 10px);
+}
+.phone-card.card-pane .phone-card-text {
+  justify-items: center;
+}
+.phone-card.card-pane .phone-card-hint {
+  max-width: 14em;
+}
+.phone-card-place {
+  font: 700 1.6em var(--card-mono);
+  letter-spacing: 0.06em;
+  color: var(--card-ink);
+}
+
+/* Shown, it breathes every few seconds: a ring around the QR code that grows and fades. */
+.phone-card[data-state='shown'] .phone-card-qr {
+  animation: phone-card-breathe 4.8s ease-in-out 1.2s infinite;
+}
+@keyframes phone-card-breathe {
+  0%,
+  70%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 188, 104, 0);
+  }
+  80% {
+    box-shadow: 0 0 0 0.35em rgba(239, 188, 104, 0.55);
+  }
+  95% {
+    box-shadow: 0 0 0 0.8em rgba(239, 188, 104, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-card,
+  .phone-card[data-state='hidden'] {
+    transition: none;
+  }
+  .phone-card[data-state='shown'] .phone-card-qr {
+    animation: none;
+  }
+}
