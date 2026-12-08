@@ -153,6 +153,15 @@ test('this screen plays with the phone card out of its way, and a phone can join
   await page.goBack();
   await page.locator('#library-view').waitFor();
   assert.equal(await page.locator('.phone-button').count(), 0);
+
+  // On a screen as small as a phone's, which its own touch plays, the card starts as the button; a tap opens it.
+  const phone = await screen(browser, served.url + '/?game=keyboard-dash', errors, { width: 390, height: 844 });
+  await status(phone);
+  const own = phone.getByRole('button', { name: 'Play with your phone' });
+  await own.waitFor();
+  assert.equal(await phone.locator('#game .phone-card').getAttribute('data-state'), 'hidden');
+  await own.click();
+  await phone.waitForFunction(() => document.querySelector('#game .phone-card')?.dataset.state === 'shown');
   assert.deepEqual(errors, []);
 });
 

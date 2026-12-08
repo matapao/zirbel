@@ -1,5 +1,6 @@
 // The phone card in a game (panes.ts), out of the way of whoever plays on this screen. While nobody plays yet, it shows
-// compact in the corner, the size of the library's. This screen's first own key, click or tap in the game
+// compact in the corner, the size of the library's; on a screen as small as a phone's, whose own touch plays, it starts
+// as the button. This screen's first own key, click or tap in the game
 // (zirbel.used, from the game's frame), a controller taking a place, or a click on the card itself folds it into a small
 // phone button in that corner. The button opens the card again, full size, for a phone to scan across a room, and the
 // same things fold it again. Neither shows without the host's controls, or while no place is free for a phone; so a
@@ -10,6 +11,8 @@ import { phoneCard, phoneOutline, type Shown } from '../web/phone-card.ts';
 
 /** compact: shown small, as nobody has played yet; open: shown full size, as asked for; folded: the button alone. */
 export type Fold = 'compact' | 'open' | 'folded';
+/** A screen as small as a phone's, where even the compact card would cover much of the game. */
+const small = () => globalThis.matchMedia?.('(max-width: 600px), (max-height: 500px)').matches ?? false;
 
 export function phoneCorner(view: HTMLElement, options: { fold: Fold; held: number; game(): void }) {
   const card = phoneCard({ size: 'corner' });
@@ -23,7 +26,7 @@ export function phoneCorner(view: HTMLElement, options: { fold: Fold; held: numb
   button.append(phoneOutline());
   view.append(card.element, button);
 
-  let fold = options.fold;
+  let fold = options.fold === 'compact' && small() ? 'folded' : options.fold;
   let held = options.held;
   let shown: Shown | undefined;
   function draw() {
