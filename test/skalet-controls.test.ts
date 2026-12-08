@@ -64,7 +64,7 @@ function stubDisplay() {
   return { display, states, pressed };
 }
 
-test("a game's layout goes to the host's controls without its tilts, which they don't know, and the rest as it is", () => {
+test("a game's layout goes to the host's controls without its tilts where they don't know them, and the rest as it is", () => {
   const layout = {
     title: 'Steer',
     left: [
@@ -75,7 +75,8 @@ test("a game's layout goes to the host's controls without its tilts, which they 
     right: [{ type: 'button', id: 'a', label: 'Go' }, 'junk', null],
     image: 'car',
   };
-  assert.deepEqual(forControls(layout), {
+  assert.equal(forControls(layout, true), layout, 'as it is to controls that do tilts');
+  assert.deepEqual(forControls(layout, false), {
     title: 'Steer',
     left: [{ type: 'dpad', id: 'move', axes: 'x' }],
     center: [],
@@ -84,7 +85,7 @@ test("a game's layout goes to the host's controls without its tilts, which they 
   });
   assert.equal(layout.left.length, 2, 'the game’s own layout stays as it was');
   const plain = { top: [{ type: 'stick', id: 'ls' }], text: 'Hi' };
-  assert.deepEqual(forControls(plain), plain);
+  assert.deepEqual(forControls(plain, false), plain);
 });
 
 test('the page reads each connected phone at its place, its taps too, and nothing while nothing changes', () => {

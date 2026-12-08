@@ -69,10 +69,18 @@ export function checkedSeats(value: unknown): Seat[] {
   return seats.sort((a, b) => a.seat - b.seat);
 }
 
-/** A game's layout as the host's controls take it. A tilt is Zirbel's own control (its pad page reads a phone's motion
- *  for it), which the host's controls know nothing of: they refuse a layout that has one whole, so the tilts are left
- *  out and the rest shows. The game, which can't tell which phones tilt, reads its other controls as it would. */
-export function forControls(layout: Record<string, unknown>) {
+/** What the host's controls do beyond controls-v1's first release, as its controls.js lists them (controls.features):
+ *  none until openControls has loaded it, and none from a Skalet whose controls list nothing. */
+let features: readonly string[] = [];
+/** Whether the host's controls do one of these ('tilt': a layout's tilt control, drawn by their controller page). */
+export const controlsDo = (feature: string) => features.includes(feature);
+
+/** A game's layout as the host's controls take it. A Skalet whose controls do tilts (tilt true) takes it as it is, and
+ *  its controller page reads the phone's motion as the pad page does. An older one knows no tilt and refuses a layout
+ *  that has one whole, so there the tilts are left out and the rest shows; the game, which can't tell which phones
+ *  tilt, reads its other controls as it would. */
+export function forControls(layout: Record<string, unknown>, tilt: boolean) {
+  if (tilt) return layout;
   const kept = { ...layout };
   for (const zone of ZONES) {
     const controls = kept[zone];
@@ -85,13 +93,16 @@ export function forControls(layout: Record<string, unknown>) {
 /** Opens a controls session as a display named name: 'none' where the host has no controls (a plain web server), and
  *  undefined where it has them but opens none now. */
 export async function openControls(name: string): Promise<Display | 'none' | undefined> {
-  let controls: { open?: (options: object) => Promise<Display> } | undefined;
+  let controls: { open?: (options: object) => Promise<Display>; features?: unknown } | undefined;
   try {
     controls = (await load('/.skalet/controls.js')).controls as typeof controls;
   } catch {
     return 'none';
   }
   if (typeof controls?.open !== 'function') return 'none';
+  features = Array.isArray(controls.features)
+    ? controls.features.filter((item): item is string => typeof item === 'string')
+    : [];
   try {
     return await controls.open({ listener: LISTENER, seats: SEATS, assign: 'auto', name });
   } catch (reason) {

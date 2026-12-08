@@ -26,8 +26,9 @@ const picture = z
   .string()
   .max(200)
   .regex(/^(?:\/[^/\\:]|[^/\\:])[^\\:]*$/);
-// A tilt is Zirbel's own: a phone's motion, on its pad page alone (Skalet's controls know none, and the static player
-// leaves it out of what it gives them: packages/static/controls.ts). It takes a label, a size and a colour.
+// A tilt is a phone's motion: the pad page reads it, and so does Skalet's controller page where its controls list
+// 'tilt' (controls.features); the static player leaves it out of what it gives an older Skalet's controls, which know
+// none (packages/static/controls.ts). It takes a label, a size and a colour.
 const control = z.strictObject({
   type: z.enum(['button', 'dpad', 'slider', 'stick', 'tilt']),
   // With an axis's .x or .y, an input's key.
