@@ -143,16 +143,22 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
     for (const card of cards) card.remove();
     corner.remove();
   };
-  // P1's pane first opens the session, which the others join as it has.
+  // P1's pane first opens the session, which the others join as it has, each after the pane before it, so the
+  // session numbers its members in the panes' order (a game that counts its players by member calls pane 3's P3).
   const first = playGame(panes[0] ?? view, contextOf(0));
   const joins = first.then(
     (one) => one.link,
     () => undefined,
   );
-  const started = await Promise.allSettled([
-    first,
-    ...panes.slice(1).map((pane, at) => playGame(pane, contextOf(at + 1, joins))),
-  ]);
+  let before: Promise<unknown> = first;
+  const others = panes.slice(1).map((pane, at) => {
+    const after = before.then(
+      () => joins,
+      () => joins,
+    );
+    return (before = playGame(pane, contextOf(at + 1, after)));
+  });
+  const started = await Promise.allSettled([first, ...others]);
   playing = started.flatMap((one) => (one.status === 'fulfilled' ? [one.value] : []));
   const failed = started.find((one) => one.status === 'rejected');
   if (failed || !playing[0]) {
