@@ -231,6 +231,65 @@ test("a keyboard game's keys from a phone, three.js with a model beside it, and 
   );
 });
 
+/** A few of the page's frames, each of which reads the controllers again. */
+const frames = (page, count = 10) =>
+  page.evaluate(
+    (left) =>
+      new Promise((done) => {
+        const next = () => (--left > 0 ? requestAnimationFrame(next) : done());
+        requestAnimationFrame(next);
+      }),
+    count,
+  );
+
+test("this device's gamepad: A held on after a game that can't start is no second choice", async (t) => {
+  const { served, browser } = await start(t);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  // The device's gamepads are the test's: window.__pads, as navigator.getGamepads() gives them.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'getGamepads', { value: () => window.__pads ?? [], configurable: true });
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const pad = (mapping, ...pressed) =>
+    page.evaluate(
+      ([kind, down]) => {
+        const buttons = Array.from({ length: 17 }, (_, index) => {
+          const on = down.includes(index);
+          return { pressed: on, touched: on, value: on ? 1 : 0 };
+        });
+        window.__pads = [{ index: 0, id: 'Pad', connected: true, mapping: kind, buttons, axes: [0, 0, 0, 0] }];
+      },
+      [mapping, pressed],
+    );
+  let asked = 0;
+  const broken = '**/games/controller-check/index.html';
+  await page.route(broken, (route) => {
+    asked += 1;
+    return route.fulfill({ status: 404, body: 'Not found' });
+  });
+  await page.goto(served.url + '/');
+  await page.locator('#games .box').first().waitFor();
+  assert.equal(await focused(page), 'game:controller-check');
+  await pad('standard', 0);
+  await page.waitForFunction(() =>
+    document.getElementById('error')?.textContent?.startsWith('The game could not start'),
+  );
+  await frames(page);
+  assert.equal(asked, 1);
+  assert.match(await page.locator('#error').textContent(), /could not start/);
+
+  await pad('standard');
+  await page.unroute(broken);
+  await frames(page);
+  await pad('standard', 0);
+  await page.waitForURL(/\?game=controller-check/);
+  await pad('standard');
+  await status(page, (value) => value.files === 'read');
+  assert.deepEqual(errors, []);
+});
+
 // Every screen opens a session of the controls, and the kernel lets one address open 3 spaces as a guest: each case
 // here has a kernel of its own, as screens on a network have addresses of their own.
 const withSkalet = { skip: !SKALET && 'SKALET is not set' };

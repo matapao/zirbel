@@ -95,13 +95,13 @@ function command(what: Command) {
   if (next !== undefined) shown[next]?.focus();
   else if (at < 0) focus('');
 }
-let menus = new PadNavigator(command);
+/** Every controller, in every frame: in a game too, where it moves nothing (command), so what is held as the library
+ *  comes back (or as a game that couldn't start goes) is no new press. */
+const menus = new PadNavigator(command);
 
 async function start(game: CatalogGame) {
   if (playing || starting) return;
   starting = true;
-  // What the controllers held as the game was chosen is theirs again in the library, not a press still going.
-  menus = new PadNavigator(command);
   say('');
   byId('library-view').hidden = true;
   byId('game').hidden = false;
@@ -153,6 +153,7 @@ const homePressed = (source: string, down: boolean) => {
   return down && !was;
 };
 let phonesSeen = new Set<number>();
+let devicesSeen = new Set<number>();
 function frame(now: number) {
   try {
     display?.update();
@@ -176,16 +177,19 @@ function frame(now: number) {
   if (playing) {
     if (input) playing.input(input);
     if (home) leave();
-  } else if (!starting) {
-    if (input) {
-      const seen = new Set(input.map((item) => item.place));
-      for (const place of phonesSeen) if (!seen.has(place)) menus.update('seat:' + place, undefined, now);
-      phonesSeen = seen;
-      for (const item of input) menus.update('seat:' + item.place, padInput(standardPad(item.s, item.p)), now);
-    }
-    for (const pad of gamepads) menus.update('device:' + pad.index, gamepadInput(pad), now);
-    menus.tick(now);
   }
+  if (input) {
+    const seen = new Set(input.map((item) => item.place));
+    for (const place of phonesSeen) if (!seen.has(place)) menus.update('seat:' + place, undefined, now);
+    phonesSeen = seen;
+    for (const item of input) menus.update('seat:' + item.place, padInput(standardPad(item.s, item.p)), now);
+  }
+  // A gamepad that went holds nothing: a direction it held doesn't go on repeating.
+  const devices = new Set(gamepads.map((pad) => pad.index));
+  for (const index of devicesSeen) if (!devices.has(index)) menus.update('device:' + index, undefined, now);
+  devicesSeen = devices;
+  for (const pad of gamepads) menus.update('device:' + pad.index, gamepadInput(pad), now);
+  menus.tick(now);
   requestAnimationFrame(frame);
 }
 
