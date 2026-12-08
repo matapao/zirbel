@@ -6,7 +6,8 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { screenOf } from '../packages/sdk/screen.ts';
+import { screenOf, splitOf } from '../packages/sdk/screen.ts';
+import { splitAsked, splitSearch } from '../packages/static/split-address.ts';
 import { readCatalog } from '../packages/static/catalog.ts';
 import { seatPairing } from '../packages/static/controls.ts';
 import { frameDocument } from '../packages/static/frame-document.ts';
@@ -129,9 +130,14 @@ test("zirbel.json's screen: up to 8 on one screen, never more than its players, 
   ])
     assert.equal(screenOf(wrong, 4), undefined);
   assert.equal(screenOf({ screen: { players: 4 } }, 1), undefined, 'a game for one');
+  // Any game plays in a split screen's pane, but one whose screen.split is false.
+  for (const json of [undefined, {}, { screen: { players: 4 } }, { screen: { split: true } }, { screen: 'no' }])
+    assert.equal(splitOf(json), true);
+  assert.equal(splitOf({ screen: { split: false } }), false);
+  assert.equal(splitOf({ screen: { players: 4, split: false } }), false);
 });
 
-test('the catalog carries a game’s screen, and a pane that isn’t heard says so in its document', async (t) => {
+test('the catalog carries a game’s screen and whether it plays in a split screen, and a pane’s document says whether it is heard', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'zirbel-screen-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const write = async (path: string, text: string) => {
@@ -142,11 +148,14 @@ test('the catalog carries a game’s screen, and a pane that isn’t heard says 
   await write('race/zirbel.json', JSON.stringify({ players: { max: 3 }, screen: { players: 4 } }));
   await write('solo/index.html', '<title>Solo</title>');
   await write('solo/zirbel.json', JSON.stringify({ screen: { players: 4 } }));
+  await write('whole/index.html', '<title>Whole</title>');
+  await write('whole/zirbel.json', JSON.stringify({ players: { max: 2 }, screen: { players: 2, split: false } }));
   assert.deepEqual(
-    readCatalog(root).map((game) => [game.id, game.screen]),
+    readCatalog(root).map((game) => [game.id, game.screen, game.split]),
     [
-      ['race', { players: 3 }],
-      ['solo', undefined],
+      ['race', { players: 3 }, undefined],
+      ['solo', undefined, undefined],
+      ['whole', { players: 2 }, false],
     ],
   );
   const input = {
@@ -167,6 +176,9 @@ test('the catalog carries a game’s screen, and a pane that isn’t heard says 
   };
   assert.match(frameDocument({ ...input, sound: false }).html, /id="zirbel-assets" data-key="k1" data-sound="off">/);
   assert.doesNotMatch(frameDocument(input).html, /data-sound/);
+  // A split library's pane, whose sound the page switches: heard or not as it starts.
+  assert.match(frameDocument({ ...input, sound: 'off' }).html, /data-key="k1" data-sound="off">/);
+  assert.match(frameDocument({ ...input, sound: 'on' }).html, /data-key="k1" data-sound="on">/);
 });
 
 test("a pane's pairing asks for its seat: the host's own, else the link with the seat in the link's own keys", () => {
@@ -206,4 +218,18 @@ test("a net game's link for other screens: the host's pageLink to ?game=<id>, el
     );
   assert.equal(linkKeys('https://play.test/#space=0123456789ab&join.space=ba9876543210')?.keys, '');
   assert.equal(linkKeys('https://play.test/#level=2'), undefined);
+});
+
+test("the split screen's address: its panes and each pane's game, which a reload reads back", () => {
+  assert.equal(splitSearch(4, ['derby', undefined, 'kattene-hopper']), '?split=4&p1=derby&p3=kattene-hopper');
+  assert.equal(splitSearch(2, []), '?split=2');
+  const read = (search: string) => splitAsked(new URLSearchParams(search));
+  assert.deepEqual(read('?split=4&p1=derby&p3=kattene-hopper'), {
+    count: 4,
+    picks: ['derby', undefined, 'kattene-hopper', undefined],
+  });
+  // A pane past the count is none of its; a count out of 2 to 4, or none, asks.
+  assert.deepEqual(read('?split=2&p3=derby'), { count: 2, picks: [undefined, undefined] });
+  for (const search of ['?split', '?split=1', '?split=5', '?split=2.5', '?split=x'])
+    assert.deepEqual(read(search), { picks: [] });
 });

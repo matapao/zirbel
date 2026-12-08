@@ -8,15 +8,19 @@
 // browser's history (?game=<id>): its Back comes back to the
 // library, as Home on a controller does. A game for several on one screen asks first how many play here, and splits the
 // screen into a pane each (pane-picker.ts, panes.ts). ?game=<id> opens a game at once, and a link with a space in its
-// hash joins another screen's session of it (multiplayer.ts).
+// hash joins another screen's session of it (multiplayer.ts). The library's Split screen asks how many panes, 2 to 4,
+// each a library of its own whose player picks a game for it (split.ts): an entry in the history too, whose address
+// keeps the panes' games (?split=4&p1=derby&p3=kattene-hopper) for a reload, and whose Back leaves every pane.
 import { STANDARD_LAYOUT, standardPad } from '../web/standard-pad.ts';
 import { nextFocus } from '../web/tv-focus.ts';
 import { gamepadInput, keyCommand, PadNavigator, padInput, type Command } from '../web/tv-input.ts';
 import { checkedSeats, openControls, seatPairing, type Display, type Pairing, type Seat } from './controls.ts';
-import type { CatalogGame, Place } from './game-load.ts';
+import { placeOf, type CatalogGame } from './game-load.ts';
 import { ownPads } from './own-pads.ts';
 import { panePicker } from './pane-picker.ts';
 import { playScreen } from './panes.ts';
+import { splitAsked, splitSearch } from './split-address.ts';
+import { seatOfSource, splitScreen, type SplitScreen } from './split.ts';
 import { seatReader } from './seat-input.ts';
 import { byId, renderInvite, renderLibrary, renderPairing, renderPlayers, toast } from './view.ts';
 
@@ -33,12 +37,6 @@ const REMOTE_LAYOUT = {
 const HOME = 16;
 
 const root = new URL('.', location.href).href;
-const runtime = root + 'runtime/';
-async function read(url: string) {
-  const response = await fetch(url, { credentials: 'same-origin' });
-  if (!response.ok) throw new Error('Could not read ' + url + ' (' + response.status + ').');
-  return new Uint8Array(await response.arrayBuffer());
-}
 const say = (text: string) => {
   byId('error').textContent = text;
 };
@@ -52,15 +50,16 @@ let pairing: Pairing | null | undefined;
 let games: CatalogGame[] = [];
 let playing: Awaited<ReturnType<typeof playScreen>> | undefined;
 let picker: ReturnType<typeof panePicker> | undefined;
+let split: SplitScreen | undefined;
 let starting = false;
 /** Each game entered, so one left while it started is closed as it comes. */
 let entered = 0;
 /** Whether the game's entry in the history has the library's before it, which Back goes to. */
 let fromLibrary = false;
-/** The game shown, or being chosen: its box takes focus again as the library comes back. */
+/** The tile of the game shown, or being chosen, or of the split screen: it takes focus again as the library comes back. */
 let current = '';
 const inGame = () => !byId('game').hidden;
-const sdk = fetch(runtime + 'game-sdk.js').then((response) => response.text());
+const sdk = fetch(root + 'runtime/game-sdk.js').then((response) => response.text());
 const pads = ownPads(() => display);
 
 const call = (what: (shown: Display) => void) => {
@@ -75,7 +74,7 @@ const call = (what: (shown: Display) => void) => {
 function showSeats(before: readonly Seat[] = seats) {
   renderPlayers(seats);
   void renderPairing(pairing, seats.length === 0);
-  if (!playing) return;
+  if (!playing && !split) return;
   const same = (a: Seat, b: Seat) => a.seat === b.seat && a.kind === b.kind && a.name === b.name;
   const left = before.filter((seat) => !seats.some((other) => same(seat, other)));
   const came = seats.filter((seat) => !before.some((other) => same(seat, other)));
@@ -90,7 +89,11 @@ const tiles = () =>
   [...document.querySelectorAll<HTMLElement>('[data-nav]')].filter((node) => node.offsetParent !== null);
 function focus(key: string) {
   const shown = tiles();
-  (shown.find((node) => node.dataset.key === key) ?? shown.find((node) => node.id !== 'full') ?? shown[0])?.focus();
+  (
+    shown.find((node) => node.dataset.key === key) ??
+    shown.find((node) => !node.closest('.tools')) ??
+    shown[0]
+  )?.focus();
 }
 function command(what: Command) {
   if (playing || starting) return;
@@ -115,17 +118,21 @@ function command(what: Command) {
   else if (at < 0) focus('');
 }
 /** Every controller, in every frame: in a game too, where it moves nothing (command), so what is held as the library
- *  comes back (or as a game that couldn't start goes) is no new press. */
-const menus = new PadNavigator(command);
+ *  comes back (or as a game that couldn't start goes) is no new press. On a split screen, each moves through its own
+ *  pane's library. */
+const menus = new PadNavigator((what, source) => {
+  if (split) split.command(what, seatOfSource(source, seats));
+  else command(what);
+});
 
 /** Enters a game: a new entry in the history (push), or the one the browser is at (a link, Forward). A game for
  *  several on one screen asks how many play here first. */
 function start(game: CatalogGame, push: boolean) {
-  if (playing || starting || picker) return;
+  if (playing || starting || picker || split) return;
   say('');
   if (push) history.pushState(null, '', location.pathname + '?game=' + encodeURIComponent(game.id) + location.hash);
   fromLibrary = push || fromLibrary;
-  current = game.id;
+  current = 'game:' + game.id;
   byId('library-view').hidden = true;
   byId('game').hidden = false;
   const most = game.screen?.players ?? 1;
@@ -152,11 +159,9 @@ async function run(game: CatalogGame, count: number) {
   const turn = ++entered;
   call((shown) => shown.layout({ ...STANDARD_LAYOUT, title: game.title.slice(0, 200) }));
   try {
-    const base = root + 'games/' + encodeURIComponent(game.id) + '/';
-    const place: Place = { base, runtime, origin: location.origin, read };
     const started = await playScreen(byId('game-view'), count, {
       game,
-      place,
+      place: placeOf(root, game),
       sdk: await sdk,
       call,
       seats: () => seats,
@@ -181,6 +186,73 @@ async function run(game: CatalogGame, count: number) {
     playing.frame.focus();
   } catch (reason) {
     if (turn === entered) leaveGame('The game could not start: ' + String((reason as Error)?.message ?? reason));
+  } finally {
+    if (turn === entered) starting = false;
+  }
+}
+
+/** Opens the split screen: a new entry in the history (push), or the one the browser is at. Without a count, it asks
+ *  how many panes first. */
+function openSplit(push: boolean, count?: number, picks: readonly (string | undefined)[] = []) {
+  if (playing || starting || picker || split) return;
+  say('');
+  if (push) history.pushState(null, '', location.pathname + '?split' + location.hash);
+  fromLibrary = push || fromLibrary;
+  current = 'split';
+  byId('library-view').hidden = true;
+  byId('game').hidden = false;
+  if (count) {
+    void enterSplit(count, picks);
+    return;
+  }
+  picker = panePicker(byId('game'), {
+    title: 'Split screen',
+    least: 2,
+    most: 4,
+    orientation: 'landscape',
+    pick(count) {
+      picker?.remove();
+      picker = undefined;
+      history.replaceState(null, '', location.pathname + splitSearch(count, []) + location.hash);
+      void enterSplit(count, []);
+    },
+  });
+  focus(picker.first);
+}
+
+/** Splits the screen into count panes, which play picks. */
+async function enterSplit(count: number, picks: readonly (string | undefined)[]) {
+  starting = true;
+  const turn = ++entered;
+  try {
+    const code = await sdk;
+    if (turn !== entered) return;
+    call((controls) => controls.layout(REMOTE_LAYOUT));
+    split = splitScreen(
+      byId('game-view'),
+      count,
+      {
+        sdk: code,
+        call,
+        seats: () => seats,
+        gamepadOf: (seat) => pads.gamepadOf(seat),
+        learn: (layout) => reader?.learn(layout),
+        games,
+        place: (game) => placeOf(root, game),
+        pairing: (seat) => {
+          const shown = display && seatPairing(display, seat);
+          return shown ? { link: shown.link, code: shown.code } : undefined;
+        },
+        remote: REMOTE_LAYOUT,
+        changed: (games) => {
+          if (split || turn === entered)
+            history.replaceState(null, '', location.pathname + splitSearch(count, games) + location.hash);
+        },
+      },
+      picks,
+    );
+  } catch (reason) {
+    if (turn === entered) leaveGame('The split screen could not open: ' + String((reason as Error)?.message ?? reason));
   } finally {
     if (turn === entered) starting = false;
   }
@@ -218,7 +290,7 @@ let leaving = '';
 
 /** Back to the library. What the game said goes with it: the library never shows a game's words as its own. */
 function leave(said = '') {
-  const game = current;
+  const tile = current;
   current = '';
   entered += 1;
   starting = false;
@@ -227,18 +299,29 @@ function leave(said = '') {
   picker = undefined;
   playing?.close(REMOTE_LAYOUT);
   playing = undefined;
+  split?.close(REMOTE_LAYOUT);
+  split = undefined;
   call((controls) => controls.layout(REMOTE_LAYOUT));
   say(said);
   void renderInvite(undefined);
   byId('game').hidden = true;
   byId('library-view').hidden = false;
   showSeats();
-  focus(game ? 'game:' + game : '');
+  focus(tile);
 }
 
-// The browser's Back and Forward: to the library's entry from a game's, or to a game's again.
+// The browser's Back and Forward: to the library's entry from a game's or the split screen's, or to one again.
 addEventListener('popstate', () => {
-  const id = new URLSearchParams(location.search).get('game');
+  const search = new URLSearchParams(location.search);
+  if (search.has('split')) {
+    if (!inGame()) {
+      fromLibrary = true;
+      const { count, picks } = splitAsked(search);
+      openSplit(false, count, picks);
+    }
+    return;
+  }
+  const id = search.get('game');
   const game = games.find((item) => item.id === id);
   if (game) {
     if (!inGame()) {
@@ -276,18 +359,26 @@ function frame(now: number) {
     seatsKey = key;
     showSeats(before);
     playing?.seatsChanged();
+    split?.seatsChanged();
     drawInvite();
   }
   const input = reader?.read(seats);
-  let home = false;
+  /** The controllers whose Home was pressed this frame. */
+  const homes: string[] = [];
   for (const pad of gamepads) {
     const down = pad.mapping === 'standard' && Boolean(pad.buttons[HOME]?.pressed);
-    home = homePressed('device:' + pad.index, down) || home;
+    if (homePressed('device:' + pad.index, down)) homes.push('device:' + pad.index);
   }
   for (const item of input ?? [])
-    home = homePressed('seat:' + item.place, (item.s.home ?? 0) > 0 || item.p?.home !== undefined) || home;
-  if (input) playing?.input(input);
-  if (home && inGame()) leaveGame();
+    if (homePressed('seat:' + item.place, (item.s.home ?? 0) > 0 || item.p?.home !== undefined))
+      homes.push('seat:' + item.place);
+  if (input) {
+    playing?.input(input);
+    split?.input(input);
+  }
+  // Home leaves the game; on a split screen, it brings its controller's pane back to its library.
+  if (homes.length && split) for (const source of homes) split.home(seatOfSource(source, seats));
+  else if (homes.length && inGame()) leaveGame();
   if (input) {
     const seen = new Set(input.map((item) => item.place));
     for (const place of phonesSeen) if (!seen.has(place)) menus.update('seat:' + place, undefined, now);
@@ -316,6 +407,15 @@ document.addEventListener('keydown', (event) => {
     }
     return;
   }
+  // On a split screen, the page hears the keys of a pane's library: they move in the focused pane's, and Back leaves.
+  if (split) {
+    if (split.key(event)) event.preventDefault();
+    else if (keyCommand(event) === 'back') {
+      event.preventDefault();
+      leaveGame();
+    }
+    return;
+  }
   if (playing || starting) return;
   if (picker?.key(event)) {
     event.preventDefault();
@@ -334,6 +434,7 @@ const full = () => {
 };
 byId('full').hidden = !document.fullscreenEnabled;
 byId('full').addEventListener('click', full);
+byId('split').addEventListener('click', () => openSplit(true));
 
 /** The controls' session, opened as the page opens. The display keeps one: when the host ends it, its pairing goes,
  *  and a moment later it opens another with a new pairing, and sends it the layouts, pictures and theme again. Where it
@@ -359,11 +460,15 @@ async function connect() {
     pairing = next;
     void renderPairing(pairing, seats.length === 0);
     playing?.pairingChanged();
+    split?.pairingChanged();
     drawInvite();
   });
-  // In a game (or one starting), the standard pad and the layouts the game set, which went before the display was here.
-  call((controls) => controls.layout(playing || starting ? { ...STANDARD_LAYOUT } : REMOTE_LAYOUT));
+  // In a game (or one starting), the standard pad and the layouts the game set, which went before the display was here;
+  // on a split screen, each pane's.
+  const game = playing || (starting && current !== 'split');
+  call((controls) => controls.layout(game ? { ...STANDARD_LAYOUT } : REMOTE_LAYOUT));
   playing?.again();
+  split?.again();
 }
 
 async function boot() {
@@ -376,9 +481,13 @@ async function boot() {
     say('The library could not be read.');
   }
   renderLibrary(games, (game) => start(game, true));
-  const asked = new URLSearchParams(location.search).get('game');
-  const game = games.find((item) => item.id === asked);
-  if (game) start(game, false);
+  byId('split').hidden = !games.some((game) => game.split !== false);
+  const search = new URLSearchParams(location.search);
+  const game = games.find((item) => item.id === search.get('game'));
+  if (search.has('split')) {
+    const { count, picks } = splitAsked(search);
+    openSplit(false, count, picks);
+  } else if (game) start(game, false);
   else focus('');
   requestAnimationFrame(frame);
 }

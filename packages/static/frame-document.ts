@@ -12,6 +12,10 @@ import type { Controls } from '../sdk/controls.ts';
 import { GAME_FILE_TYPES } from '../sdk/file-types.ts';
 import { escapeAttribute, rewriteHtml, type HtmlSources } from './rewrite-html.ts';
 
+/** Whether the game is heard: true, as any game is; false, heard nowhere (a split screen's panes but P1's); 'on' or
+ *  'off', heard or not as the page switches it (zirbel.sound: a split library's panes). game-mute.ts in the frame. */
+export type Sound = boolean | 'on' | 'off';
+
 export type FrameInput = {
   /** The document's own key, which its SDK names when it opens its port: the page takes no other document's. */
   key: string;
@@ -30,8 +34,7 @@ export type FrameInput = {
   assets?: Readonly<Record<string, string>> | undefined;
   controls?: Controls | undefined;
   registerObjects?: boolean | undefined;
-  /** false: the game is heard nowhere (a split screen's panes but P1's), game-mute.ts in the frame. */
-  sound?: boolean | undefined;
+  sound?: Sound | undefined;
   /** A net game's adapter, the address of one of its modules. */
   adapter?: string | undefined;
 };
@@ -100,7 +103,9 @@ export function frameDocument(input: FrameInput) {
     escapeAttribute(input.key) +
     '"' +
     (input.registerObjects === false ? ' data-registration="off"' : '') +
-    (input.sound === false ? ' data-sound="off"' : '') +
+    (input.sound === undefined || input.sound === true
+      ? ''
+      : ' data-sound="' + (input.sound === 'on' ? 'on' : 'off') + '"') +
     '>' +
     json(input.assets ?? {}) +
     '</script>' +
