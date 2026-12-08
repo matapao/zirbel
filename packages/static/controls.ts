@@ -4,6 +4,7 @@
 // place: seat 1 is P1. The module is loaded at run time, never bundled; where the host has none (a plain web server),
 // the player plays with the keyboard and the device's own gamepads alone.
 import type { InputState } from '../web/standard-pad.ts';
+import { linkKeys } from './space-link.ts';
 
 export type Seat = {
   seat: number;
@@ -93,14 +94,16 @@ export function forControls(layout: Record<string, unknown>, tilt: boolean) {
 }
 
 /** The pairing for one seat (a pane's of a split screen): a phone that scans its link asks for that seat, and takes
- *  it where it is free. The host's own where its controls have one (pairingFor); else the pairing's link with
- *  skalet.seat=<seat> in its hash, which a controller page that knows it asks for, and one that doesn't leaves alone,
- *  taking the next free seat as from the pairing's own. */
+ *  it where it is free. The host's own where its controls have one (pairingFor); else the pairing's link with the seat
+ *  in its hash, in the form of the link's own keys (seat=<seat> after space=…, skalet.seat=<seat> after skalet.space=…,
+ *  as a controller page reads one form per link; skalet.seat where it has none), which a controller page that knows it
+ *  asks for, and one that doesn't leaves alone, taking the next free seat as from the pairing's own. */
 export function seatPairing(display: Pick<Display, 'pairing' | 'pairingFor'>, seat: number): Pairing | null {
   if (typeof display.pairingFor === 'function') return display.pairingFor(seat);
   const { pairing } = display;
   if (!pairing) return null;
-  return { link: pairing.link + (pairing.link.includes('#') ? '&' : '#') + 'skalet.seat=' + seat, code: pairing.code };
+  const keys = linkKeys(pairing.link)?.keys ?? 'skalet.';
+  return { link: pairing.link + (pairing.link.includes('#') ? '&' : '#') + keys + 'seat=' + seat, code: pairing.code };
 }
 
 /** Opens a controls session as a display named name: 'none' where the host has no controls (a plain web server), and

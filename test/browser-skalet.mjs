@@ -312,7 +312,12 @@ for (const { game, together } of [
     await one(second);
     await status(first, together, 15_000);
     await status(second, together, 15_000);
-    assert.doesNotMatch(second.url(), /skalet\.invite/, 'the invitation leaves the address');
+    // This page's link, by the keys a page of the app's own has: join., or skalet. on an older host.
+    assert.match(
+      await first.locator('#invite').getAttribute('data-link'),
+      /\/\?game=[a-z-]+#(join|skalet)\.space=[0-9a-f]{12}&\1\.invite=[^&]+$/,
+    );
+    assert.doesNotMatch(second.url(), /invite=/, 'the invitation leaves the address');
   });
 
 // A guest's address opens 3 spaces at most: the controls' session and two games' would be all.
