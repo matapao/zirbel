@@ -1,0 +1,224 @@
+// The static player's split screen from the library (packages/static/split.ts), with the stub controls: the library's
+// Split screen, reached by keyboard, pointer and a phone's d-pad, asks for 2 to 4 panes, each a library of its own
+// (pane-library.ts) with a QR code for its seat while nobody holds it. Whoever holds a pane picks its game, which plays
+// there as its own frame and instance, a game for one too: its seat's phone is its place 0 and gets its layouts, Home
+// brings the pane back to its library while the others play on, and only the focused pane is heard. The address keeps
+// the panes' games for a reload, Back leaves every pane in one step, and a game whose zirbel.json says screen.split
+// false is in no pane's library. With Skalet's binary (SKALET=): a net game in two panes is two sessions of its own.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { calls, focused, frames, screen, SKALET, start, status, stub, tap } from './skalet-browser-fixture.mjs';
+
+const paneFrame = (page, k) => async () =>
+  (await page.locator(`.pane[data-place="${k}"] .game-frame`).elementHandle())?.contentFrame();
+const pane = (page, k) => page.locator(`.pane[data-place="${k}"]`);
+const search = (page) => decodeURIComponent(new URL(page.url()).search);
+/** Whether pane k's game is heard now: the gain its Web Audio plays through (one context, kept in the frame). */
+const heard = async (page, k) =>
+  (await paneFrame(page, k)()).evaluate(() => {
+    const scope = /** @type {{ heard?: AudioContext }} */ (globalThis);
+    scope.heard ??= new AudioContext();
+    return /** @type {GainNode} */ (/** @type {unknown} */ (scope.heard.destination)).gain.value;
+  });
+const focusedPane = (page) => page.locator('.pane.focused').getAttribute('data-place');
+
+test("the library's Split screen: a library in each pane, whose player picks its game, played as its own", async (t) => {
+  const { served, browser } = await start(t);
+  const errors = [];
+  const page = await screen(browser, served.url + '/', errors);
+  await page.locator('#games .cart-play').first().waitFor();
+  // The library's focus starts on its games; Split screen is in its tools, above them.
+  assert.match(await focused(page), /^game:/);
+  await page.keyboard.press('ArrowUp');
+  if ((await focused(page)) === 'full') await page.keyboard.press('ArrowRight');
+  assert.equal(await focused(page), 'split');
+  const before = await page.evaluate(() => history.length);
+  await page.keyboard.press('Enter');
+
+  // How many panes: 2 to 4, the most in focus; one is no split, and its digit picks nothing.
+  await page.locator('.picker').waitFor();
+  assert.equal(search(page), '?split');
+  assert.equal(await page.locator('.picker-title').textContent(), 'Split screen');
+  assert.deepEqual(await page.locator('.picker-choice').evaluateAll((all) => all.map((one) => one.dataset.key)), [
+    'panes:2',
+    'panes:3',
+    'panes:4',
+  ]);
+  assert.equal(await focused(page), 'panes:4');
+  await page.keyboard.press('Digit1');
+  assert.equal(await page.locator('.picker').count(), 1);
+  await page.keyboard.press('Digit4');
+  await pane(page, 4).locator('.pane-library').waitFor();
+  assert.equal(search(page), '?split=4');
+  assert.equal(await page.evaluate(() => history.length), before + 1, 'one entry for the split screen');
+
+  // Each pane a library of its own: its place, every game that plays in a pane (not Spinning cube, which keeps out of
+  // split screens), and a QR code of its own seat's link, with no code (one typed takes the next free seat).
+  for (const k of [1, 2, 3, 4]) {
+    const library = pane(page, k).locator('.pane-library');
+    assert.equal(await library.locator('.pane-place').textContent(), 'P' + k);
+    assert.equal(await library.locator('.pane-holder').textContent(), 'Pick a game');
+    const keys = await library.locator('.pane-game').evaluateAll((all) => all.map((one) => one.dataset.key));
+    assert.ok(keys.includes(`p${k}:keyboard-dash`) && keys.includes(`p${k}:kattene-hopper`), keys.join());
+    assert.ok(!keys.includes(`p${k}:three-spin`), 'screen.split false');
+    const card = library.locator('.phone-card');
+    await card.locator('img.qr').waitFor();
+    assert.match(await card.getAttribute('data-link'), new RegExp('&skalet\\.seat=' + k + '$'));
+    assert.equal(await card.locator('.phone-card-at').isVisible(), false);
+  }
+  // The screen's keyboard is P1's pane's, which has the focus: its arrows move through P1's games, Enter picks.
+  assert.equal(await focusedPane(page), '1');
+  assert.equal(await focused(page), 'p1:controller-check');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await focused(page), 'p1:keyboard-dash');
+  assert.equal(await pane(page, 2).locator('.pane-game.selected').getAttribute('data-key'), 'p2:controller-check');
+  await page.keyboard.press('Enter');
+  await status(page, () => true, 10_000, paneFrame(page, 1));
+  assert.equal(search(page), '?split=4&p1=keyboard-dash');
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('.pane')?.dataset.place), '1');
+  // The screen picked it, so it plays in it already: no card over it, and its own phone button offers its seat.
+  assert.equal(await pane(page, 1).locator('.pane-cover').getAttribute('class'), 'pane-cover');
+  await pane(page, 1).getByRole('button', { name: 'P1: play with your phone' }).waitFor();
+  await page.keyboard.down('ArrowRight');
+  await status(page, (value) => value.x > 520, 10_000, paneFrame(page, 1));
+  await page.keyboard.up('ArrowRight');
+
+  // A phone takes P2: its name heads P2's library, whose QR code goes. Its d-pad moves P2's selection, never the
+  // screen's focus, and A picks: a game for one, in P2, as its own instance, with the phone its place 0.
+  await stub(page, 'seat', [{ seat: 2, n: 3, name: 'iPhone', kind: 'phone', connected: true }]);
+  await page.waitForFunction(
+    () => document.querySelector('.pane[data-place="2"] .pane-holder')?.textContent === 'iPhone',
+  );
+  assert.equal(await pane(page, 2).locator('.pane-pair').isHidden(), true);
+  await tap(page, 2, { 'dpad.x': 1 });
+  assert.equal(await pane(page, 2).locator('.pane-game.selected').getAttribute('data-key'), 'p2:derby');
+  await tap(page, 2, { 'dpad.x': -1 });
+  await tap(page, 2, { a: 1 });
+  await pane(page, 2).locator('.game-frame').waitFor();
+  assert.equal(search(page), '?split=4&p1=keyboard-dash&p2=controller-check');
+  // The phone at seat 2 is P2's game's one place, its gamepad 0, whose press it reads.
+  await stub(page, 'input', 2, { 'ls.x': 1 });
+  await status(page, (value) => value.places === 1 && value.held !== '', 10_000, paneFrame(page, 2));
+  await stub(page, 'input', 2, {});
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('.pane')?.dataset.place), '1');
+  // Its layouts go to seat 2 alone: the standard pad named for its game.
+  const titled = (await calls(page, 'layout')).filter(([, layout]) => layout.title === 'Controller check');
+  assert.deepEqual([...new Set(titled.map(([, , seat]) => seat))], [2]);
+  // The pane a phone holds has no card over its game, and no phone button.
+  assert.equal(await pane(page, 2).locator('.pane-cover.shown').count(), 0);
+  assert.equal(await pane(page, 2).locator('.pane-phone').isHidden(), true);
+
+  // Only the focused pane is heard: P1's, until a click plays in P2's.
+  assert.deepEqual([await heard(page, 1), await heard(page, 2)], [1, 0]);
+  await pane(page, 2).locator('.game-frame').click();
+  await page.waitForFunction(() => document.querySelector('.pane.focused')?.dataset.place === '2');
+  assert.deepEqual([await heard(page, 1), await heard(page, 2)], [0, 1]);
+
+  // Home on P2's phone brings P2 back to its library, and its phone to the remote; P1 plays on.
+  await tap(page, 2, { home: 1 });
+  await pane(page, 2).locator('.pane-library').waitFor();
+  assert.equal(await pane(page, 2).locator('.game-frame').count(), 0);
+  assert.equal(search(page), '?split=4&p1=keyboard-dash');
+  const last = (await calls(page, 'layout')).at(-1);
+  assert.deepEqual([last?.[1]?.title, last?.[2]], ['Zirbel', 2]);
+  assert.equal(await pane(page, 1).locator('.game-frame').count(), 1);
+  await stub(page, 'seat', []);
+
+  // P1's back button, by pointer, does the same for P1.
+  await pane(page, 1).getByRole('button', { name: 'P1: back to the games' }).click();
+  await pane(page, 1).locator('.pane-library').waitFor();
+  assert.equal(search(page), '?split=4');
+
+  // A click picks at once, and gives that pane the focus: the same game in P3 and P4, two instances of it.
+  await pane(page, 3).locator('[data-key="p3:keyboard-dash"]').click();
+  await pane(page, 4).locator('[data-key="p4:keyboard-dash"]').click();
+  await status(page, () => true, 10_000, paneFrame(page, 4));
+  assert.equal(await focusedPane(page), '4');
+  assert.equal(search(page), '?split=4&p3=keyboard-dash&p4=keyboard-dash');
+  await page.keyboard.press('Space');
+  await status(page, (value) => value.jumps === 1, 10_000, paneFrame(page, 4));
+  assert.equal((await status(page, () => true, 10_000, paneFrame(page, 3))).jumps, 0, 'P3’s own instance');
+
+  // A reload plays the same games in the same panes: nobody holds them yet, so each shows its seat's card until the
+  // screen plays in it.
+  await page.reload();
+  await status(page, () => true, 10_000, paneFrame(page, 4));
+  await status(page, () => true, 10_000, paneFrame(page, 3));
+  assert.equal(search(page), '?split=4&p3=keyboard-dash&p4=keyboard-dash');
+  assert.equal(await page.locator('.pane-library:visible').count(), 2);
+  await page.waitForFunction(() => document.querySelectorAll('.pane-cover.shown').length === 2);
+  assert.match(await pane(page, 3).locator('.pane-cover .phone-card').getAttribute('data-link'), /seat=3$/);
+
+  // Back leaves every pane in one step, to the library with Split screen in focus.
+  await page.goBack();
+  await page.locator('#library-view').waitFor();
+  assert.equal(search(page), '');
+  assert.equal(await page.locator('.pane').count(), 0);
+  assert.equal(await focused(page), 'split');
+  assert.equal((await calls(page, 'layout')).at(-1)?.[1]?.title, 'Zirbel');
+  // Forward comes back to it.
+  await page.goForward();
+  await status(page, () => true, 10_000, paneFrame(page, 3));
+  assert.deepEqual(errors, []);
+});
+
+test("a phone's d-pad opens the split screen too; an address's games that can't play in a pane leave it", async (t) => {
+  const { served, browser } = await start(t);
+  const errors = [];
+  const page = await screen(browser, served.url + '/', errors);
+  await page.locator('#games .cart-play').first().waitFor();
+  await stub(page, 'seat', [{ seat: 1, n: 2, name: 'Pixel', kind: 'phone', connected: true }]);
+  await page.waitForFunction(() => document.querySelector('#players .chip')?.textContent === 'P1Pixel');
+  await tap(page, 1, { 'dpad.y': -1 });
+  if ((await focused(page)) === 'full') await tap(page, 1, { 'dpad.x': 1 });
+  assert.equal(await focused(page), 'split');
+  await tap(page, 1, { a: 1 });
+  await page.locator('.picker').waitFor();
+  await tap(page, 1, { 'dpad.x': -1 });
+  await tap(page, 1, { 'dpad.x': -1 });
+  assert.equal(await focused(page), 'panes:2');
+  await tap(page, 1, { a: 1 });
+  await pane(page, 2).locator('.pane-library').waitFor();
+  // P1's phone holds P1's pane: its name heads it, and its d-pad moves P1's selection.
+  assert.equal(await pane(page, 1).locator('.pane-holder').textContent(), 'Pixel');
+  await tap(page, 1, { 'dpad.x': 1 });
+  assert.equal(await pane(page, 1).locator('.pane-game.selected').getAttribute('data-key'), 'p1:derby');
+  await stub(page, 'seat', []);
+  // Two panes on a landscape screen: one above the other, with the hairline between them.
+  const [top, bottom] = await page
+    .locator('.pane')
+    .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON()));
+  assert.deepEqual([top.width, bottom.width, bottom.y - (top.y + top.height)], [1280, 1280, 1]);
+  // The keyboard's Back in a pane's library leaves the split screen, as the browser's does.
+  await page.keyboard.press('Escape');
+  await page.locator('#library-view').waitFor();
+  assert.equal(search(page), '');
+
+  // An address whose games a pane can't play: one that keeps out of split screens, and one there is none of.
+  await page.goto(served.url + '/?split=3&p1=three-spin&p2=nothing&p3=keyboard-dash');
+  await status(page, () => true, 10_000, paneFrame(page, 3));
+  assert.equal(await page.locator('.pane').count(), 3);
+  assert.equal(search(page), '?split=3&p3=keyboard-dash');
+  assert.equal(await page.locator('.pane-library:visible').count(), 2);
+  // An address with no count of panes asks for one.
+  await page.goto(served.url + '/?split=9');
+  await page.locator('.picker').waitFor();
+  await frames(page);
+  assert.deepEqual(errors, []);
+});
+
+test(
+  'with Skalet: a net game in two panes of the split screen is two sessions, one in each',
+  { skip: !SKALET && 'SKALET is not set' },
+  async (t) => {
+    const { served, browser } = await start(t, SKALET);
+    const page = await screen(browser, served.url + '/?split=2&p1=net-dots&p2=net-dots');
+    const alone = (value) => value.online && value.peers === 0;
+    const one = await status(page, alone, 15_000, paneFrame(page, 1));
+    const two = await status(page, alone, 15_000, paneFrame(page, 2));
+    await page.waitForTimeout(1500);
+    assert.equal((await status(page, () => true, 1000, paneFrame(page, 1))).peers, 0);
+    assert.equal((await status(page, () => true, 1000, paneFrame(page, 2))).peers, 0);
+    assert.ok(one.online && two.online);
+  },
+);

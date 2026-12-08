@@ -13,7 +13,7 @@ import { describedGame, GAME_BYTES } from '../core/game-files.ts';
 import { checkedControls } from '../sdk/controls.ts';
 import { gameFilePath, MAX_GAME_FILES, NET_PLAYERS, SHARED_PLAYERS } from '../sdk/game.ts';
 import { COVERS, gameLooks, hueOf } from '../sdk/looks.ts';
-import { screenOf } from '../sdk/screen.ts';
+import { screenOf, splitOf } from '../sdk/screen.ts';
 import type { CatalogGame } from './game-load.ts';
 import { decodeEntities } from './rewrite-html.ts';
 
@@ -98,10 +98,10 @@ export function catalogGame(id: string, dir: string): CatalogGame {
   const maxPlayers = described.net ? described.maxPlayers : (own.maxPlayers ?? 1);
   if (!net && maxPlayers > SHARED_PLAYERS)
     throw new Error(where + ': a game sharing state has up to ' + SHARED_PLAYERS + ' players.');
-  // How many may play it on one screen, each in a pane (sdk/screen.ts): gameLooks read zirbel.json as JSON already.
-  const screen = paths.includes('zirbel.json')
-    ? screenOf(JSON.parse(read('zirbel.json').toString('utf8')), maxPlayers)
-    : undefined;
+  // How many may play it on one screen, each in a pane, and whether it plays in a split screen's pane beside other
+  // games (sdk/screen.ts): gameLooks read zirbel.json as JSON already.
+  const json: unknown = paths.includes('zirbel.json') ? JSON.parse(read('zirbel.json').toString('utf8')) : undefined;
+  const screen = json === undefined ? undefined : screenOf(json, maxPlayers);
   // Without netcode of its own, a game for several shares state.
   let over: { net?: true; shared?: true } = {};
   if (net) over = { net: true };
@@ -118,6 +118,7 @@ export function catalogGame(id: string, dir: string): CatalogGame {
     ...(described.adapter ? { adapter: described.adapter } : {}),
     ...(controls ? { controls } : {}),
     ...(screen ? { screen } : {}),
+    ...(splitOf(json) ? {} : { split: false as const }),
     files,
   };
 }

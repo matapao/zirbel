@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { screenOf } from '../packages/sdk/screen.ts';
+import { screenOf, splitOf } from '../packages/sdk/screen.ts';
 import { readCatalog } from '../packages/static/catalog.ts';
 import { seatPairing } from '../packages/static/controls.ts';
 import { frameDocument } from '../packages/static/frame-document.ts';
@@ -128,9 +128,14 @@ test("zirbel.json's screen: up to 8 on one screen, never more than its players, 
   ])
     assert.equal(screenOf(wrong, 4), undefined);
   assert.equal(screenOf({ screen: { players: 4 } }, 1), undefined, 'a game for one');
+  // Any game plays in a split screen's pane, but one whose screen.split is false.
+  for (const json of [undefined, {}, { screen: { players: 4 } }, { screen: { split: true } }, { screen: 'no' }])
+    assert.equal(splitOf(json), true);
+  assert.equal(splitOf({ screen: { split: false } }), false);
+  assert.equal(splitOf({ screen: { players: 4, split: false } }), false);
 });
 
-test('the catalog carries a game’s screen, and a pane that isn’t heard says so in its document', async (t) => {
+test('the catalog carries a game’s screen and whether it plays in a split screen, and a pane’s document says whether it is heard', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'zirbel-screen-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const write = async (path: string, text: string) => {
@@ -141,11 +146,14 @@ test('the catalog carries a game’s screen, and a pane that isn’t heard says 
   await write('race/zirbel.json', JSON.stringify({ players: { max: 3 }, screen: { players: 4 } }));
   await write('solo/index.html', '<title>Solo</title>');
   await write('solo/zirbel.json', JSON.stringify({ screen: { players: 4 } }));
+  await write('whole/index.html', '<title>Whole</title>');
+  await write('whole/zirbel.json', JSON.stringify({ players: { max: 2 }, screen: { players: 2, split: false } }));
   assert.deepEqual(
-    readCatalog(root).map((game) => [game.id, game.screen]),
+    readCatalog(root).map((game) => [game.id, game.screen, game.split]),
     [
-      ['race', { players: 3 }],
-      ['solo', undefined],
+      ['race', { players: 3 }, undefined],
+      ['solo', undefined, undefined],
+      ['whole', { players: 2 }, false],
     ],
   );
   const input = {
@@ -166,6 +174,9 @@ test('the catalog carries a game’s screen, and a pane that isn’t heard says 
   };
   assert.match(frameDocument({ ...input, sound: false }).html, /id="zirbel-assets" data-key="k1" data-sound="off">/);
   assert.doesNotMatch(frameDocument(input).html, /data-sound/);
+  // A split library's pane, whose sound the page switches: heard or not as it starts.
+  assert.match(frameDocument({ ...input, sound: 'off' }).html, /data-key="k1" data-sound="off">/);
+  assert.match(frameDocument({ ...input, sound: 'on' }).html, /data-key="k1" data-sound="on">/);
 });
 
 test("a pane's pairing asks for its seat: the host's own, else the link with skalet.seat", () => {

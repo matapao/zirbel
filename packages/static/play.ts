@@ -6,10 +6,12 @@
 // later gets its layouts again), a gamepad's rumble, its state, its errors, and this screen's own keys, clicks and taps
 // in it (zirbel.used: the page keeps its phone card out of their way). A net game's space is shared with the
 // frame (multiplayer.ts). On a split screen each pane is a frame of its own (panes.ts), a member of the space of its
-// own, and only P1's is heard (pane).
+// own, and only P1's is heard (pane); on the library's split screen (split.ts), the page switches which one is
+// (zirbel.sound).
 import { MAX_PLACES } from '../sdk/controls.ts';
 import { isPlace, rumbleEffect, type PlaceInput } from '../web/game-controls.ts';
 import { controlsDo, forControls, type Display, type Seat } from './controls.ts';
+import type { Sound } from './frame-document.ts';
 import { fileAnswer, loadGame, type CatalogGame, type Place } from './game-load.ts';
 import { gameSession } from './multiplayer.ts';
 
@@ -29,8 +31,9 @@ export type Context = {
   say: (text: string) => void;
   /** This screen's own key, click or tap in the game (zirbel.used from its frame). */
   used?: () => void;
-  /** A pane of a split screen: its member's name, whether it is heard, and P1's pane's space, which it joins. */
-  pane?: { name: string; sound: boolean; joins?: Promise<string | undefined> };
+  /** A pane of a split screen: its member's name, whether it is heard (frame-document.ts), and P1's pane's space, which
+   *  it joins. */
+  pane?: { name: string; sound: Sound; joins?: Promise<string | undefined> };
 };
 
 const NAME = /^[a-z][A-Za-z0-9]{0,31}$/;
@@ -65,6 +68,8 @@ export async function playGame(view: HTMLElement, context: Context) {
   frame.referrerPolicy = 'no-referrer';
   let port: MessagePort | undefined;
   let themed = false;
+  /** Whether the page last said it is heard, for a frame whose sound it switches: told again as its port opens. */
+  let heard: boolean | undefined;
   /** The layouts the game set, for every place and for each (its zirbel.json's first, which the frame sends for it), to
    *  show again on a display that opens after them. */
   let layouts: unknown[] = [];
@@ -196,6 +201,7 @@ export async function playGame(view: HTMLElement, context: Context) {
       if (port === next) receive(message);
     };
     post('zirbel.seats', places());
+    if (heard !== undefined) post('zirbel.sound', heard);
     session?.room();
   };
   window.addEventListener('message', ready);
@@ -219,6 +225,11 @@ export async function playGame(view: HTMLElement, context: Context) {
         'zirbel.input',
         list.filter((item) => item.place < MAX_PLACES),
       );
+    },
+    /** Whether the game is heard now, where the page switches its sound (pane.sound 'on' or 'off'). */
+    hear(on: boolean) {
+      heard = on;
+      post('zirbel.sound', on);
     },
     /** The display opened after the game set its layouts: it shows them. */
     again() {

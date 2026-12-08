@@ -7,7 +7,7 @@ import type { Controls } from '../sdk/controls.ts';
 import type { Looks } from '../sdk/looks.ts';
 import type { Screen } from '../sdk/screen.ts';
 import { RUNTIME_PATH } from '../web/frame-files.ts';
-import { dataUrl, frameDocument, typeOf, withoutQuery } from './frame-document.ts';
+import { dataUrl, frameDocument, typeOf, withoutQuery, type Sound } from './frame-document.ts';
 import { cssReferences, rewriteCss } from './rewrite-css.ts';
 import { htmlReferences } from './rewrite-html.ts';
 import { rewriteModule, runtimeResolver } from './rewrite-js.ts';
@@ -26,8 +26,9 @@ export type CatalogGame = Pick<Looks, 'stage' | 'back' | 'madeBy' | 'credits'> &
   shared?: true;
   adapter?: string;
   controls?: Controls;
-  /** Split screen: how many may play on one screen, a pane each. */
+  /** Split screen: how many may play on one screen, a pane each; split false, never in a pane beside other games. */
   screen?: Screen;
+  split?: false;
   /** Every file besides index.html, by path, with its size. */
   files: Record<string, number>;
 };
@@ -94,15 +95,15 @@ async function inlinedCss(url: string, source: string, known: (url: string) => b
 }
 
 /** The frame's document for a game: key is its own, sdk the frame's SDK (game-sdk.js); net, the host's modules a net game
- *  imports (/.skalet/net.js and /.skalet/spaces.js, by address), where the page could read them; sound false, a game
- *  heard nowhere (a split screen's panes but P1's). */
+ *  imports (/.skalet/net.js and /.skalet/spaces.js, by address), where the page could read them; sound, whether it is
+ *  heard (frame-document.ts). */
 export async function loadGame(
   game: CatalogGame,
   place: Place,
   sdk: string,
   key: string,
   net: ReadonlyMap<string, string> = new Map(),
-  sound = true,
+  sound: Sound = true,
 ) {
   const html = text(await place.read(place.base + 'index.html'));
   const known = (url: string) => gamePath(game, place, url) !== undefined;

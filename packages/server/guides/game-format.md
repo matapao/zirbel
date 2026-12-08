@@ -151,6 +151,14 @@ A game for several may be played by several on one screen, which splits into a p
 
 `screen.players` (an integer, 2 to 8, and never more than the game's own `players.max`; anything else is one) is the most on one screen; `screen.orientation` is the shape of the game's view, `landscape` (about 16:9, the default) or `portrait` (about 9:16). As such a game starts, the screen asks how many play here, 1 to that most, and splits into that many panes, with a hairline between them, in the grid whose panes come closest to the game's shape on that screen. Each pane is the game's own frame, its own player of the session (a member of its space, named P1, P2 …), so a net game plays split screen as it plays on several screens, with no change. Pane k is P(k)'s: the controller at seat k is the frame's place 0, its gamepad 0, and what the frame asks of its controllers (`layout`, `rumble`) goes to seat k's alone. Only P1's pane is heard: the others' Web Audio and media elements are silent. A pane nobody holds shows a QR code for its own seat over the dimmed game, until the screen's own key, click or tap plays in that pane (a click on its QR code gives it the focus); the phone button in the corner still offers that pane's seat to a phone.
 
+The library's Split screen splits the screen into 2 to 4 panes beside each other, each with a library of its own and a QR code for its seat while nobody holds it. Whoever holds a pane picks its game with its controller, and the screen's own keyboard and mouse pick in the pane with the focus (P1's first, or the one last clicked). Each pane plays its game as its own frame and instance, any game, a game for one too, and a net game in a session of its own: pane k's game sees the controller at seat k as its place 0, as above, and only the pane with the focus is heard. Home on a pane's controller, or the pane's back button, brings that pane back to its library while the others play on, and the browser's Back leaves them all. The address keeps the panes' games (`?split=4&p1=derby&p3=kattene-hopper`), so a reload plays them again. A game that only plays on the whole screen keeps out of these panes with `screen.split`:
+
+```json
+{ "players": { "min": 1, "max": 1 }, "screen": { "split": false } }
+```
+
+A game's controller theme (`zirbel.controls.theme`) isn't sent from such a pane: the controls have one theme for every phone.
+
 There the page builds the game's frame itself, and the frame has no network at all: a sandboxed `srcdoc` frame (`allow-scripts allow-pointer-lock`) with an opaque origin, and this policy, where `<folder>` is the game's folder, `<origin>/games/<id>/`:
 
 ```

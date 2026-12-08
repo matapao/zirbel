@@ -1,8 +1,9 @@
 // How many play on this screen: asked as a game for several on one screen starts (zirbel.json's screen.players above
-// 1), drawn as a terminal draws a window, in monospace and hairlines. A choice for each count, 1 to the game's most,
-// each with a miniature of its split, and a larger miniature of the one in focus, as this screen would split now. Any
-// controller's d-pad, a remote's or keyboard's arrows, and a pointer move between them (the page's own focus, data-nav);
-// one press picks: A, OK, Enter, a click or a tap, or a digit on the keyboard.
+// 1), and as the library's Split screen opens (2 to 4, split.ts), drawn as a terminal draws a window, in monospace and
+// hairlines. A choice for each count, 1 (or 2) to the most, each with a miniature of its split, and a larger miniature of
+// the one in focus, as this screen would split now. Any controller's d-pad, a remote's or keyboard's arrows, and a
+// pointer move between them (the page's own focus, data-nav); one press picks: A, OK, Enter, a click or a tap, or a
+// digit on the keyboard.
 import type { Orientation } from './pane-grid.ts';
 import { paneGrid, placeCells } from './pane-grid.ts';
 
@@ -27,11 +28,13 @@ function miniature(count: number, orientation: Orientation, named: boolean) {
   return { grid, lay };
 }
 
-/** Draws the picker into view for a game of title for up to most on one screen; pick hears the count chosen. */
+/** Draws the picker into view for a game of title for up to most on one screen (from least, 1 unless it says); pick
+ *  hears the count chosen. */
 export function panePicker(
   view: HTMLElement,
-  options: { title: string; most: number; orientation: Orientation; pick(count: number): void },
+  options: { title: string; most: number; least?: number; orientation: Orientation; pick(count: number): void },
 ) {
+  const least = Math.max(1, Math.min(options.least ?? 1, options.most));
   const box = el('section', 'picker');
   box.setAttribute('aria-labelledby', 'picker-title');
   const frame = el('div', 'picker-frame');
@@ -53,7 +56,7 @@ export function panePicker(
     lays[0] = big.lay;
   };
   lays.push(() => {});
-  for (let count = 1; count <= options.most; count++) {
+  for (let count = least; count <= options.most; count++) {
     const choice = el('button', 'picker-choice');
     choice.type = 'button';
     choice.dataset.nav = '';
@@ -81,7 +84,7 @@ export function panePicker(
     /** A key pressed while the picker shows: a digit picks that count; whether it was one. */
     key(event: KeyboardEvent) {
       const count = /^Digit([1-8])$/.exec(event.code)?.[1] ?? /^Numpad([1-8])$/.exec(event.code)?.[1];
-      if (!count || Number(count) > options.most) return false;
+      if (!count || Number(count) > options.most || Number(count) < least) return false;
       options.pick(Number(count));
       return true;
     },

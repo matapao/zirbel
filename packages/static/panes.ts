@@ -35,6 +35,15 @@ const forSeat = (controls: GameControls, seat: number): GameControls => ({
   },
 });
 
+/** A pane's game's controllers, as seat's: the controller at seat is its place 0, and what it asks goes to seat's. */
+export const seatContext = (
+  screen: Pick<Context, 'call' | 'seats'>,
+  seat: number,
+): Pick<Context, 'call' | 'seats'> => ({
+  call: (what) => screen.call((controls) => what(forSeat(controls, seat))),
+  seats: () => screen.seats().flatMap((item): Seat[] => (item.seat === seat ? [{ ...item, seat: 1 }] : [])),
+});
+
 /** Plays the game in count panes in view. */
 export async function playScreen(view: HTMLElement, count: number, screen: Screen) {
   const { game } = screen;
@@ -123,8 +132,7 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
     return {
       ...screen,
       used: () => used(at),
-      call: (what) => screen.call((controls) => what(forSeat(controls, seat))),
-      seats: () => screen.seats().flatMap((item): Seat[] => (item.seat === seat ? [{ ...item, seat: 1 }] : [])),
+      ...seatContext(screen, seat),
       pane: { name: 'P' + seat, sound: at === 0, ...(joins ? { joins } : {}) },
     };
   };

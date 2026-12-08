@@ -16,19 +16,36 @@
   <body class="z-page">
     <main id="library-view" class="library">
       <h1 class="wordmark">zirbel</h1>
-      <button id="full" class="full" type="button" data-nav data-key="full" aria-label="Full screen" hidden>
-        <svg
-          viewBox="0 0 24 24"
-          width="20"
-          height="20"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-        >
-          <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
-        </svg>
-      </button>
+      <div class="tools">
+        <button id="full" class="full" type="button" data-nav data-key="full" aria-label="Full screen" hidden>
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+          </svg>
+        </button>
+        <button id="split" class="split-open" type="button" data-nav data-key="split" aria-label="Split screen" hidden>
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+            <path d="M12 4.5v15M3.5 12h17" />
+          </svg>
+          <span>Split screen</span>
+        </button>
+      </div>
       <section class="shelf" aria-label="Games">
         <ul id="games" class="carts"></ul>
         <p id="no-games" class="empty" hidden>No games yet.</p>
