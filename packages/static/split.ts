@@ -3,13 +3,16 @@
 // whoever holds the pane picks a game; then that game plays in the pane, its own frame and its own instance, as a pane of
 // panes.ts plays: the controller at seat k is the frame's place 0, and what the game asks of its controllers (its
 // layouts) goes to seat k's alone. Any game a pane may play does, a game for one too, and a net game opens a session of
-// its own. A game's theme for the phones stays out of a split screen: the host's controls have one theme for every
+// its own; where another pane plays a game for several already, in a session it can join, the pane asks first whether to
+// join that pane's (focused) or start a new one, and one joining is another member of that session (multiplayer.ts,
+// asAnother). A game's theme for the phones stays out of a split screen: the host's controls have one theme for every
 // phone, and each pane's phone shows its own game. Panes play on as one goes back to its library: Home on its
 // controller, or the pane's own back button. The screen's keyboard and mouse act on the focused pane, P1's at first,
 // which a click or a key in a pane makes it; only that pane is heard (game-mute.ts, zirbel.sound). A pane nobody holds
 // plays under its phone card until the screen plays in it (a game the screen picked, it plays in already); the pane's
-// phone button shows the card again. The address keeps the arrangement (?split=4&p1=derby&p3=kattene-hopper, through
-// changed).
+// phone button shows the card again. The address keeps the arrangement (?split=4&p1=derby&p2=derby@1, through changed,
+// split-address.ts), and the tab keeps each pane's session, which the pane joins again as the page loads again, rather
+// than open another (the host lets a guest have only a few open).
 import { STANDARD_LAYOUT } from '../web/standard-pad.ts';
 import { phoneCard, phoneOutline, type Shown } from '../web/phone-card.ts';
 import type { PlaceInput } from '../web/game-controls.ts';
@@ -17,7 +20,9 @@ import { keyCommand, type Command } from '../web/tv-input.ts';
 import type { Seat } from './controls.ts';
 import type { CatalogGame, Place } from './game-load.ts';
 import { paneGrid, placeCells } from './pane-grid.ts';
+import { hasSpaces } from './multiplayer.ts';
 import { paneLibrary } from './pane-library.ts';
+import type { PanePick } from './split-address.ts';
 import { seatContext } from './panes.ts';
 import { playGame, type Context } from './play.ts';
 
@@ -30,9 +35,42 @@ export type SplitContext = Pick<Context, 'sdk' | 'call' | 'seats' | 'gamepadOf' 
   pairing(seat: number): Shown | undefined;
   /** What a seat's phone shows while its pane is a library: a remote. */
   remote: object;
-  /** The games the panes play changed (none where a pane is a library): the address keeps them. */
-  changed(picks: readonly (string | undefined)[]): void;
+  /** The games the panes play changed (none where a pane is a library), and who joined whose: the address keeps them. */
+  changed(picks: readonly PanePick[]): void;
 };
+/** A session of a game for several, which the panes that play it in may share: its link, once the first pane has it,
+ *  and whether that pane has it yet (settled; a session without a link plays alone). */
+type Session = { link: Promise<string | undefined>; known?: string | undefined; settled?: boolean };
+/** Whether a game is played by several in one session, which another pane may join. */
+const together = (game: CatalogGame) => Boolean(game.net || game.shared) && game.maxPlayers > 1;
+/** Each pane's session as this tab keeps it, for the page loaded again: its game, and its space's link. */
+const KEPT = 'zirbel.split.p';
+function kept(seat: number, id: string) {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(KEPT + seat) ?? 'null') as { id?: unknown; link?: unknown } | null;
+    return value?.id === id && typeof value.link === 'string' ? value.link : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function keep(seat: number, value?: { id: string; link: string }) {
+  try {
+    if (value) sessionStorage.setItem(KEPT + seat, JSON.stringify(value));
+    else sessionStorage.removeItem(KEPT + seat);
+  } catch {
+    // no storage: a page loaded again opens its sessions anew
+  }
+}
+/** A new session, whose first pane tells its link as its game has it (none, where it has none). */
+function newSession() {
+  let tell: (link: string | undefined) => void = () => {};
+  const session: Session = { link: new Promise((done) => (tell = done)) };
+  void session.link.then((link) => {
+    session.known = link;
+    session.settled = true;
+  });
+  return { session, told: (link: string | undefined) => tell(link) };
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') {
   const node = document.createElement(tag);
@@ -51,13 +89,9 @@ function paneButton(className: string, label: string) {
   return button;
 }
 
-/** Splits view into count panes, which play the games picked (by id, P1's first) and show their libraries otherwise. */
-export function splitScreen(
-  view: HTMLElement,
-  count: number,
-  split: SplitContext,
-  picks: readonly (string | undefined)[] = [],
-) {
+/** Splits view into count panes, which play the games picked (P1's first, each alone or in an earlier pane's session)
+ *  and show their libraries otherwise. */
+export function splitScreen(view: HTMLElement, count: number, split: SplitContext, picks: readonly PanePick[] = []) {
   const playable = split.games.filter((game) => game.split !== false);
   const grid = el('div', 'panes split');
   grid.dataset.count = String(count);
@@ -70,7 +104,7 @@ export function splitScreen(
     const library = paneLibrary(element, {
       place: seat,
       games: playable,
-      pick: (game, own) => void start(pane, game, own),
+      pick: (game, own) => void pick(pane, game, own),
     });
     // A pane nobody holds plays under its card until the screen plays in it.
     const card = phoneCard({ size: 'pane', place: seat });
@@ -107,6 +141,8 @@ export function splitScreen(
       said,
       game: undefined as CatalogGame | undefined,
       playing: undefined as Playing | undefined,
+      /** The session of a game for several it plays, its own or another pane's. */
+      session: undefined as Session | undefined,
       /** Each game started, so one left while it started is closed as it comes. */
       turn: 0,
       /** Whether the screen played in the pane's game. */
@@ -129,7 +165,16 @@ export function splitScreen(
   addEventListener('resize', lay);
 
   const holderOf = (seat: number) => split.seats().find((item) => item.seat === seat);
-  const changed = () => split.changed(panes.map((pane) => pane.game?.id));
+  /** The first pane in pane's session, where that is another: the pane it joined, for the address. */
+  const hostOf = (session: Session) => panes.find((other) => other.game && other.session === session);
+  const changed = () =>
+    split.changed(
+      panes.map((pane) => {
+        if (!pane.game) return undefined;
+        const host = pane.session && hostOf(pane.session);
+        return { id: pane.game.id, ...(host && host !== pane ? { joins: host.seat } : {}) };
+      }),
+    );
   /** Each pane as it is now: its library or its game, its card, and which one has the screen's focus. */
   function draw() {
     for (const pane of panes) {
@@ -179,11 +224,47 @@ export function splitScreen(
   const standard = (pane: Pane, game: CatalogGame) =>
     seated(pane).call((controls) => controls.layout({ ...STANDARD_LAYOUT, title: game.title.slice(0, 200) }));
 
-  /** Plays game in pane: its own frame and instance. own: the screen picked it, so it plays in it already. */
-  async function start(pane: Pane, game: CatalogGame, own: boolean) {
+  /** A game picked in pane: where other panes play it in a session with room for one more (one still starting, too,
+   *  where the host has Spaces, as it will have a link), the pane asks whether to join one (the first, focused) or start
+   *  a new one; otherwise it starts. */
+  async function pick(pane: Pane, game: CatalogGame, own: boolean) {
+    if (pane.game) return;
+    const playing = () =>
+      together(game)
+        ? [...new Set(panes.flatMap((other) => (other.game === game && other.session ? [other.session] : [])))]
+        : [];
+    const spaces = playing().some((session) => !session.settled) && (await hasSpaces());
+    if (pane.game) return;
+    const open = playing().filter(
+      (session) =>
+        (session.known || (spaces && !session.settled)) &&
+        panes.filter((other) => other.session === session).length < game.maxPlayers,
+    );
+    if (!open.length) return void start(pane, game, own);
+    const title = game.title;
+    const answers = [
+      ...open.map((session) => {
+        const seat = hostOf(session)?.seat ?? 1;
+        return { key: 'join:' + seat, label: 'Join P' + seat + '’s ' + title };
+      }),
+      { key: 'new', label: 'New ' + title },
+    ];
+    pane.library.ask(title, answers, (at) => {
+      if (at !== undefined) void start(pane, game, own, open[at]);
+    });
+  }
+
+  /** Plays game in pane: its own frame and instance, in session (another pane's) or a session of its own (again: the
+   *  space it had before the page loaded again). own: the screen picked it, so it plays in it already. */
+  async function start(pane: Pane, game: CatalogGame, own: boolean, session?: Session, again?: string) {
     if (pane.game) return;
     const turn = ++pane.turn;
     pane.game = game;
+    const opening = !session && together(game) ? newSession() : undefined;
+    pane.session = session ?? opening?.session;
+    void pane.session?.link.then((link) => {
+      if (link && turn === pane.turn) keep(pane.seat, { id: game.id, link });
+    });
     pane.ours = own;
     pane.asked = false;
     pane.said.textContent = '';
@@ -203,10 +284,16 @@ export function splitScreen(
         pane.said.textContent = text;
       },
       used: () => used(pane),
-      pane: { name: 'P' + pane.seat, sound: pane.at === focused ? 'on' : 'off' },
+      pane: {
+        name: 'P' + pane.seat,
+        sound: pane.at === focused ? 'on' : 'off',
+        ...(session ? { joins: session.link } : {}),
+        ...(!session && again ? { again } : {}),
+      },
     };
     try {
       const playing = await playGame(pane.element, context);
+      opening?.told(playing.link);
       // Left while it started: it goes at once.
       if (turn !== pane.turn) return playing.close(split.remote);
       playing.frame.title = game.title + ' · P' + pane.seat;
@@ -216,6 +303,7 @@ export function splitScreen(
       const active = document.activeElement;
       if (pane.at === focused && (active === document.body || pane.element.contains(active))) playing.frame.focus();
     } catch (reason) {
+      opening?.told(undefined);
       if (turn !== pane.turn) return;
       stop(pane);
       pane.library.say('The game could not start: ' + String((reason as Error)?.message ?? reason));
@@ -229,6 +317,8 @@ export function splitScreen(
     const playing = pane.playing;
     pane.playing = undefined;
     pane.game = undefined;
+    pane.session = undefined;
+    keep(pane.seat);
     pane.ours = false;
     pane.asked = false;
     pane.said.textContent = '';
@@ -240,10 +330,13 @@ export function splitScreen(
   }
 
   const seatPane = (seat: number | undefined) => (seat === undefined ? undefined : panes[seat - 1]);
-  for (const [at, id] of picks.entries()) {
-    const game = playable.find((item) => item.id === id);
+  for (const [at, chosen] of picks.entries()) {
+    const game = playable.find((item) => item.id === chosen?.id);
     const pane = panes[at];
-    if (game && pane) void start(pane, game, false);
+    // A pane that joined an earlier pane's session joins it again, where that pane plays the same game.
+    const host = chosen?.joins ? panes[chosen.joins - 1] : undefined;
+    const session = host?.game === game ? host?.session : undefined;
+    if (game && pane) void start(pane, game, false, session, kept(pane.seat, game.id));
   }
   // The address keeps only the games it could play.
   changed();
@@ -284,9 +377,14 @@ export function splitScreen(
      *  page's: it leaves the split screen. */
     key(event: KeyboardEvent) {
       const what = keyCommand(event);
-      if (!what || what === 'back') return false;
       const active = document.activeElement;
       const pane = panes.find((item) => item.library.element.contains(active));
+      // Back takes a question back; otherwise it is the page's.
+      if (what === 'back' && pane?.library.asking()) {
+        pane.library.command('back');
+        return true;
+      }
+      if (!what || what === 'back') return false;
       if (!pane) {
         if (active !== document.body) return false;
         focus(focused, true);
@@ -304,6 +402,7 @@ export function splitScreen(
     close(layout: object) {
       for (const pane of panes) {
         pane.turn += 1;
+        keep(pane.seat);
         pane.playing?.close(layout);
         pane.card.remove();
         pane.library.remove();
