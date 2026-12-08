@@ -122,10 +122,9 @@ async function start(game: Game) {
   home.hidden = true;
   started.hidden = false;
   byId('go-in').focus();
+  // The link under the QR code says what it is, not its address, which holds the code: copied or shared, it joins too.
   const invitation = location.origin + '/?code=' + encodeURIComponent(code);
-  const anchor = byId<HTMLAnchorElement>('session-link');
-  anchor.href = invitation;
-  anchor.textContent = invitation;
+  byId<HTMLAnchorElement>('session-link').href = invitation;
   byId('session-qr').replaceChildren(await qrPicture(invitation, 'QR code that joins this session'));
 }
 

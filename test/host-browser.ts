@@ -123,9 +123,9 @@ for (const host of hosts) {
       assert.match(code, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
       assert.deepEqual(
         [invitation, await first.locator('#session-link').textContent()],
-        [player + '/?code=' + code, invitation],
+        [player + '/?code=' + code, 'Link to this session'],
       );
-      assert.equal((await first.locator('#started').textContent())?.replace(invitation, '').includes(code), false);
+      assert.equal((await first.locator('#started').textContent())?.includes(code), false);
       assert.deepEqual(await accessibility(first), []);
       assert.match(
         (await first.getByRole('link', { name: 'Go in' }).getAttribute('href')) ?? '',
