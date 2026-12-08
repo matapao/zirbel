@@ -1,8 +1,7 @@
 // The box's pairing (box mode, --box): the one-time codes that pair a device, and the paired devices' sessions. A code
 // lives in memory for ten minutes and pairs one device. A session is a cookie of 32 random bytes; the account folder
 // keeps only its SHA-256 (box/paired.json), with a label for the device and when it was paired and last seen. A box
-// no device has ever paired with may be claimed once, by the first device on its network (a box set up over Ethernet
-// has no setup page to hand a code over).
+// no device has ever paired with may be claimed once, by the first device on its network.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -172,10 +171,6 @@ export class Pairing {
     const kept = devices.filter((known) => known.id !== deviceId);
     if (kept.length === devices.length) throw new ZirbelError(404, 'That device is not paired.');
     this.write(kept, claimed);
-  }
-
-  get count() {
-    return this.read().devices.length;
   }
 
   private prune() {

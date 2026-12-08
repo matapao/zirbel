@@ -225,14 +225,13 @@ export const lobbyFile = z
   .refine((file) => new Set(file.offered).size === file.offered.length, 'A release is offered once.');
 
 // The pads socket (packages/core/pads.ts): what a screen and a phone send the host on /pads (a screen's at most 132 KB, a
-// phone's 16 KB), and what the box's controller service sends it on the local socket, each at most 4 KB. Pad state itself
-// is binary (sdk/pads.ts), or a phone's input state as JSON while it draws a game's layout; the layouts, themes and
-// pictures a screen sends are pad-controls.ts's. A place is a controller's on its screen, P1 to P8 (0 to 7 here).
+// phone's 16 KB). Pad state itself is binary (sdk/pads.ts), or a phone's input state as JSON while it draws a game's
+// layout; the layouts, themes and pictures a screen sends are pad-controls.ts's. A place is a controller's on its
+// screen, P1 to P8 (0 to 7 here).
 const padPlace = z.number().int().min(0).max(7);
-const padDevice = z.number().int().min(0).max(15);
 export const padsScreenMessage = z.discriminatedUnion('type', [
-  // place: the next controller whose A goes down takes it; without one, the next box gamepad on no screen joins.
-  z.strictObject({ type: z.literal('claim'), place: padPlace.optional() }),
+  // place: the next controller whose A goes down takes it.
+  z.strictObject({ type: z.literal('claim'), place: padPlace }),
   z.strictObject({ type: z.literal('release'), slot: padPlace }),
   z.strictObject({
     type: z.literal('rumble'),
@@ -241,7 +240,7 @@ export const padsScreenMessage = z.discriminatedUnion('type', [
     strong: z.number().min(0).max(1),
     weak: z.number().min(0).max(1),
   }),
-  // Show on TV: a player page of this listener, as a path, for the box's own screen to open.
+  // Show on TV: a player page of this listener, as a path, for the host's own screen (from loopback) to open.
   z.strictObject({
     type: z.literal('show'),
     link: z
@@ -272,47 +271,6 @@ export const padsPadMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('place'), place: padPlace }),
   z.strictObject({ type: z.literal('input'), s: padInput }),
 ]);
-export const padsServiceMessage = z.discriminatedUnion('type', [
-  // uid: who the gamepad is across a reconnect (its Bluetooth address, or the USB port it is in), so it keeps its place.
-  z.strictObject({
-    type: z.literal('device'),
-    device: padDevice,
-    name: z.string().min(1).max(128),
-    standard: z.boolean(),
-    uid: z.string().min(1).max(128).optional(),
-  }),
-  z.strictObject({ type: z.literal('gone'), device: padDevice }),
-  // The service's view of the box's controllers and Bluetooth, which Box settings shows.
-  z.looseObject({ type: z.literal('controllers') }),
-]);
-
-// The box's controllers (box mode): Box settings' requests, and the box's controllers service's view of its gamepads
-// and Bluetooth (pi/controllers/view.py), which reaches the host over the pads' local socket. Names are at most 64
-// characters there, which is at most 128 here.
-const bluetoothAddress = z.string().regex(/^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/);
-const controllerName = z.string().max(128);
-export const controllersScan = z.strictObject({ on: z.boolean() });
-export const controllersAddress = z.strictObject({ address: bluetoothAddress });
-export const controllersView = z.strictObject({
-  type: z.literal('controllers'),
-  devices: z
-    .array(
-      z.strictObject({
-        name: controllerName,
-        kind: z.enum(['usb', 'bluetooth', 'other']),
-        connected: z.boolean(),
-        device: z.number().int().min(0).max(15).optional(),
-        address: bluetoothAddress.optional(),
-      }),
-    )
-    .max(32),
-  found: z.array(z.strictObject({ address: bluetoothAddress, name: controllerName })).max(32),
-  scanning: z.boolean(),
-  bluetooth: z.boolean(),
-  pairing: bluetoothAddress.nullable(),
-  error: z.string().max(400).nullable(),
-});
-
 // The spaces kernel (packages/server/spaces.ts): the line its child prints first, and what its local socket answers
 // Zirbel's calls with. Its objects may say more than Zirbel reads. A space's id is 12 hex digits, its credentials the
 // kernel's secrets, its code the lobby's letters.
@@ -411,5 +369,4 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
 export type ServerMessage = z.infer<typeof ServerMessage>;
 export type SeatInfo = z.infer<typeof seatInfo>;
 export type PadsScreenMessage = z.infer<typeof padsScreenMessage>;
-export type PadsServiceMessage = z.infer<typeof padsServiceMessage>;
 export type PadsPadMessage = z.infer<typeof padsPadMessage>;

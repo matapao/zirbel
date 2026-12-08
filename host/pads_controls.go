@@ -184,7 +184,7 @@ func (p *Pads) ScreenControls(screen *padScreen, link padsLink, message padsCont
 func (p *Pads) tell(screen *padScreen, told []padTold) {
 	for _, item := range told {
 		for _, held := range screen.slots {
-			if held != nil && !held.box && (item.place < 0 || held.place == item.place) {
+			if held != nil && (item.place < 0 || held.place == item.place) {
 				held.link.text(item.message)
 			}
 		}

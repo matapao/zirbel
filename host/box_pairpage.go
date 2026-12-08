@@ -132,7 +132,7 @@ h1{font-size:1.5rem}input,button{font:inherit;padding:.6rem .8rem;border-radius:
 input{width:100%;box-sizing:border-box;letter-spacing:.15em;text-transform:uppercase}button{margin-top:.8rem;background:#274336;color:#fff;border:0}
 .error{color:#a3271f}.or{color:#5c6b62;margin-top:1.6rem}</style></head><body><h1>Pair this device with Zirbel</h1>
 ` + alert + claim + `<form method="post">
-<label for="code">Pairing code, from a device already paired or the box's setup</label>
+<label for="code">Pairing code, from a device already paired or the box itself</label>
 <input id="code" name="code" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" value="` + html.EscapeString(code) + `" required>
 <button>Pair this device</button></form></body></html>`
 	boxPage(w, status, html)

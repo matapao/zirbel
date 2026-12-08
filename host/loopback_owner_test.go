@@ -26,8 +26,8 @@ func tableRow(n int, local, remote, state string, uid int) string {
 }
 
 // The editor (uid 1001) on port 80 (0050): its listening socket, its end of
-// each connection, and the connecting ends: the TV's browser (1002) from
-// 54321 (D431), the setup service (root) from 54322 (D432); over IPv6, ::1
+// each connection, and the connecting ends: another user (1002) from
+// 54321 (D431), root from 54322 (D432); over IPv6, ::1
 // from 45056 (B000) as the editor's user and an IPv6 socket mapping
 // 127.0.0.1 from 45057 (B001).
 var fixtureTables = socketTables{

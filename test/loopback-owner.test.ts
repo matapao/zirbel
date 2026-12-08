@@ -10,7 +10,7 @@ const HEADER = '  sl  local_address rem_address   st tx_queue rx_queue tr tm->wh
 const row = (n: number, local: string, remote: string, state: string, uid: number) =>
   `  ${n}: ${local} ${remote} ${state} 00000000:00000000 00:00000000 00000000 ${String(uid).padStart(5)}        0 ${4000 + n} 1 0000000000000000 20 4 30 10 -1`;
 // The editor (uid 1001) on port 80 (0050): its listening socket, its end of each connection, and the connecting ends:
-// the TV's browser (1002) from port 54321 (D431), the setup service (root) from 54322 (D432).
+// another user (1002) from port 54321 (D431), root from 54322 (D432).
 const v4 =
   [
     HEADER,

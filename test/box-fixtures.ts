@@ -1,7 +1,5 @@
 // A box's context for the unit tests, and requests and responses as its door and routes see them.
-import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { TestContext } from 'node:test';
 import { Editors } from '../packages/server/box-editors.ts';
@@ -10,12 +8,7 @@ import type { BoxContext } from '../packages/server/box-routes.ts';
 import { BoxHarnesses, BoxSettings, type Capabilities } from '../packages/server/box-settings.ts';
 import { tempDir } from './helpers.ts';
 
-export const roomy: Capabilities = {
-  arch: 'arm64',
-  memoryMB: 8064,
-  model: 'Raspberry Pi 5 Model B Rev 1.0',
-  harnesses: true,
-};
+export const roomy: Capabilities = { arch: 'arm64', memoryMB: 8064, harnesses: true };
 
 /** A request as the box's door sees it, from an address, with a body when one is given. From loopback it is the box's
  *  own unless its socket is another user's (stranger). */
@@ -63,7 +56,6 @@ export function boxFor(
 ): BoxContext {
   const folder = tempDir(t, 'zirbel-box-');
   const settings = new BoxSettings(folder, capabilities);
-  mkdirSync(join(folder, 'run'));
   return {
     pairing: new Pairing(folder),
     editors: new Editors(folder),
@@ -74,9 +66,6 @@ export function boxFor(
     lobbyPort: lobby,
     sharedHost: shared,
     qr: async (text) => 'data:qr,' + encodeURIComponent(text),
-    setupRequest: join(folder, 'run', 'request'),
-    ownNetwork: join(folder, 'own-network.json'),
-    tvWake: join(folder, 'tv', 'wake'),
     ownLoopback: (socket) => !(socket as unknown as { stranger: boolean }).stranger,
     harnesses: new BoxHarnesses(
       () => {

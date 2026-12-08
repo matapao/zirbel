@@ -16,8 +16,8 @@ import (
 // connecting socket, as the kernel's socket tables say (/proc/net/tcp and
 // tcp6, the uid column). On a box a loopback request is the box's own, with
 // its owner's powers (box_routes.go), only when that user is the host's own or
-// root (its setup service): a program another user runs on the box, such as
-// the TV's browser as zirbel-tv, is a device on its network like any other.
+// root: a program another user runs on the box is a device on its network like
+// any other.
 // Where the tables can't be read (not Linux) every loopback request stays the
 // box's own.
 

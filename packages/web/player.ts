@@ -30,7 +30,7 @@ let client: RoomClient | undefined;
 let seat: SeatInfo | undefined;
 let seats: SeatInfo[] = [];
 let ready = false;
-// The seat's own credential, which Show on TV hands to the box's screen, and the page's controllers once its game starts.
+// The seat's own credential, which Show on TV hands to the host's own screen, and the page's controllers once its game starts.
 let seatCredential: string | undefined;
 let controllers: Controllers | undefined;
 // A net game's space, which this page holds and shares with the game's frame (player-frame.ts); handedOver once Show on
@@ -105,7 +105,7 @@ function startControllers() {
     },
   });
 }
-// Show on TV: the box's screen takes this seat (a net game's member hands its place over), and this page controls it.
+// Show on TV: the host's own screen takes this seat (a net game's member hands its place over), and this page controls it.
 async function showOnTv() {
   let link: string | undefined;
   if (space) {

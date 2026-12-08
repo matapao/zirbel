@@ -37,9 +37,9 @@ const place = (index: number, label: PlaceLabel) => {
     throw new Error('Give a place 0 to 7, a name of 1 to 24 characters and a #rrggbb colour.');
   notify('zirbel.place', { place: index, ...checked });
 };
-// Every controller of the screen is a gamepad at its place (phones and the box's gamepads from the page, the device's
-// own where the page placed them), before the game reads any. On the static player the page also hands the game its
-// files and its controllers' controls (game-static.ts).
+// Every controller of the screen is a gamepad at its place (phones from the page, the device's own where the page
+// placed them), before the game reads any. On the static player the page also hands the game its files and its
+// controllers' controls (game-static.ts).
 const pads = screenPads((effect) => notify('zirbel.rumble', effect), !channel);
 const staticPage = staticFrame(notify, pads);
 // On a host's player page, zirbel.controls' places are its pads' and the device's own gamepads'.

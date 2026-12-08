@@ -12,7 +12,7 @@ const MAX_BUTTONS = 32;
 const MAX_AXES = 8;
 export type Pad = Omit<PadState, 'slot'>;
 /** A screen's controller as its host lists it, and what the game's frame hears of it. */
-export type PadEntry = { slot: number; kind: 'phone' | 'box'; name: string; connected: boolean };
+export type PadEntry = { slot: number; kind: 'phone'; name: string; connected: boolean };
 
 /** Each slot's colour, which the pad page, the screen's panel and its list show alike. */
 const SLOT_COLOURS = ['#f2c14e', '#5ab4f0', '#f0706a', '#79d48a', '#c595ee', '#f39c4a', '#4ccfc4', '#e9e4d0'] as const;
@@ -166,7 +166,7 @@ export function checkedPads(value: unknown): PadEntry[] | undefined {
     const { slot, kind, name, connected } = item as Record<string, unknown>;
     if (
       !isSlot(slot) ||
-      (kind !== 'phone' && kind !== 'box') ||
+      kind !== 'phone' ||
       typeof name !== 'string' ||
       typeof connected !== 'boolean' ||
       pads.some((pad) => pad.slot === slot)

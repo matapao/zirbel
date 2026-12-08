@@ -255,8 +255,7 @@ func TestAPhonesInputGoesToItsScreenAndItsPlaceLetsGoAsItGoesOrMoves(t *testing.
 	// Its "a" going down takes a place the screen claims, as a frame's A does.
 	link := &fakePadLink{}
 	third := opened(t, c.pads.OpenPad(link, "lan", "192.168.1.22", c.screen.code, nil, "", ""))
-	place := 6
-	c.pads.ScreenMessage(c.screen, c.tv, padsScreenMessage{Type: "claim", Place: &place})
+	c.pads.ScreenMessage(c.screen, c.tv, padsScreenMessage{Type: "claim", Place: 6})
 	c.pads.PadInput(third, map[string]float64{"a": 1})
 	if link.last("pad")["slot"] != 6.0 {
 		t.Fatalf("claimed %v", link.last("pad"))

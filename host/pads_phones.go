@@ -49,7 +49,7 @@ func (p *Pads) OpenPad(link padsLink, access, address, input string, asked *int,
 	if resume != "" {
 		// The same phone again before its old socket was seen to drop: it takes the place over.
 		for _, held := range screen.slots {
-			if held != nil && !held.box && same(held.resume, resume) {
+			if held != nil && same(held.resume, resume) {
 				held.gone = true
 				p.letGo(held, held.place)
 				held.link.close(padsReplaced)
@@ -150,26 +150,22 @@ func (p *Pads) padGone(phone *padController, keep bool) {
 	p.list(screen)
 }
 
-// seat puts a controller in a place; a phone hears its place and what the
-// game asks of it there (all of it when it comes, its new place's layout when
-// it moves), and the screen its list unless more follows (tell).
+// seat puts a phone in a place: it hears its place and what the game asks of
+// it there (all of it when it comes, its new place's layout when it moves),
+// and the screen its list unless more follows (tell).
 func (p *Pads) seat(held *padController, screen *padScreen, place int, tell bool) {
 	from := held.place
 	screen.slots[place] = held
 	held.place = place
-	if held.box {
-		held.on = screen
-	} else {
-		p.told(held)
-		if from < 0 {
-			for _, message := range screen.controls.owed(place) {
-				held.link.text(message)
-			}
-		} else if from != place {
-			p.letGo(held, from)
-			if layout := screen.controls.moved(from, place); layout != nil {
-				held.link.text(layout)
-			}
+	p.told(held)
+	if from < 0 {
+		for _, message := range screen.controls.owed(place) {
+			held.link.text(message)
+		}
+	} else if from != place {
+		p.letGo(held, from)
+		if layout := screen.controls.moved(from, place); layout != nil {
+			held.link.text(layout)
 		}
 	}
 	if tell {
@@ -200,9 +196,7 @@ func (p *Pads) label(screen *padScreen, labels [padPlaces]*padLabel, tell bool) 
 			continue
 		}
 		changed = true
-		if !held.box {
-			p.told(held)
-		}
+		p.told(held)
 	}
 	if changed && tell {
 		p.list(screen)

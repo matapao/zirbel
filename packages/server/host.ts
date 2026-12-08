@@ -11,7 +11,7 @@ import { readPublicFront } from './public-url.ts';
 import { claimDirectory } from './service-lock.ts';
 
 // Headless host (`--host-only`): serves releases to players without the editor,
-// harnesses or MCP, so it stays small enough for a Raspberry Pi.
+// harnesses or MCP, so it stays small.
 const { values } = parseArgs({
   options: {
     'host-only': { type: 'boolean' },
@@ -19,7 +19,6 @@ const { values } = parseArgs({
     lan: { type: 'boolean' },
     'player-port': { type: 'string' },
     'player-host': { type: 'string' },
-    'pads-socket': { type: 'string' },
     'spaces-binary': { type: 'string' },
     'public-url': { type: 'string' },
     'client-address-header': { type: 'string' },
@@ -66,9 +65,6 @@ async function start() {
     const shared = Boolean(values.lan || hosted.player);
     const local = await players.openLocal(shared ? 0 : playerPort);
     if (shared) await players.startLan();
-    // Where the box's controller service brings its gamepads (pads-socket.ts).
-    const pads = values['pads-socket'] || process.env.ZIRBEL_PADS_SOCKET;
-    if (pads) await players.listenForPads(pads);
     for (const id of values.release ?? []) console.log(JSON.stringify(await players.start(id, shared)));
     console.log(
       JSON.stringify({

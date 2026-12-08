@@ -7,37 +7,36 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 )
 
 // The box's switches (--box), mirroring packages/server/box-settings.ts, in
 // the account folder (box/settings.json): whether harnesses run on the box,
-// whether agents elsewhere on the network may use its MCP server, whether its
-// first-run choice was made, whether someone asked for the Wi-Fi setup again,
-// whether the box makes its own Wi-Fi (box_network.go), the last two of which
-// the box's setup service reads from /api/box/status, and whether a TV
-// plugged into the box shows its lobby (tv), which the box's console service
-// reads there (AGENTS.md). The Go host has no harnesses: its box answers
+// whether agents elsewhere on the network may use its MCP server, and whether
+// its first-run choice was made. The Go host has no harnesses: its box answers
 // agents over MCP only.
 
 type boxSwitches struct {
-	Version        int  `json:"version"`
-	Harnesses      bool `json:"harnesses"`
-	ExternalMCP    bool `json:"externalMcp"`
-	Onboarded      bool `json:"onboarded"`
-	SetupRequested bool `json:"setupRequested"`
-	// OwnNetwork is off in settings written before the box could make its own Wi-Fi.
-	OwnNetwork bool `json:"ownNetwork"`
-	// TV is as on a new box in settings written before its TV console.
-	TV bool `json:"tv"`
+	Version     int  `json:"version"`
+	Harnesses   bool `json:"harnesses"`
+	ExternalMCP bool `json:"externalMcp"`
+	Onboarded   bool `json:"onboarded"`
+}
+
+// storedSwitches is box/settings.json as read: older settings also kept
+// switches for a Wi-Fi setup, a Wi-Fi of the box's own and a TV console,
+// which are read past.
+type storedSwitches struct {
+	boxSwitches
+	SetupRequested *bool `json:"setupRequested"`
+	OwnNetwork     *bool `json:"ownNetwork"`
+	TV             *bool `json:"tv"`
 }
 
 // boxCapabilities is what the box is, as Node's boxCapabilities reports it.
 type boxCapabilities struct {
 	Arch      string `json:"arch"`
 	MemoryMB  int    `json:"memoryMB"`
-	Model     string `json:"model,omitempty"`
 	Harnesses bool   `json:"harnesses"`
 }
 
@@ -56,17 +55,10 @@ func nodeArch(goarch string) string {
 	return goarch
 }
 
-// detectCapabilities reads the board's model where the device tree names it;
-// harnesses is false: the Go host runs none, whatever the system.
+// detectCapabilities reads the system's architecture and memory; harnesses is
+// false: the Go host runs none, whatever the system.
 func detectCapabilities() boxCapabilities {
-	model := ""
-	if data, err := os.ReadFile("/proc/device-tree/model"); err == nil {
-		model = strings.TrimSpace(strings.ReplaceAll(string(data), "\x00", ""))
-		if runes := []rune(model); len(runes) > 120 {
-			model = string(runes[:120])
-		}
-	}
-	return boxCapabilities{Arch: nodeArch(runtime.GOARCH), MemoryMB: memoryMB(), Model: model}
+	return boxCapabilities{Arch: nodeArch(runtime.GOARCH), MemoryMB: memoryMB()}
 }
 
 // harnessesUnavailable says in plain words why harnesses can't be turned on.
@@ -77,23 +69,11 @@ func harnessesUnavailable(capabilities boxCapabilities) string {
 	return "Claude Code and Codex aren’t made for this box’s " + capabilities.Arch + " system. Use your own agent over MCP instead."
 }
 
-// roomyMB is the memory under which, as in Node's box settings, the TV starts
-// off: its browser needs room beside the host (a 2 GB board reports a little
-// less).
-const roomyMB = 1536
-
-// tvByDefault: the TV starts on only on a 64-bit box with the memory for it.
-func tvByDefault(capabilities boxCapabilities) bool {
-	return capabilities.Arch == "arm64" && capabilities.MemoryMB >= roomyMB
-}
-
 // BoxSettings keeps the switches, read once and written on every change.
 type BoxSettings struct {
 	mu     sync.Mutex
 	file   string
 	cached *boxSwitches
-	// tv is the TV switch on a new box (tvByDefault).
-	tv bool
 }
 
 func NewBoxSettings(folder string) (*BoxSettings, error) {
@@ -118,21 +98,21 @@ func (s *BoxSettings) read() (boxSwitches, error) {
 	data, err := os.ReadFile(s.file)
 	if errors.Is(err, os.ErrNotExist) {
 		// Harnesses start off: there are none in this host.
-		defaults := boxSwitches{Version: 1, TV: s.tv}
+		defaults := boxSwitches{Version: 1}
 		s.cached = &defaults
 		return defaults, nil
 	}
 	if err != nil {
 		return boxSwitches{}, err
 	}
-	var switches boxSwitches
-	// Every key but ownNetwork and tv, which settings from before them lack; none null.
-	switches.TV = s.tv
+	var stored storedSwitches
+	// Every switch the box has, and none null.
 	if strictKeys(data, "version", "harnesses", "externalMcp", "onboarded", "setupRequested", "ownNetwork", "tv") != nil ||
-		json.Unmarshal(data, &switches) != nil || switches.Version != 1 || hasNull(data) ||
-		!allKeys(data, "version", "harnesses", "externalMcp", "onboarded", "setupRequested") {
+		json.Unmarshal(data, &stored) != nil || stored.Version != 1 || hasNull(data) ||
+		!allKeys(data, "version", "harnesses", "externalMcp", "onboarded") {
 		return boxSwitches{}, errSettingsUnreadable
 	}
+	switches := stored.boxSwitches
 	s.cached = &switches
 	return switches, nil
 }

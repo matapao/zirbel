@@ -20,7 +20,6 @@ import { openGame } from './library-cards.ts';
 import { openChatSettings } from './chat-settings.ts';
 import { openHarnesses } from './chat.ts';
 import { openBoxSettings } from './box.ts';
-import { boxSetupDialog } from './box-setup.ts';
 import { lobbyDialog } from './lobby-address.ts';
 import { inviteEditorsDialog, ownAgentDialog } from './editors.ts';
 
@@ -95,7 +94,7 @@ function moreMenu(): MenuItem[] {
   if (editorOf()) return items;
   if (ws.health.chat) items.push({ label: 'Harnesses', run: () => attempt(openHarnesses) });
   if (ws.health.box) items.push({ label: 'Box settings…', run: () => attempt(openBoxSettings) });
-  items.push({ label: 'Set up a Zirbel box…', run: boxSetupDialog }, { label: 'Settings', run: openChatSettings });
+  items.push({ label: 'Settings', run: openChatSettings });
   return items;
 }
 

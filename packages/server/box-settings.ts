@@ -1,9 +1,7 @@
 // The box's switches (box mode, --box), in the account folder (box/settings.json): whether harnesses run on the box,
-// whether agents elsewhere on the network may use its MCP server, whether its first-run choice was made, whether
-// someone asked for the Wi-Fi setup again, whether the box makes its own Wi-Fi (box-network.ts), the last two of
-// which the box's setup service reads from /api/box/status, and whether a TV plugged into the box shows its lobby (tv),
-// which the box's console service reads there (AGENTS.md). What is off does not run: the harnesses are built only
-// while they are on (BoxHarnesses), and /mcp answers the network only while external MCP access is on.
+// whether agents elsewhere on the network may use its MCP server, and whether its first-run choice was made. What is
+// off does not run: the harnesses are built only while they are on (BoxHarnesses), and /mcp answers the network only
+// while external MCP access is on.
 import { readFileSync } from 'node:fs';
 import { totalmem } from 'node:os';
 import { join } from 'node:path';
@@ -18,39 +16,28 @@ const settings = z.strictObject({
   harnesses: z.boolean(),
   externalMcp: z.boolean(),
   onboarded: z.boolean(),
-  setupRequested: z.boolean(),
-  // Settings written before the box could make its own Wi-Fi have none: it is off.
-  ownNetwork: z.boolean().default(false),
-  // Nor, before its TV console, a tv switch: it is as on a new box.
+  // Older settings also kept switches for a Wi-Fi setup, a Wi-Fi of the box's own and a TV console, which are read past.
+  setupRequested: z.boolean().optional(),
+  ownNetwork: z.boolean().optional(),
   tv: z.boolean().optional(),
 });
-export type BoxSwitches = Required<z.infer<typeof settings>>;
+export type BoxSwitches = Pick<z.infer<typeof settings>, 'version' | 'harnesses' | 'externalMcp' | 'onboarded'>;
 /** What a paired device or the box itself may change. */
 export const settingsChange = z.strictObject({
   harnesses: z.boolean().optional(),
   externalMcp: z.boolean().optional(),
   onboarded: z.boolean().optional(),
-  ownNetwork: z.boolean().optional(),
-  tv: z.boolean().optional(),
 });
 
 /** What the box is, as it starts: harnesses runs only where Claude Code and Codex are made for the system, 64-bit ARM
- *  or x86 (a 32-bit Pi has neither). */
-export type Capabilities = { arch: string; memoryMB: number; model?: string; harnesses: boolean };
-/** Under this much memory (a 2 GB board reports a little less), harnesses start off: a turn may run the box out of it.
- *  So does the TV, whose browser needs room beside the editor; and it starts on only on a 64-bit box (AGENTS.md). */
+ *  or x86 (a 32-bit board has neither). */
+export type Capabilities = { arch: string; memoryMB: number; harnesses: boolean };
+/** Under this much memory (a 2 GB board reports a little less), harnesses start off: a turn may run the box out of it. */
 const ROOMY_MB = 1536;
-const tvByDefault = (capabilities: Capabilities) => capabilities.arch === 'arm64' && capabilities.memoryMB >= ROOMY_MB;
 
 export function boxCapabilities(): Capabilities {
-  let model: string | undefined;
-  try {
-    model = readFileSync('/proc/device-tree/model', 'utf8').replace(/\0/g, '').trim().slice(0, 120) || undefined;
-  } catch {
-    /* Not a single-board computer, or not Linux. */
-  }
   const harnesses = ['linux', 'darwin', 'win32'].includes(process.platform) && ['arm64', 'x64'].includes(process.arch);
-  return { arch: process.arch, memoryMB: Math.round(totalmem() / 1048576), ...(model ? { model } : {}), harnesses };
+  return { arch: process.arch, memoryMB: Math.round(totalmem() / 1048576), harnesses };
 }
 
 /** Why harnesses can't be turned on here, in plain words, or nothing when they can. */
@@ -75,9 +62,6 @@ export class BoxSettings {
       harnesses: capabilities.harnesses && capabilities.memoryMB >= ROOMY_MB,
       externalMcp: false,
       onboarded: false,
-      setupRequested: false,
-      ownNetwork: false,
-      tv: tvByDefault(capabilities),
     };
   }
 
@@ -96,17 +80,25 @@ export class BoxSettings {
     } catch {
       throw new ZirbelError(500, 'The box settings could not be read.');
     }
-    return (this.cached = { ...read, tv: read.tv ?? this.defaults.tv });
+    return (this.cached = switches(read));
   }
 
   /** A switch the change leaves out, or gives as undefined, keeps its value. */
   update(change: { [Name in keyof Omit<BoxSwitches, 'version'>]?: BoxSwitches[Name] | undefined }) {
     const given = Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined));
-    const next = settings.parse({ ...this.read(), ...given });
+    const next = switches(settings.parse({ ...this.read(), ...given }));
     atomicWrite(this.file, JSON.stringify(next));
-    return (this.cached = { ...next, tv: next.tv ?? this.defaults.tv });
+    return (this.cached = next);
   }
 }
+
+/** The switches the box has, without any an older file kept. */
+const switches = ({ version, harnesses, externalMcp, onboarded }: z.infer<typeof settings>): BoxSwitches => ({
+  version,
+  harnesses,
+  externalMcp,
+  onboarded,
+});
 
 const OFF = 'Harnesses are off on this box. Turn them on in Box settings.';
 

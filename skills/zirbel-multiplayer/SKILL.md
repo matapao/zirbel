@@ -209,11 +209,11 @@ A game runs in a sandboxed frame with its own opaque origin and a strict content
 
 ## 11. Controllers: phones, gamepads and the keyboard
 
-Every screen that shows a game (a laptop, a TV's browser, the box's own TV) takes controllers: gamepads on that device, phones that open the screen's pad page (`/pad/<code>`, from the QR code in the player's **Controllers** panel), and gamepads on the box. **The game reads them all through the standard Gamepad API**, `navigator.getGamepads()` and `gamepadconnected`/`gamepaddisconnected`, so a game's gamepad code reaches phones and box gamepads unchanged, and the game imports nothing for it.
+Every screen that shows a game (a laptop, a TV's browser) takes controllers: gamepads on that device, and phones that open the screen's pad page (`/pad/<code>`, from the QR code in the player's **Controllers** panel). **The game reads them all through the standard Gamepad API**, `navigator.getGamepads()` and `gamepadconnected`/`gamepaddisconnected`, so a game's gamepad code reaches phones unchanged, and the game imports nothing for it.
 
 - Each controller holds a **place**, P1 to P8, and its gamepad `index` is its place (0 to 7), with `null` at empty places: "gamepad i is player i + 1" puts P1 on player 1, P2 on player 2. The screen shows each place, its controller and what it drives; people swap places there.
 - Several players on one screen (places with local players) are the game's own: one member of the space drives them all, as the net module has no members for them. Give each place its player in the game, and send their inputs as one member's.
-- Phones have the standard layout (`mapping: 'standard'`, 17 buttons, 4 axes: a left stick, a d-pad, A B X Y, LB RB LT RT, Select and Start). A phone's or box gamepad's `vibrationActuator.playEffect('dual-rumble', { duration, strongMagnitude, weakMagnitude })` rumbles it.
+- Phones have the standard layout (`mapping: 'standard'`, 17 buttons, 4 axes: a left stick, a d-pad, A B X Y, LB RB LT RT, Select and Start). A phone's `vibrationActuator.playEffect('dual-rumble', { duration, strongMagnitude, weakMagnitude })` rumbles it.
 - A gamepad press is no user gesture in every browser: unlock audio and fullscreen on a click, a tap or a key (a TV remote's OK arrives as Enter), never only on a gamepad's button.
 - **A game that reads only the keyboard** gets keys from its `zirbel.json`, written beside the game and never in it: `controls.keys` are P1's, and `controls.players` gives each place its own keys, and the name and colour the screen and that place's phone show:
 
@@ -226,7 +226,7 @@ Every screen that shows a game (a laptop, a TV's browser, the box's own TV) take
 
   Inputs are `a b x y lb rb lt rt select start ls rs up down left right home` (`up`/`down`/`left`/`right` are the d-pad and the left stick past half way); values are `KeyboardEvent.code`s. Each press is one `keydown` and each release one `keyup`, with the `key` and `keyCode` a keyboard gives, at the focused element. Up to 8 players; a name is at most 24 characters, a colour `#rrggbb`.
 - An adapter that knows what each place drives at run time names it with `zirbel.place(k, { name, color })` (`window.zirbel` is in every game's frame), which the screen and that place's phone show; a game itself never needs it.
-- **Show on TV** moves the game from a laptop to the box's TV: the TV takes the laptop's member in the space, its number and its player, and the laptop becomes its controller. The game sees nothing of it but its own screen going away and another coming back as the same member.
+- **Show on TV** moves the game from a laptop to the TV page on the computer Zirbel runs on: the TV takes the laptop's member in the space, its number and its player, and the laptop becomes its controller. The game sees nothing of it but its own screen going away and another coming back as the same member.
 
 ## 12. Test with two browsers, then a bad network
 
