@@ -171,16 +171,16 @@ export function serveFiles(config: FilesConfig, modules: Readonly<Record<string,
       },
       set(this: object, value: unknown) {
         const place = locate(value);
-        const own = shown.get(this) ?? {};
+        const given = shown.get(this) ?? {};
         if (!place) {
-          delete own[name];
+          delete given[name];
           set.call(this, value);
           return;
         }
-        own[name] = place.href;
-        shown.set(this, own);
+        given[name] = place.href;
+        shown.set(this, given);
         const still = () => shown.get(this)?.[name] === place.href;
-        const module = Object.prototype.hasOwnProperty.call(modules, place.key) ? modules[place.key] : undefined;
+        const module = own(modules, place.key);
         if (module !== undefined) {
           set.call(this, module);
           return;

@@ -219,8 +219,6 @@ test("this device's gamepads take seats as they are first pressed, through the d
       [2, 'pad-1', 'local'],
     ],
   );
-  pads.clear();
-  assert.deepEqual(pads.seats([]), []);
   assert.equal(padName('  (odd)'), 'Gamepad');
 });
 

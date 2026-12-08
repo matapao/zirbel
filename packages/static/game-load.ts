@@ -85,7 +85,7 @@ async function inlinedCss(url: string, source: string, known: (url: string) => b
     done.set(at, result);
     return result;
   };
-  return { css: rewrite(url, []) ?? source };
+  return rewrite(url, []) ?? source;
 }
 
 /** The frame's document for a game: key is its own, sdk the frame's SDK (game-sdk.js); net, the host's modules a net game
@@ -136,7 +136,7 @@ export async function loadGame(
       .map(async (url) => resources.set(url, dataUrl(typeOf(url), await place.read(url)))),
     ...references.stylesheets
       .filter(known)
-      .map(async (url) => stylesheets.set(url, (await inlinedCss(url, text(await place.read(url)), known, place)).css)),
+      .map(async (url) => stylesheets.set(url, await inlinedCss(url, text(await place.read(url)), known, place))),
   ]);
   const cssSources = {
     resource: (url: string) => resources.get(url),
@@ -170,7 +170,7 @@ export async function fileAnswer(game: CatalogGame, place: Place, kind: unknown,
   if (kind === 'game' ? !known(url) : kind !== 'runtime' || !isRuntime(place, url)) throw new Error('No such file.');
   const bytes = await place.read(url);
   if (kind === 'game' && path.endsWith('.css')) {
-    const { css } = await inlinedCss(url, text(bytes), known, place);
+    const css = await inlinedCss(url, text(bytes), known, place);
     return { bytes: new TextEncoder().encode(css), type: typeOf(path) };
   }
   return { bytes, type: typeOf(path) };

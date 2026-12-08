@@ -62,9 +62,5 @@ export function ownPads(display: () => Pick<Display, 'local'> | undefined) {
       const own = [...known.values()].find((item) => item.local === seat.local);
       return own && { index: own.index, id: own.id };
     },
-    /** Lets every seat go, as the page closes its session. */
-    clear() {
-      for (const own of known.values()) drop(own);
-    },
   };
 }
