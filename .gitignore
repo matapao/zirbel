@@ -22,9 +22,6 @@ host/webfiles/web/*
 !host/webfiles/web/.gitkeep
 
 
-# The box's report, copied off a card: never part of the repository.
-zirbel-report.txt
-
 # Coding agents' own files: never part of the repository.
 .claude/
 .codex/

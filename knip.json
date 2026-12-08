@@ -11,7 +11,7 @@
       "ignore": ["deps/**", "test/games/**"],
       "project": ["packages/**/*.ts", "scripts/**/*.mjs", "test/**/*.{ts,mjs}"],
       "ignoreDependencies": ["@openai/codex-sdk"],
-      "ignoreBinaries": ["go", "ruff", "rundll32.exe", "xdg-open"]
+      "ignoreBinaries": ["go", "rundll32.exe", "xdg-open"]
     }
   }
 }

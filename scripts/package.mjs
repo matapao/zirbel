@@ -1,5 +1,5 @@
 // Zirbel as a package that a host running apps installs by its manifest: skalet.json beside the staged build in dist/
-// (the repository's dist/, the packages its server loads at runtime and the spaces kernel's binary, as a box's image
+// (the repository's dist/, the packages its server loads at runtime and the spaces kernel's binary, as stage-editor.mjs
 // stages them), under package/ in a .tgz, as npm pack lays one out. Regular files and folders only, checked against the
 // host's limits before anything is written. Build first (pnpm build).
 //   node scripts/package.mjs [--out DIR] [--target os/arch]
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { stageEditor } from '../pi/image/stage-editor.mjs';
+import { stageEditor } from './stage-editor.mjs';
 import { check, checkTarball } from './package-check.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '..');
