@@ -53,7 +53,8 @@ type options struct {
 	enableMCP, box      bool
 	port, playerPort    int
 	imports, releaseIDs list
-	hosted              *appHost // what a host that runs apps gives; empty on Zirbel's own
+	hosted              *appHost    // what a host that runs apps gives; empty on Zirbel's own
+	public              publicFront // the proxy that ends TLS for the LAN listener at a public https origin (public_url.go)
 }
 
 func parseOptions() (*options, error) {
@@ -70,6 +71,8 @@ func parseOptions() (*options, error) {
 	playerHost := flags.String("player-host", "", "host name for LAN links (or ZIRBEL_LAN_HOST)")
 	padsSocket := flags.String("pads-socket", "", "local socket for the box's controller service (or ZIRBEL_PADS_SOCKET)")
 	flags.StringVar(&o.spaces, "spaces-binary", os.Getenv("ZIRBEL_SPACES_BINARY"), "the spaces kernel's binary (or ZIRBEL_SPACES_BINARY)")
+	publicURL := flags.String("public-url", "", "with --host-only --lan: the https origin a proxy that ends TLS serves the players at (or ZIRBEL_PUBLIC_URL)")
+	addressHeader := flags.String("client-address-header", "", "with --public-url: the header the proxy names a request's address in (or ZIRBEL_CLIENT_ADDRESS_HEADER)")
 	flags.Var(&o.imports, "import", "import a release file (repeatable)")
 	flags.Var(&o.releaseIDs, "release", "open a room for a release ID (repeatable)")
 	if err := flags.Parse(os.Args[1:]); err != nil {
@@ -103,6 +106,19 @@ func parseOptions() (*options, error) {
 	o.padsSocket = firstOf(*padsSocket, os.Getenv("ZIRBEL_PADS_SOCKET"))
 	if o.lanHost != "" && !hostPattern.MatchString(o.lanHost) {
 		return nil, errors.New("the player host must be an IPv4 address or hostname")
+	}
+	// Behind a proxy that ends TLS for the LAN listener at a public https origin (public_url.go); the editor has none.
+	if (*publicURL != "" || *addressHeader != "") && !o.hostOnly {
+		return nil, errors.New("--public-url is for --host-only")
+	}
+	if o.hostOnly {
+		if o.public, err = readPublicFront(firstOf(*publicURL, os.Getenv("ZIRBEL_PUBLIC_URL")),
+			firstOf(*addressHeader, os.Getenv("ZIRBEL_CLIENT_ADDRESS_HEADER"))); err != nil {
+			return nil, err
+		}
+		if o.public.origin != "" && !o.lan {
+			return nil, errors.New("the public URL is the LAN player listener's: start the host with --lan")
+		}
 	}
 	o.enableMCP = o.enableMCP && !o.hostOnly
 	o.box = o.box && !o.hostOnly

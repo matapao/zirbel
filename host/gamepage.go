@@ -104,7 +104,7 @@ func netOrigins(base string) (origin, socket string) {
 
 // serveGame serves the game document, or the built game's file at file.
 func (l *Listener) serveGame(w http.ResponseWriter, r *http.Request, room *Room, file string) error {
-	origin := "http://" + r.Host
+	origin := requestOrigin(r)
 	value, _ := room.gamePages.LoadOrStore(origin, &gamePageEntry{})
 	entry, ok := value.(*gamePageEntry)
 	if !ok {

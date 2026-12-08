@@ -33,6 +33,8 @@ type Players struct {
 	// proxy token its front passes requests on with (app_host.go).
 	hosted *hostedListener
 	front  string
+	// public: the proxy that ends TLS for the LAN listener at a public https origin, where its links are (public_url.go).
+	public publicFront
 
 	mu  sync.Mutex // editor requests may start the LAN listener at the same time
 	lan *Listener
@@ -48,7 +50,7 @@ func (p *Players) StartLAN(ctx context.Context) (*Listener, error) {
 			extra = append(extra, p.lanHost)
 		}
 		config, bind, port := listenerConfig{lan: true, extraHosts: extra, lobby: p.lobby, pads: p.pads, spaces: p.spaces,
-			front: p.front}, "0.0.0.0", p.lanPort
+			front: p.front, public: p.public}, "0.0.0.0", p.lanPort
 		if box := p.box; box != nil {
 			config.box = &playerReach{hosts: func() []string { return append(box.hosts(), extra...) }, network: box.network,
 				editorOrigins: func(string) []string { return nil }}
@@ -85,13 +87,17 @@ func (p *Players) Describe(ctx context.Context, room *Room, host string) (any, e
 	if linked == "" {
 		linked = host
 	}
+	link := roomLink("http://"+linked+port, room)
+	if room.Access == "lan" && p.public.origin != "" {
+		address, link = strings.TrimPrefix(p.public.origin, "https://"), roomLink(p.public.origin, room)
+	}
 	return struct {
 		summary
 		LAN       bool    `json:"lan"`
 		Link      string  `json:"link"`
 		LocalLink string  `json:"localLink"`
 		QR        *string `json:"qr"`
-	}{room.Summary(), address != "", roomLink("http://"+linked+port, room), roomLink("http://"+host+port, room), nil}, nil
+	}{room.Summary(), address != "", link, roomLink("http://"+host+port, room), nil}, nil
 }
 
 // LobbyLink mirrors Players.lobbyLink in packages/server/hosting.ts: the
@@ -103,6 +109,10 @@ func (p *Players) LobbyLink(host string) *string {
 	port := p.LANPort()
 	if port == 0 {
 		return nil
+	}
+	if p.public.origin != "" {
+		link := p.public.origin + "/"
+		return &link
 	}
 	address := p.reachableAddress(host)
 	if address == "" {

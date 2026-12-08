@@ -13,6 +13,7 @@ import { lanAddresses, roomLink } from './http.ts';
 import type { LobbyContext } from './lobby-routes.ts';
 import { padsService } from './pads-socket.ts';
 import { playerListener, type PlayerReach } from './player-listener.ts';
+import type { PublicFront } from './public-url.ts';
 import { lobbyFiles, threeAddons, type Addons } from './runtime-files.ts';
 import { Spaces, spacesBinary } from './spaces.ts';
 
@@ -84,13 +85,15 @@ const sharedAddress = (host: string) => !loopbackName(host) && isIP(host.replace
 type BoxPlayers = { reach: PlayerReach; pair: (host: string) => string; edit: (host: string) => string };
 /** hosted: under a host that runs apps, its player listener (on loopback, from start-up, people reaching it through its
  *  front at its URL), the proxy token its fronts pass requests on with, the owner's front, which serves the spaces
- *  kernel's modules, and its spaces kernel (app-host.ts). */
+ *  kernel's modules, and its spaces kernel (app-host.ts). publicFront: the proxy that ends TLS for the LAN listener at a
+ *  public https origin, where its links are (public-url.ts). */
 type HostingOptions = {
   playerPort: number;
   lanHost?: string | undefined;
   qr?: (link: string) => Promise<string>;
   box?: BoxPlayers | undefined;
   spacesBinary?: string | undefined;
+  publicFront?: PublicFront | undefined;
   hosted?: {
     player?: HostedListener | undefined;
     token?: string | undefined;
@@ -206,6 +209,7 @@ export class Players {
         pads: this.pads,
         spaces: () => this.spaces.target,
         front: hosted?.token,
+        public: this.options.publicFront,
       });
     const opening = () => {
       if (hosted?.player) return open(hosted.player.host);
@@ -225,9 +229,10 @@ export class Players {
     const shared = room.access === 'lan';
     const active = shared ? this.lan : this.local;
     if (!active) throw new ZirbelError(409, 'The player service is unavailable.');
-    const address = shared ? this.sharedHost() : undefined;
+    const publicUrl = this.options.publicFront?.url;
+    const address = shared ? (publicUrl?.host ?? this.sharedHost()) : undefined;
     const port = shared ? this.linkPort(active.port) : active.port;
-    const link = roomLink('http://' + (address ?? host) + ':' + port, room);
+    const link = roomLink(shared && publicUrl ? publicUrl.origin : 'http://' + (address ?? host) + ':' + port, room);
     return {
       ...room.summary(),
       lan: Boolean(address),
@@ -242,11 +247,12 @@ export class Players {
     return this.options.hosted?.player?.urlPort ?? port;
   }
 
-  /** The lobby's address for other devices on the network, on the LAN listener: by host, the name a box was reached
-   *  by, where others can use it, and otherwise by the address a shared room's link has. None while no LAN listener
-   *  runs, or while it has no address. */
+  /** The lobby's address for other devices on the network, on the LAN listener: its public URL when it has one; by
+   *  host, the name a box was reached by, where others can use it; and otherwise by the address a shared room's link
+   *  has. None while no LAN listener runs, or while it has no address. */
   lobbyLink(host?: string) {
     if (!this.lan) return null;
+    if (this.options.publicFront) return this.options.publicFront.url.origin + '/';
     const address = this.sharedHost(host);
     return address ? 'http://' + address + ':' + this.linkPort(this.lan.port) + '/' : null;
   }

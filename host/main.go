@@ -256,7 +256,7 @@ func run() error {
 		return err
 	}
 	players = &Players{rooms: rooms, runtime: runtimeFiles, local: local, lanHost: o.lanHost, lanPort: o.playerPort, lobby: lobby, pads: pads,
-		spaces: spaces, hosted: o.hosted.player, front: o.hosted.token}
+		spaces: spaces, hosted: o.hosted.player, front: o.hosted.token, public: o.public}
 	lobby.link = players.LobbyLink
 	if box != nil {
 		// A box's lobby is on its LAN player port from the start: its door

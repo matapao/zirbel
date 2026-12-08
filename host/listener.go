@@ -40,6 +40,8 @@ type listenerConfig struct {
 	// front, under a host that runs apps: the proxy token of the requests its
 	// front passes on, which are taken as the browser sent them (app_host.go).
 	front string
+	// public: the proxy that ends TLS for this listener at a public https origin (public_url.go).
+	public publicFront
 }
 
 // playerReach mirrors PlayerReach in packages/server/player-listener.ts.
@@ -133,10 +135,17 @@ func (l *Listener) serve(w http.ResponseWriter, r *http.Request) error {
 	if !l.localNetwork(r) {
 		return fail(http.StatusForbidden, "LAN access requires a local network address.")
 	}
-	if err := checkHost(r, l.port, l.hosts()); err != nil {
-		return err
+	if l.config.public.names(r) {
+		if !strings.HasPrefix(r.RequestURI, "/") || strings.HasPrefix(r.RequestURI, "//") {
+			return fail(http.StatusBadRequest, "Invalid request URL.")
+		}
+		r = asPublic(r, l.config.public)
+	} else {
+		if err := checkHost(r, l.port, l.hosts()); err != nil {
+			return err
+		}
+		r = asBrowserSent(r, l.config.front)
 	}
-	r = asBrowserSent(r, l.config.front)
 	pathname := r.URL.EscapedPath()
 	// The spaces kernel's: the modules pages and games import, its routes and its socket.
 	if isSpacesPath(pathname) {

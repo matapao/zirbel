@@ -24,6 +24,7 @@ import {
   typeFor,
 } from './http.ts';
 import { asSent } from './app-host.ts';
+import { asPublic, type PublicFront } from './public-url.ts';
 import { lobbyRequest, type LobbyContext } from './lobby-routes.ts';
 import { padsSockets } from './pads-socket.ts';
 import { acceptsGzip, prepareRuntime, sendImmutable, type Addons } from './runtime-files.ts';
@@ -77,7 +78,7 @@ export type PlayerReach = { hosts: () => string[]; network: (address: string) =>
 
 /** spaces: where /.skalet/* goes, the spaces kernel's address while Zirbel runs one (spaces-proxy.ts). front: under a
  *  host that runs apps, the proxy token of the requests its front passes on, which are taken as the browser sent them
- *  (app-host.ts). */
+ *  (app-host.ts). public: the proxy that ends TLS for this listener at a public https origin (public-url.ts). */
 export async function playerListener(
   rooms: Rooms,
   runtime: ReadonlyMap<string, Buffer>,
@@ -93,6 +94,7 @@ export async function playerListener(
     pads: Pads;
     spaces: SpacesTarget;
     front?: string | undefined;
+    public?: PublicFront | undefined;
   },
 ) {
   let port: number;
@@ -121,7 +123,7 @@ export async function playerListener(
     secure(response);
     try {
       if (!isLocalNetwork(request)) throw new ZirbelError(403, 'LAN access requires a local network address.');
-      const url = asSent(request, requestUrl(request, port, hosts()), config.front);
+      const url = asPublic(request, config.public) ?? asSent(request, requestUrl(request, port, hosts()), config.front);
       const [, route, roomId, ...parts] = url.pathname.split('/');
       if (request.method === 'GET' && url.pathname === '/health') {
         reply(response, { status: 'ok', role: 'player' });
@@ -229,7 +231,7 @@ export async function playerListener(
   player.on('upgrade', (request, stream, head) => {
     try {
       if (!isLocalNetwork(request)) throw new ZirbelError(403, 'LAN access requires a local network address.');
-      const url = asSent(request, requestUrl(request, port, hosts()), config.front);
+      const url = asPublic(request, config.public) ?? asSent(request, requestUrl(request, port, hosts()), config.front);
       if (url.pathname === '/.skalet/spaces') {
         proxySpacesUpgrade(config.spaces, 'player', request, stream, head);
         return;

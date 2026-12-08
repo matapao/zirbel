@@ -7,6 +7,7 @@ import { Rooms } from '../core/rooms.ts';
 import { appHost } from './app-host.ts';
 import { importReleases, Players, readLanHost, readPort, stopOnSignal } from './hosting.ts';
 import { exitWithParent } from './parent.ts';
+import { readPublicFront } from './public-url.ts';
 import { claimDirectory } from './service-lock.ts';
 
 // Headless host (`--host-only`): serves releases to players without the editor,
@@ -20,6 +21,8 @@ const { values } = parseArgs({
     'player-host': { type: 'string' },
     'pads-socket': { type: 'string' },
     'spaces-binary': { type: 'string' },
+    'public-url': { type: 'string' },
+    'client-address-header': { type: 'string' },
     release: { type: 'string', multiple: true },
     import: { type: 'string', multiple: true },
   },
@@ -32,12 +35,20 @@ async function start() {
   const root = resolve(values.data ?? hosted.data);
   const playerPort = readPort(values['player-port'] ?? process.env.ZIRBEL_PLAYER_PORT ?? '4174');
   const lanHost = readLanHost(values['player-host'] ?? process.env.ZIRBEL_LAN_HOST);
+  // Behind a proxy that ends TLS for the LAN listener at a public https origin (public-url.ts).
+  const publicFront = readPublicFront(
+    values['public-url'] || process.env.ZIRBEL_PUBLIC_URL,
+    values['client-address-header'] || process.env.ZIRBEL_CLIENT_ADDRESS_HEADER,
+  );
+  if (publicFront && !values.lan)
+    throw new Error('The public URL is the LAN player listener’s: start the host with --lan.');
   const boot = newId();
   const releases = new Releases(new Projects(root), fileURLToPath(new URL('./web/', import.meta.url)));
   const players = new Players(new Rooms(), releases, {
     playerPort,
     lanHost,
     spacesBinary: values['spaces-binary'] || process.env.ZIRBEL_SPACES_BINARY || undefined,
+    publicFront,
     hosted: { player: hosted.player, token: hosted.token, spaces: hosted.spaces },
   });
   const claim = claimDirectory(root, { pid: process.pid, port: 0, boot, editor: false });

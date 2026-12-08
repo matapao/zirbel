@@ -123,3 +123,6 @@ export function asSent(request: IncomingMessage, url: URL, token: string | undef
 
 /** The address a request came from: the browser's, for one a front passed on, else its connection's. */
 export const clientAddress = (request: IncomingMessage) => browsers.get(request) ?? request.socket.remoteAddress ?? '';
+
+/** Takes address as the one a request came from, as the proxy in front of a public URL says (public-url.ts). */
+export const cameFrom = (request: IncomingMessage, address: string) => void browsers.set(request, address);

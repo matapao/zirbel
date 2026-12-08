@@ -127,7 +127,7 @@ func (l *Listener) startSession(w http.ResponseWriter, r *http.Request) error {
 	reply(w, http.StatusCreated, struct {
 		Code *string `json:"code"`
 		Link string  `json:"link"`
-	}{code, seatLink("http://"+r.Host, room, ticket)})
+	}{code, seatLink(requestOrigin(r), room, ticket)})
 	return nil
 }
 
@@ -140,7 +140,7 @@ func (l *Listener) joinSession(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	reply(w, http.StatusOK, map[string]string{"link": seatLink("http://"+r.Host, room, ticket)})
+	reply(w, http.StatusOK, map[string]string{"link": seatLink(requestOrigin(r), room, ticket)})
 	return nil
 }
 
