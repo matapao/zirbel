@@ -328,6 +328,9 @@
 .cart-back {
   position: absolute;
   z-index: 5;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   top: 0;
   left: calc(100% + var(--cart-gap) * 0.5);
   width: max(17rem, calc(var(--cart-w) * 2 + var(--cart-gap)));

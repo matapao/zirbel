@@ -56,6 +56,16 @@ test('the library, the pairing and the places, and a game played with a phone an
   await page.keyboard.press('ArrowUp');
   assert.equal(await focused(page), 'game:controller-check');
   assert.equal(await back.isHidden(), true);
+  // A back taller than the room under its card's top (Drifting's credits) moves up, or scrolls in itself, on the page.
+  await page.getByRole('button', { name: 'About Drifting' }).click();
+  const tall = await page.getByRole('group', { name: 'About Drifting' }).evaluate(async (node) => {
+    await Promise.all(node.getAnimations().map((animation) => animation.finished));
+    const { top, bottom } = node.getBoundingClientRect();
+    return { top, bottom };
+  });
+  assert.ok(tall.top >= 0 && tall.bottom <= 720, JSON.stringify(tall));
+  await page.keyboard.press('Escape');
+  await page.locator('[data-key="game:controller-check"]').focus();
   assert.deepEqual((await calls(page, 'layout')).at(-1)?.[1]?.title, 'Zirbel', 'the phones show a remote');
 
   // A phone takes P1; its d-pad moves the focus, and its A chooses.

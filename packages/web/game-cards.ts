@@ -40,6 +40,8 @@ export type CardOptions<T extends CardGame> = {
 /** Most cards in a row: more make rows as even as they can be. */
 const MOST_IN_A_ROW = 6;
 const LONG_PRESS_MS = 500;
+/** The room a card's back keeps from the page's (or its dialog's) top and bottom, in pixels. */
+const EDGE = 12;
 const STAGE_NAMES: Record<Stage, string> = { alpha: 'Alpha', beta: 'Beta', released: '' };
 let cards = 0;
 /** The back that is open, which another opening, a press elsewhere or Escape closes. */
@@ -205,6 +207,14 @@ function cardOf<T extends CardGame>(game: T, options: CardOptions<T>, index: num
     const left = at.left - wide >= start;
     back.classList.toggle('to-left', !right && (left || at.left + at.width / 2 > (start + end) / 2));
     back.classList.toggle('under', !right && !left);
+    // Beside the card, a back taller than the room under the card's top moves up as far as the page lets it (a TV's
+    // remote can't scroll the page), and scrolls in itself where it still doesn't fit.
+    back.style.top = back.style.maxHeight = '';
+    if (!right && !left) return;
+    const [top, bottom] = [(frame?.top ?? 0) + EDGE, (frame?.bottom ?? document.documentElement.clientHeight) - EDGE];
+    const up = Math.max(0, Math.min(at.top + back.offsetHeight - bottom, at.top - top));
+    if (up > 0) back.style.top = -up + 'px';
+    if (at.top - up + back.offsetHeight > bottom) back.style.maxHeight = Math.max(bottom - at.top + up, 160) + 'px';
   };
   flip.addEventListener('click', () => turn(back.hidden !== false));
   // Focus moving anywhere but to the flip or the back (the card's own play button too) turns the card again.
