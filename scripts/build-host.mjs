@@ -24,12 +24,14 @@ for (const file of runtime) cpSync('dist/web/' + file, web + '/' + file);
 cpSync('dist/web/skalet.json', web + '/skalet.json');
 // The guides the editor's MCP server gives agents, served as resources (mcp.go).
 cpSync('dist/web/mcp-guides', web + '/mcp-guides', { recursive: true });
-// The lobby's page and files, which every player listener serves at / and beside it, the TV page's at /tv and the pad
-// page's at /pad: the host's own too.
+// The lobby's page and files, which every player listener serves at / and beside it (the library's look and the
+// wordmark's font too), the TV page's at /tv and the pad page's at /pad: the host's own too.
 for (const file of [
   'lobby.html',
   'lobby.js',
   'lobby.css',
+  'library.css',
+  'zirbel-address.woff2',
   'tv.html',
   'tv.js',
   'tv.css',
@@ -41,7 +43,7 @@ for (const file of [
   cpSync('dist/web/' + file, web + '/' + file);
 for (const file of readdirSync('dist/web/chunks')) cpSync('dist/web/chunks/' + file, web + '/chunks/' + file);
 // The editor UI, served by the Go host on its loopback editor port.
-for (const file of ['index.html', 'workspace.js', 'workspace.css', 'favicon.svg'])
+for (const file of ['index.html', 'workspace.js', 'workspace.css', 'favicon.svg', 'zirbel-address.woff2'])
   cpSync('dist/web/' + file, web + '/' + file);
 if (existsSync('dist/web/editor-chunks')) cpSync('dist/web/editor-chunks', web + '/editor-chunks', { recursive: true });
 // three.js's addons (dist/web/three/examples/jsm), each gzipped, which keeps them at about a quarter of their size

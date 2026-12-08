@@ -12,10 +12,10 @@ import (
 // the TV page at /tv and the API on every player listener, public on that
 // listener's network, and the owner's side in the editor API.
 
-// lobbyPolicy is the lobby page's: it runs its own script and style alone,
-// and talks only to its listener.
-const lobbyPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
-	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+// lobbyPolicy is the lobby page's: it runs its own script, style and font
+// alone, and talks only to its listener.
+const lobbyPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
+	"connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // tvPolicy is the TV page's: the lobby's, and the pads socket on this host
 // for the screen it is.
@@ -37,6 +37,11 @@ func seatLink(base string, room *Room, ticket string) string {
 // spaceRoute is /lobby/spaces/<id>: the room of a space, for a link the kernel
 // formed (/join#skalet.space=…), which the lobby page at /join goes on from.
 var spaceRoute = regexp.MustCompile(`^/lobby/spaces/([0-9a-f]{12})$`)
+
+// coverRoute is /lobby/covers/<release>: an offered game's cover picture,
+// which its card shows. A release never changes under its id, so it is kept
+// as long as a browser keeps anything.
+var coverRoute = regexp.MustCompile(`^/lobby/covers/([a-z0-9][a-z0-9_-]{0,79})$`)
 
 // padPolicy mirrors the pad page's in lobby-routes.ts: it also reaches the
 // pads socket on its own host, over plain ws: as the player page does.
@@ -88,6 +93,13 @@ func (l *Listener) serveLobby(w http.ResponseWriter, r *http.Request, pathname s
 		return true, l.startSession(w, r)
 	case post && pathname == "/lobby/join":
 		return true, l.joinSession(w, r)
+	case get && coverRoute.MatchString(pathname):
+		cover, kind, err := l.config.lobby.Cover(coverRoute.FindStringSubmatch(pathname)[1])
+		if err != nil {
+			return true, err
+		}
+		sendFile(w, r, kind, "private, max-age=31536000, immutable", cover)
+		return true, nil
 	case get && spaceRoute.MatchString(pathname):
 		room, err := l.rooms.SpaceRoom(spaceRoute.FindStringSubmatch(pathname)[1], l.access())
 		return true, send(w, http.StatusOK, map[string]string{"room": room}, err)

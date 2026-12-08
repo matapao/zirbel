@@ -20,7 +20,7 @@ test("a game is an entry in the history: Back leaves it, and nothing of Zirbel's
   const { served, browser } = await start(t);
   const errors = [];
   const page = await screen(browser, served.url + '/', errors);
-  await page.locator('#games .box').first().waitFor();
+  await page.locator('#games .cart-play').first().waitFor();
   const before = await page.evaluate(() => history.length);
   await page.locator('[data-key="game:controller-check"]').click();
   await page.waitForURL(/\?game=controller-check$/);
@@ -77,7 +77,7 @@ test("a game is an entry in the history: Back leaves it, and nothing of Zirbel's
 test('a game for several on one screen: the picker, then 2 and 4 panes, a QR code in each one nobody holds', async (t) => {
   const { served, browser } = await start(t);
   const page = await screen(browser, served.url + '/');
-  await page.locator('#games .box').first().waitFor();
+  await page.locator('#games .cart-play').first().waitFor();
   await page.locator('[data-key="game:net-dots"]').click();
   await page.waitForURL(/\?game=net-dots$/);
   // How many play here: 1 to the game's 4, the most in focus, a miniature of each, the one in focus larger.

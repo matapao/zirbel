@@ -7,13 +7,13 @@
     <title>zirbel</title>
     <link rel="icon" href="favicon.svg" />
     <link rel="preload" href="zirbel-address.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="library.css" />
     <link rel="stylesheet" href="zirbel.css" />
-    <link rel="stylesheet" href="cover.css" />
     <link rel="stylesheet" href="phone-card.css" />
     <link rel="stylesheet" href="panes.css" />
     <script type="module" src="zirbel.js"></script>
   </head>
-  <body>
+  <body class="z-page">
     <main id="library-view" class="library">
       <h1 class="wordmark">zirbel</h1>
       <button id="full" class="full" type="button" data-nav data-key="full" aria-label="Full screen" hidden>
@@ -30,7 +30,7 @@
         </svg>
       </button>
       <section class="shelf" aria-label="Games">
-        <ul id="games" class="boxes"></ul>
+        <ul id="games" class="carts"></ul>
         <p id="no-games" class="empty" hidden>No games yet.</p>
       </section>
       <div id="pair" class="pair" hidden></div>

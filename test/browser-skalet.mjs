@@ -15,8 +15,8 @@ test('the library, the pairing and the places, and a game played with a phone an
   const { served, browser } = await start(t);
   const errors = [];
   const page = await screen(browser, served.url + '/', errors);
-  await page.locator('#games .box').first().waitFor();
-  const titles = await page.locator('#games .box').evaluateAll((boxes) => boxes.map((box) => box.ariaLabel));
+  await page.locator('#games .cart-play').first().waitFor();
+  const titles = await page.locator('#games .cart-play').evaluateAll((cards) => cards.map((card) => card.ariaLabel));
   assert.deepEqual(titles, [
     'Play Controller check',
     'Play Derby',
@@ -28,8 +28,11 @@ test('the library, the pairing and the places, and a game played with a phone an
     'Play Spinning cube',
   ]);
   // A cover's picture where the game has one, and a sunset in its hue where it has none.
-  await page.locator('[data-key="game:kattene-hopper"] img.keyart.on').waitFor();
-  assert.equal(await page.locator('[data-key="game:controller-check"] .gen').count(), 1);
+  await page.locator('[data-key="game:kattene-hopper"] img.cart-art.on').waitFor();
+  assert.equal(await page.locator('[data-key="game:controller-check"] .cart-gen').count(), 1);
+  // Who made a game, on its back, links to them where its zirbel.json gives a url.
+  const maker = page.getByRole('group', { name: 'About Drifting', includeHidden: true }).locator('.cart-made a');
+  assert.equal(await maker.getAttribute('href'), 'https://github.com/bestrand');
   assert.equal(await page.locator('#pair .phone-card-code').innerText(), 'K7Q2');
   await page.locator('#pair .phone-card-qr img.qr').waitFor();
   assert.match(await page.locator('#pair .phone-card').getAttribute('data-link'), /\/\.skalet\/controller#/);
@@ -43,6 +46,26 @@ test('the library, the pairing and the places, and a game played with a phone an
   assert.notEqual(await focused(page), 'game:controller-check');
   await page.keyboard.press('ArrowLeft');
   assert.equal(await focused(page), 'game:controller-check');
+  // Its flip is just under the card: OK turns the card to its back, and moving on turns it again.
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await focused(page), 'about:game:controller-check');
+  await page.keyboard.press('Enter');
+  const back = page.getByRole('group', { name: 'About Controller check' });
+  await back.waitFor();
+  assert.match(await back.innerText(), /1 player/);
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await focused(page), 'game:controller-check');
+  assert.equal(await back.isHidden(), true);
+  // A back taller than the room under its card's top (Drifting's credits) moves up, or scrolls in itself, on the page.
+  await page.getByRole('button', { name: 'About Drifting' }).click();
+  const tall = await page.getByRole('group', { name: 'About Drifting' }).evaluate(async (node) => {
+    await Promise.all(node.getAnimations().map((animation) => animation.finished));
+    const { top, bottom } = node.getBoundingClientRect();
+    return { top, bottom };
+  });
+  assert.ok(tall.top >= 0 && tall.bottom <= 720, JSON.stringify(tall));
+  await page.keyboard.press('Escape');
+  await page.locator('[data-key="game:controller-check"]').focus();
   assert.deepEqual((await calls(page, 'layout')).at(-1)?.[1]?.title, 'Zirbel', 'the phones show a remote');
 
   // A phone takes P1; its d-pad moves the focus, and its A chooses.
@@ -216,7 +239,7 @@ test("this device's gamepad: A held on after a game that can't start is no secon
     return route.fulfill({ status: 404, body: 'Not found' });
   });
   await page.goto(served.url + '/');
-  await page.locator('#games .box').first().waitFor();
+  await page.locator('#games .cart-play').first().waitFor();
   assert.equal(await focused(page), 'game:controller-check');
   await pad('standard', 0);
   await page.waitForFunction(() =>

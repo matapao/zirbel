@@ -9,13 +9,14 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import WebSocket from 'ws';
 import { hostsUnderTest, launch } from './helpers.ts';
+import { hueOf } from '../packages/sdk/looks.ts';
 import { fixtures, startEditor } from './lobby-fixture.ts';
 
 const hosts = hostsUnderTest();
 const CODE = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/;
 const PAGE_POLICY =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
-  "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
+  "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 type Answer = { status: number; body: unknown; headers: Headers };
 /** A request with the base's own origin unless headers say otherwise, its JSON body when it has one. */
@@ -266,8 +267,20 @@ for (const host of hosts) {
     );
     assert.deepEqual(empty.body, {
       games: [
-        { release: data.alone.id, title: 'Alone', players: { min: 1, max: 1 }, multiplayer: false },
-        { release: data.shared.id, title: 'Shared', players: { min: 1, max: 2 }, multiplayer: true },
+        {
+          release: data.alone.id,
+          title: 'Alone',
+          players: { min: 1, max: 1 },
+          multiplayer: false,
+          hue: hueOf(data.alone.game),
+        },
+        {
+          release: data.shared.id,
+          title: 'Shared',
+          players: { min: 1, max: 2 },
+          multiplayer: true,
+          hue: hueOf(data.shared.game),
+        },
       ],
       sessions: [],
       pair: null,

@@ -16,7 +16,7 @@ import {
 import { cloneDialog, updateFromSource } from './git.ts';
 import { menuButton, panelButton, type MenuItem } from './menu.ts';
 import { agentAccessDialog, assetDialog, historyDialog, sharingDialog } from './dialogs.ts';
-import { openGame } from './library.ts';
+import { openGame } from './library-cards.ts';
 import { openChatSettings } from './chat-settings.ts';
 import { openHarnesses } from './chat.ts';
 import { openBoxSettings } from './box.ts';

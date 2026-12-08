@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium, type Page } from 'playwright';
+import { importGameFolder } from '../packages/core/game-files.ts';
 import { Projects } from '../packages/core/projects.ts';
 import { Releases } from '../packages/core/releases.ts';
 import { launch, rights, tempDir } from './helpers.ts';
@@ -104,7 +105,7 @@ for (const host of hosts) {
     }
     await first.goto(player + '/?net=stats');
     await first.getByLabel('Your name').fill('Ada');
-    await first.getByRole('button', { name: 'Start session of Lobby game' }).click();
+    await first.getByRole('button', { name: 'Play Lobby game' }).click();
     await first.getByRole('heading', { name: 'Your session is ready' }).waitFor();
     const code = (await first.locator('#code').textContent()) ?? '';
     assert.match(code, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
@@ -176,6 +177,73 @@ for (const host of hosts) {
     await second.goBack();
     await second.waitForURL(player + '/?net=lag:20');
     await second.locator('#sessions li').filter({ hasText: 'Lobby game' }).waitFor();
+    assert.deepEqual(failures, []);
+  });
+}
+
+// The lobby's games are cartridges with their covers: one chosen plays on this device at once, without a name, as a
+// link goes, so the browser's Back comes back to the lobby; its flip turns it to what its zirbel.json says of it.
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+for (const host of hosts) {
+  test(host.name + " host: a game's card in the lobby shows its cover, and plays it on this device", async (t) => {
+    const root = tempDir(t, 'zirbel-host-cards-');
+    const projects = new Projects(join(root, 'source'));
+    const text = (value: string) => Buffer.from(value).toString('base64');
+    const project = importGameFolder(projects, {
+      title: 'Pictured',
+      files: {
+        'index.html': text('<!doctype html><p id="out">playing</p>'),
+        'zirbel.json': text(JSON.stringify({ stage: 'alpha', back: ['Hop from cloud to cloud.'], madeBy: 'Ada' })),
+        'cover.png': PIXEL,
+      },
+    });
+    const release = new Releases(projects, 'dist/web').package(project.id, 'main', rights, false);
+    const file = join(root, 'release.json');
+    writeFileSync(file, JSON.stringify(release));
+    mkdirSync(join(root, 'data'));
+    writeFileSync(
+      join(root, 'data', 'lobby.json'),
+      JSON.stringify({ version: 1, offered: [release.manifest.releaseId] }),
+    );
+    const player = await launch(
+      t,
+      host.command,
+      ['--host-only', '--player-port', '0', '--data', join(root, 'data'), '--import', file],
+      (line) => (typeof line.player === 'string' ? line.player : undefined),
+    ).ready;
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    const failures: string[] = [];
+    page.on('pageerror', (error) => failures.push(error.message));
+    page.on('console', (message) => {
+      if (/Content Security Policy|Refused to/.test(message.text())) failures.push(message.text());
+    });
+    await page.goto(player + '/');
+    const card = page.getByRole('button', { name: 'Play Pictured' });
+    await card.locator('img.cart-art.on').waitFor();
+    assert.equal(await card.locator('img.cart-art').getAttribute('src'), '/lobby/covers/' + release.manifest.releaseId);
+    assert.equal(await card.locator('.cart-stage').getAttribute('data-name'), 'Alpha');
+    await page.getByRole('button', { name: 'About Pictured' }).click();
+    const back = page.getByRole('group', { name: 'About Pictured' });
+    assert.match(await back.innerText(), /Hop from cloud to cloud\.[\s\S]*Made by Ada/);
+    assert.deepEqual(await accessibility(page), []);
+
+    await card.click();
+    await page.waitForURL(/\/join\/[^#]+#seat=/);
+    await page.frameLocator('iframe').locator('#out').filter({ hasText: 'playing' }).waitFor({ timeout: 15_000 });
+    await page.goBack();
+    await page.waitForURL(player + '/');
+    // Arrow keys (a remote's too) move between the cards and their flips.
+    await page.getByRole('button', { name: 'Play Pictured' }).waitFor();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await focused(), 'Play Pictured');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await focused(), 'About Pictured');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await focused(), 'Play Pictured');
     assert.deepEqual(failures, []);
   });
 }

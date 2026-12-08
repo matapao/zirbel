@@ -1,5 +1,6 @@
 // The editor API's project routes (/api/projects[/<id>/…]): the list, a game made, imported or removed, its title,
-// proposals and restores, notes, media and assets, export, releases, playtests, development rooms and MCP grants.
+// proposals and restores, notes, media and assets, its looks and cover in the library, export, releases, playtests,
+// development rooms and MCP grants.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { attachment, asset, distribution, id, PORTABLE_FILE_LIMIT } from '../sdk/contracts.ts';
@@ -7,6 +8,7 @@ import { assertCurrent, mediaMatches, newId, safeId, ZirbelError } from '../core
 import type { Releases } from '../core/releases.ts';
 import type { Rooms } from '../core/rooms.ts';
 import { importGameFolder } from '../core/game-files.ts';
+import { builtLooks, coverPicture, projectGame } from '../core/game-looks.ts';
 import type { Ident } from '../core/git.ts';
 import { body, bytes, reply } from './http.ts';
 import { projectChat, type ChatContext } from './chat-routes.ts';
@@ -170,6 +172,17 @@ export async function projectRoutes(
       ),
       201,
     );
+    return true;
+  }
+  // How the game looks in the editor's library: its main branch's zirbel.json and cover picture (core/game-looks.ts).
+  if ((action === 'looks' || action === 'cover') && !tail && method === 'GET') {
+    const { files, bytes: read } = projectGame(projects, projectId);
+    if (action === 'looks') reply(response, builtLooks(projectId, files, read));
+    else {
+      const cover = coverPicture(files, read);
+      if (!cover) throw new ZirbelError(404, 'That game has no cover.');
+      bytes(response, cover.bytes, cover.type);
+    }
     return true;
   }
   if (action === 'export' && method === 'GET') {

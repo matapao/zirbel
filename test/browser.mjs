@@ -191,14 +191,12 @@ test('chat creates and edits an original executable game with a live inspector',
   assert.equal(await offer.isDisabled(), true);
   await page.keyboard.press('Escape');
   await ui.choose('Library…');
-  await page
-    .locator('.library-project')
-    .filter({ hasText: 'Prism counter' })
-    .getByRole('button', { name: 'Remove…' })
-    .click();
+  // The game's card turns to its back, which removes it.
+  await page.getByRole('button', { name: 'About Prism counter', exact: true }).click();
+  await page.getByRole('group', { name: 'About Prism counter' }).getByRole('button', { name: 'Remove…' }).click();
   await page.getByRole('button', { name: 'Remove project', exact: true }).click();
   await page.getByRole('heading', { name: 'Game library' }).waitFor();
-  assert.equal(await page.locator('.library-project').count(), 0);
+  assert.equal(await page.locator('#dialog .cart').count(), 0);
   await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
   assert.equal((await page.request.get(editor + '/api/projects/' + projectId)).status(), 404);
   assert.equal(await ui.title(), 'New game');
@@ -344,7 +342,9 @@ test('new projects can start turns while another project is building', { timeout
   second.ready.resolve();
   await feed.getByText(second.reply).waitFor();
   await stop.waitFor({ state: 'hidden' });
-  await ui.choose(first.title);
+  // The Library's card opens a game to edit.
+  await ui.choose('Library…');
+  await page.getByRole('button', { name: 'Edit ' + first.title, exact: true }).click();
   await feed.getByText(first.reply).waitFor();
   assert.equal(await prompt.inputValue(), 'Unsent first-project draft');
   assert.equal(await stop.isVisible(), false);
@@ -375,5 +375,13 @@ test('a built game folder imports from the empty desk and opens as a project', {
     .frameLocator('iframe.authored-game')
     .locator('body[data-ready="yes"]')
     .waitFor();
+  // Its card in the Library plays it in a new window.
+  await controls(page).choose('Library…');
+  const [played] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.getByRole('button', { name: 'Play Lantern Run', exact: true }).click(),
+  ]);
+  await played.waitForURL(/\/join\//);
+  await played.close();
   assert.deepEqual(errors, []);
 });

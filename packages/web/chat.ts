@@ -12,6 +12,7 @@ import { openBoxSettings } from './box.ts';
 import { ownAgentDialog } from './editors.ts';
 import { renderSuggestions } from './chat-settings.ts';
 import { renderMessages, setupThread } from './thread.ts';
+import { renderProjectCards } from './library-cards.ts';
 import { setThreadOpen } from './desk.ts';
 import { runTurn, stopTurn } from './turn-runner.ts';
 import { currentStep } from './turn-step.ts';
@@ -82,18 +83,18 @@ function renderStart() {
   $('prompt-label').textContent = label;
   $<HTMLTextAreaElement>('prompt').placeholder = label + '…';
   const recent = $('recent-games');
-  recent.replaceChildren();
   const cards = recentCards(6).filter(({ id }) => id !== ws.project?.id);
-  if (!empty || !cards.length) return;
+  // The same games again draw nothing new: a card keeps its focus and its turned back.
+  const shown = !empty || !cards.length ? '' : JSON.stringify(cards);
+  if (recent.dataset.shown === shown) return;
+  recent.dataset.shown = shown;
+  recent.replaceChildren();
+  if (!shown) return;
   const list = document.createElement('ul');
-  for (const card of cards) {
-    const item = document.createElement('li');
-    item.append(action(card.title, () => loadProject(card.id), 'recent'));
-    list.append(item);
-  }
   const heading = document.createElement('h2');
   heading.textContent = 'Recent games';
   recent.append(heading, list);
+  void renderProjectCards(list, cards, (card) => attempt(() => loadProject(card.id)));
 }
 
 /** Why chat cannot start: no harness signed in, an editor without harness chat, or on a box, an editor of one game,

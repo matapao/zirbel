@@ -51,17 +51,8 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.recent-games ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.4rem;
-}
-.recent {
-  border-radius: 1rem;
-  padding: 0.35rem 0.8rem;
-  background: transparent;
+/* The recent games as the library's cartridges (library-cards.ts), six in the prompt's width. */
+.recent-games .carts {
+  --cart-w: 6.4rem;
+  margin-top: 0.3rem;
 }

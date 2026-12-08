@@ -3,14 +3,16 @@
 // may have, sdk/game.ts), and its zirbel.json, which says how many play it and over what (core/game-files.ts). A game
 // sharing state, not bringing its own netcode, says so in .zirbel/game.json as a git clone of a game does
 // ({ "maxPlayers": 2 to 4 }). Hidden paths (a segment starting with a dot) stay out. The catalog lists every game with
-// its title (zirbel.json's title, else its page's <title>), its cover (cover.webp, .png or .jpg beside index.html, and
-// zirbel.json's cover: { hue, focus: [x, y] }), players and files with their sizes; a game the player can't serve, or a
-// zirbel.json that isn't JSON or whose title or cover isn't right, fails the build.
+// its looks (sdk/looks.ts: its title, zirbel.json's, else its page's <title>; its cover, cover.webp, .png or .jpg beside
+// index.html, and zirbel.json's cover: { hue, focus: [x, y] }; its stage, back, madeBy and credits), players, how many
+// play it on one screen (zirbel.json's screen) and files with their sizes; a game the player can't serve, or a
+// zirbel.json that isn't JSON or whose looks aren't right, fails the build.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describedGame, GAME_BYTES } from '../core/game-files.ts';
 import { checkedControls } from '../sdk/controls.ts';
 import { gameFilePath, MAX_GAME_FILES, NET_PLAYERS, SHARED_PLAYERS } from '../sdk/game.ts';
+import { COVERS, gameLooks, hueOf } from '../sdk/looks.ts';
 import { screenOf } from '../sdk/screen.ts';
 import type { CatalogGame } from './game-load.ts';
 import { decodeEntities } from './rewrite-html.ts';
@@ -19,7 +21,6 @@ import { decodeEntities } from './rewrite-html.ts';
 const GAME_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const MAX_GAMES = 200;
 const OWN_JSON = '.zirbel/game.json';
-const COVERS = ['cover.webp', 'cover.png', 'cover.jpg'];
 
 const hidden = (file: string) => file.split('/').some((segment) => segment.startsWith('.'));
 
@@ -59,41 +60,6 @@ function ownPlayers(text: string | undefined, where: string) {
   return { ...(typeof maxPlayers === 'number' ? { maxPlayers } : {}), ...(net === true ? { net: true as const } : {}) };
 }
 
-/** A hue for a game whose zirbel.json gives none: from its id, the same at every build. */
-export function hueOf(id: string) {
-  let hue = 0;
-  for (const char of id) hue = (hue * 31 + (char.codePointAt(0) ?? 0)) % 360;
-  return hue;
-}
-
-const fraction = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
-
-/** zirbel.json's title and cover, checked: a value that isn't right fails, with where it is, as does a zirbel.json that
- *  isn't JSON (which would leave the game alone, its title and cover unread). */
-function looks(text: string | undefined, where: string) {
-  if (text === undefined) return {};
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    throw new Error(where + ' is not JSON.');
-  }
-  const { title, cover } = (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown>;
-  if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.trim().length > 80))
-    throw new Error(where + ': title is 1 to 80 characters.');
-  if (cover === undefined) return title === undefined ? {} : { title: title.trim() };
-  const { hue, focus } = (typeof cover === 'object' && cover !== null ? cover : { hue: -1 }) as Record<string, unknown>;
-  if (hue !== undefined && (typeof hue !== 'number' || !Number.isFinite(hue) || hue < 0 || hue > 360))
-    throw new Error(where + ': cover.hue is a number from 0 to 360.');
-  if (focus !== undefined && !(Array.isArray(focus) && focus.length === 2 && focus.every(fraction)))
-    throw new Error(where + ': cover.focus is [x, y], each from 0 to 1.');
-  return {
-    ...(typeof title === 'string' ? { title: title.trim() } : {}),
-    ...(typeof hue === 'number' ? { hue: Math.round(hue) } : {}),
-    ...(Array.isArray(focus) ? { focus: [Number(focus[0]), Number(focus[1])] as [number, number] } : {}),
-  };
-}
-
 /** One game of the library, from its folder. */
 export function catalogGame(id: string, dir: string): CatalogGame {
   const where = 'games/' + id;
@@ -119,9 +85,10 @@ export function catalogGame(id: string, dir: string): CatalogGame {
   const html = read('index.html').toString('utf8');
   const manifest = paths.includes('zirbel.json') ? read('zirbel.json').toString('base64') : undefined;
   const described = describedGame(manifest, (file) => paths.includes(file));
-  const look = looks(
+  const { title, hue, focus, ...look } = gameLooks(
     paths.includes('zirbel.json') ? read('zirbel.json').toString('utf8') : undefined,
     where + '/zirbel.json',
+    true,
   );
   const cover = COVERS.find((file) => paths.includes(file));
   const own = ownPlayers(all.includes(OWN_JSON) ? read(OWN_JSON).toString('utf8') : undefined, where + '/' + OWN_JSON);
@@ -131,7 +98,7 @@ export function catalogGame(id: string, dir: string): CatalogGame {
   const maxPlayers = described.net ? described.maxPlayers : (own.maxPlayers ?? 1);
   if (!net && maxPlayers > SHARED_PLAYERS)
     throw new Error(where + ': a game sharing state has up to ' + SHARED_PLAYERS + ' players.');
-  // How many may play it on one screen, each in a pane (sdk/screen.ts): looks() read zirbel.json as JSON already.
+  // How many may play it on one screen, each in a pane (sdk/screen.ts): gameLooks read zirbel.json as JSON already.
   const screen = paths.includes('zirbel.json')
     ? screenOf(JSON.parse(read('zirbel.json').toString('utf8')), maxPlayers)
     : undefined;
@@ -141,10 +108,11 @@ export function catalogGame(id: string, dir: string): CatalogGame {
   else if (maxPlayers > 1) over = { shared: true };
   return {
     id,
-    title: look.title ?? (pageTitle(html) || id),
-    hue: look.hue ?? hueOf(id),
+    title: title ?? (pageTitle(html) || id),
+    hue: hue ?? hueOf(id),
     ...(cover ? { cover } : {}),
-    ...(look.focus ? { focus: look.focus } : {}),
+    ...(focus ? { focus } : {}),
+    ...look,
     maxPlayers,
     ...over,
     ...(described.adapter ? { adapter: described.adapter } : {}),

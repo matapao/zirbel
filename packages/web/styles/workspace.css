@@ -1,4 +1,6 @@
-/* The editor's stylesheet (index.html): its parts in cascade order, which the build bundles into one workspace.css. */
+/* The editor's stylesheet (index.html): its parts in cascade order, which the build bundles into one workspace.css.
+   The library's cartridges first (public/library.css, the static app's and the lobby's too), with its font beside. */
+@import '../../../public/library.css';
 @import './base.css';
 @import './topbar.css';
 @import './desk.css';

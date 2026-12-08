@@ -1,6 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"os"
@@ -9,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"zirbel/host/webfiles"
 )
 
 // The lobby, mirroring the Node host: anyone who reaches a player listener
@@ -42,14 +47,19 @@ type lobbyFile struct {
 	Offered []string `json:"offered"`
 }
 
-// lobbyGame is an offered game as the lobby lists it.
+// lobbyGame is an offered game as the lobby lists it, with its looks
+// (looks.go).
 type lobbyGame struct {
 	Release     string      `json:"release"`
 	Title       string      `json:"title"`
 	Players     playerRange `json:"players"`
 	Multiplayer bool        `json:"multiplayer"`
-	game        string      // its gameId: one release per game is offered
-	net         bool        // it brings its own netcode: played together while the spaces kernel runs
+	gameLooks
+	game      string         // its gameId: one release per game is offered
+	net       bool           // it brings its own netcode: played together while the spaces kernel runs
+	play      bool           // its creator lets it be played
+	cover     *webfiles.File // its cover picture, which its card shows, or nil
+	coverType string
 }
 
 // lobbySession is a session as the lobby lists it: never its code or seats.
@@ -117,10 +127,41 @@ func (l *Lobby) game(id string) (lobbyGame, error) {
 // remember keeps what the lobby shows of a release. The caller holds l.mu.
 func (l *Lobby) remember(release *Release) lobbyGame {
 	m := release.Manifest
-	known := lobbyGame{Release: m.ReleaseID, Title: m.Title, Players: m.Players, Multiplayer: multiplayer(release), game: m.GameID,
-		net: isNet(m.Simulation)}
+	var files map[string]string
+	if release.Game != nil {
+		files = release.Game.Files
+	}
+	known := lobbyGame{Release: m.ReleaseID, Title: m.Title, Players: m.Players, Multiplayer: multiplayer(release),
+		gameLooks: builtLooks(m.GameID, files, release.Assets), game: m.GameID, net: isNet(m.Simulation),
+		play: m.Permissions.Play}
+	if data, kind := coverPicture(files, release.Assets); data != nil {
+		sum := sha256.Sum256(data)
+		known.cover = &webfiles.File{Bytes: data, Hash: hex.EncodeToString(sum[:]),
+			ETag: `"` + base64.RawURLEncoding.EncodeToString(sum[:]) + `"`}
+		known.coverType = kind
+	}
 	l.known[m.ReleaseID] = known
 	return known
+}
+
+// Cover is an offered game's cover picture, which its card in the lobby
+// shows, and its type.
+func (l *Lobby) Cover(id string) (*webfiles.File, string, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !slices.Contains(l.offered, id) {
+		return nil, "", fail(http.StatusNotFound, "That game is not in the lobby.")
+	}
+	game, err := l.game(id)
+	switch {
+	case err != nil:
+		return nil, "", err
+	case !game.play:
+		return nil, "", fail(http.StatusNotFound, "That game is not in the lobby.")
+	case game.cover == nil:
+		return nil, "", fail(http.StatusNotFound, "That game has no cover.")
+	}
+	return game.cover, game.coverType, nil
 }
 
 // Offered lists the offered release IDs.

@@ -1,12 +1,29 @@
-// The lobby page (public/lobby.html) every player listener serves at /: the games the owner offers, a code to join a
-// session with, and the sessions being played. Mostly used on phones. It talks to its own listener's /lobby/ alone, and
-// goes only to the player links that listener hands back, with its own ?net= on them (lobby-link.ts). Its QR codes
-// hold its own address: the lobby's, to invite others, and with ?code= a session's, which opens the lobby with that
-// code filled in.
+// The lobby page (public/lobby.html) every player listener serves at /: the games the owner offers, as the library's
+// cartridges (game-cards.ts), each played on this device as it is chosen; and under them, a code to join a session
+// with, an optional name, and the sessions being played. Mostly used on phones. It talks to its own listener's /lobby/
+// alone, and goes only to the player links that listener hands back, with its own ?net= on them (lobby-link.ts), as a
+// link goes, so the browser's Back comes back to it. Its QR codes hold its own address: the lobby's, to invite others,
+// and with ?code= a session's, which opens the lobby with that code filled in.
+import type { Credit, Maker, Stage } from '../sdk/looks.ts';
+import { renderCards } from './game-cards.ts';
 import { playerLink } from './lobby-link.ts';
 import { qrPicture } from './qr.ts';
+import { navigateTiles } from './tile-nav.ts';
 
-type Game = { release: string; title: string; players: { min: number; max: number }; multiplayer: boolean };
+/** An offered game with its looks (core/game-looks.ts): cover is its picture's name, served at /lobby/covers/<release>. */
+type Game = {
+  release: string;
+  title: string;
+  players: { min: number; max: number };
+  multiplayer: boolean;
+  hue: number;
+  cover?: string;
+  focus?: [number, number];
+  stage?: Stage;
+  back?: string[];
+  madeBy?: Maker;
+  credits?: Credit[];
+};
 type Session = { id: string; title: string; players: number; max: number; started: string };
 /** pair and edit: on a box, its pages for those who own it and for those with a game's edit code. */
 /** spaces: games with their own netcode are played together here now (the host's spaces kernel runs). */
@@ -19,6 +36,8 @@ const home = byId('home');
 const started = byId('started');
 const joinCode = byId<HTMLInputElement>('join-code');
 const NAME_KEY = 'zirbel-lobby-name';
+/** Who plays, where nobody typed a name. */
+const ANYONE = 'Player';
 const REFRESH_MS = 5000;
 
 try {
@@ -58,12 +77,10 @@ async function call<T>(path: string, value?: object): Promise<T> {
   return result as T;
 }
 
+/** The name typed, kept for next time, or Player. */
 function playerName() {
   const name = nameField.value.trim();
-  if (!name) {
-    nameField.focus();
-    throw new Error('Enter your name first.');
-  }
+  if (!name) return ANYONE;
   try {
     localStorage.setItem(NAME_KEY, name);
   } catch {
@@ -72,8 +89,6 @@ function playerName() {
   return name;
 }
 
-const seats = (game: Game) => (game.players.max === 1 ? '1 player' : 'Up to ' + game.players.max + ' players');
-
 function ago(when: string) {
   const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(when)) / 60_000));
   if (minutes < 1) return 'Started just now';
@@ -81,34 +96,48 @@ function ago(when: string) {
   return 'Started ' + Math.floor(minutes / 60) + ' h ago';
 }
 
-async function attempt(button: HTMLButtonElement, work: () => Promise<void>) {
+async function attempt(button: HTMLButtonElement | undefined, work: () => Promise<void>) {
   error.textContent = '';
-  button.disabled = true;
+  if (button) button.disabled = true;
   try {
     await work();
   } catch (reason) {
     error.textContent = (reason as Error).message;
   } finally {
-    button.disabled = false;
+    if (button) button.disabled = false;
   }
 }
 
+/** The games as they were last drawn: they are drawn again only when they change, so a card keeps its picture, its
+ *  focus and its back across the refreshes. */
+let shown = '';
+let starting = false;
+function renderGames(games: readonly Game[]) {
+  const key = JSON.stringify(games);
+  if (key === shown) return;
+  shown = key;
+  const cards = games.map((game) => ({
+    ...game,
+    key: 'release:' + game.release,
+    picture: game.cover && '/lobby/covers/' + encodeURIComponent(game.release),
+    players: game.players.max,
+  }));
+  renderCards(byId('games'), cards, {
+    play: (card) => {
+      const game = games.find((item) => item.release === card.release);
+      if (!game || starting) return;
+      starting = true;
+      void attempt(undefined, () => start(game)).finally(() => {
+        starting = false;
+      });
+    },
+    nav: true,
+  });
+  byId('no-games').hidden = games.length > 0;
+}
+
 function render(state: State) {
-  const games = byId('games');
-  games.replaceChildren(
-    ...state.games.map((game) => {
-      const item = el('li');
-      const about = el('div');
-      about.append(el('strong', game.title), el('small', seats(game)));
-      const button = el('button', game.multiplayer ? 'Start session' : 'Play', 'primary');
-      button.type = 'button';
-      button.setAttribute('aria-label', (game.multiplayer ? 'Start session of ' : 'Play ') + game.title);
-      button.addEventListener('click', () => void attempt(button, () => start(game)));
-      item.append(about, button);
-      return item;
-    }),
-  );
-  byId('no-games').hidden = state.games.length > 0;
+  renderGames(state.games);
   byId('no-spaces').hidden = state.spaces;
   const sessions = byId('sessions');
   sessions.replaceChildren(
@@ -221,6 +250,7 @@ if (named && /^[0-9a-f]{12}$/.test(named)) {
   );
 }
 
+navigateTiles();
 setInterval(() => {
   if (document.visibilityState === 'visible' && started.hidden) void refresh();
 }, REFRESH_MS);

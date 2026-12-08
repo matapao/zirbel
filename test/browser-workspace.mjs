@@ -181,7 +181,10 @@ test('the game switcher and the ⋯ menu work from the keyboard', { timeout: 30_
   // New game: the empty desk with its one prompt, which has the focus.
   await page.locator('#game-title').filter({ hasText: 'New game' }).waitFor();
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'prompt');
-  await page.getByRole('button', { name: 'Keyboard game' }).waitFor();
+  // The game just made is among its recent games, a card that plays it with Edit under it.
+  await page.getByRole('button', { name: 'Play Keyboard game', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Edit Keyboard game', exact: true }).click();
+  await page.locator('#game-title').filter({ hasText: 'Keyboard game' }).waitFor();
   assert.deepEqual(errors, []);
 });
 

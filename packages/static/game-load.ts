@@ -4,6 +4,7 @@
 // made absolute (rewrite-js.ts), and the files its page and stylesheets name as they are parsed (rewrite-html.ts,
 // rewrite-css.ts). The rest of the game's files wait for the frame to ask (fileAnswer), as its game reads them.
 import type { Controls } from '../sdk/controls.ts';
+import type { Looks } from '../sdk/looks.ts';
 import type { Screen } from '../sdk/screen.ts';
 import { RUNTIME_PATH } from '../web/frame-files.ts';
 import { dataUrl, frameDocument, typeOf, withoutQuery } from './frame-document.ts';
@@ -11,8 +12,9 @@ import { cssReferences, rewriteCss } from './rewrite-css.ts';
 import { htmlReferences } from './rewrite-html.ts';
 import { rewriteModule, runtimeResolver } from './rewrite-js.ts';
 
-/** A game as the catalog lists it (catalog.ts). */
-export type CatalogGame = {
+/** A game as the catalog lists it (catalog.ts), with its stage, back, madeBy and credits where its zirbel.json gives
+ *  them (sdk/looks.ts). */
+export type CatalogGame = Pick<Looks, 'stage' | 'back' | 'madeBy' | 'credits'> & {
   id: string;
   title: string;
   /** The cover's hue, 0 to 360; its picture beside index.html, if it has one, and the point of it a crop keeps. */

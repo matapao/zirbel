@@ -13,7 +13,7 @@ const IMMUTABLE = 'private, max-age=31536000, immutable';
 // Runtime files are fixed for the life of the process. Each is hashed once and gzipped once, off the event loop;
 // text and WebAssembly over 1 KB are sent gzipped once that is done. host/webfiles keeps the same rules.
 export type RuntimeEntry = { body: Buffer; etag: string; gzip?: Buffer };
-function runtimeEntry(name: string, body: Buffer) {
+export function runtimeEntry(name: string, body: Buffer) {
   const entry: RuntimeEntry = { body, etag: '"' + createHash('sha256').update(body).digest('base64url') + '"' };
   if (/\.(?:js|css|html|txt|wasm)$/.test(name) && body.length > 1024)
     gzipAsync(body).then(
@@ -81,13 +81,16 @@ export function threeAddons(webRoot: string): Addons {
   };
 }
 
-/** The lobby's page and the files it loads (public/lobby.html, packages/web/lobby.ts), served on every player listener
+/** The lobby's page and the files it loads (public/lobby.html, packages/web/lobby.ts, and the library's look,
+ *  public/library.css with the wordmark's font), served on every player listener
  *  at / and beside it, the TV page's (public/tv.html, packages/web/tv.ts) at /tv, and the pad page's (public/pad.html,
  *  packages/web/pad.ts) at /pad. They are the host's own, not a release's. */
 const LOBBY_FILES = [
   'lobby.html',
   'lobby.js',
   'lobby.css',
+  'library.css',
+  'zirbel-address.woff2',
   'tv.html',
   'tv.js',
   'tv.css',

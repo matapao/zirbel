@@ -3,15 +3,20 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
     <title>Zirbel · Lobby</title>
+    <link rel="stylesheet" href="/library.css" />
     <link rel="stylesheet" href="/lobby.css" />
     <script type="module" src="/lobby.js"></script>
   </head>
-  <body>
+  <body class="z-page">
     <main class="lobby">
-      <header><span class="mark" aria-hidden="true">✦</span> <strong>Zirbel</strong> <span>Lobby</span></header>
-      <section id="started" class="card started" hidden aria-labelledby="started-title">
-        <h1 id="started-title">Your session is ready</h1>
+      <header>
+        <h1 class="wordmark">zirbel</h1>
+        <p class="lead">Choose a game to play it on this device.</p>
+      </header>
+      <section id="started" class="panel started" hidden aria-labelledby="started-title">
+        <h2 id="started-title">Your session is ready</h2>
         <p>Give this code to the others:</p>
         <p id="code" class="code"></p>
         <figure class="invite">
@@ -23,45 +28,50 @@
         <button id="back" type="button">Back to the lobby</button>
       </section>
       <div id="home">
-        <section class="card">
-          <label for="name">Your name</label>
-          <input id="name" name="name" maxlength="24" autocomplete="nickname" placeholder="Explorer" />
-        </section>
-        <section class="card" aria-labelledby="join-title">
-          <h2 id="join-title">Join with a code</h2>
-          <form id="join-form" class="join">
-            <input
-              id="join-code"
-              name="code"
-              maxlength="16"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              placeholder="Code"
-              aria-label="Session code"
-              required
-            />
-            <button class="primary">Join</button>
-          </form>
-        </section>
-        <section aria-labelledby="games-title">
-          <h2 id="games-title">Games</h2>
-          <ul id="games" class="list"></ul>
-          <p id="no-games" hidden>No games are in the lobby yet.</p>
-          <p id="no-spaces" hidden>
+        <section class="shelf" aria-labelledby="games-title">
+          <h2 id="games-title" class="sr-only">Games</h2>
+          <ul id="games" class="carts"></ul>
+          <p id="no-games" class="quiet" hidden>No games are in the lobby yet.</p>
+          <p id="no-spaces" class="quiet" hidden>
             Multiplayer for games with their own netcode isn’t available here now: they play alone.
           </p>
         </section>
-        <section aria-labelledby="sessions-title">
-          <h2 id="sessions-title">Playing now</h2>
-          <ul id="sessions" class="list"></ul>
-          <p id="no-sessions" hidden>Nobody is playing yet. Start a session above.</p>
-        </section>
-        <button id="invite-toggle" type="button" aria-expanded="false" aria-controls="invite">Invite others</button>
-        <section id="invite" class="card invite" hidden aria-labelledby="invite-toggle">
-          <p>They scan this with a phone’s camera to open this lobby:</p>
-          <span id="lobby-qr" class="qr-frame"></span>
-          <a id="lobby-link" class="address" href="/"></a>
+        <section class="panel friends" aria-labelledby="friends-title">
+          <h2 id="friends-title">Play with friends</h2>
+          <div class="friends-row">
+            <form id="join-form" class="join">
+              <label for="join-code">Join with a code</label>
+              <span class="join-line">
+                <input
+                  id="join-code"
+                  name="code"
+                  maxlength="16"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  placeholder="Code"
+                  aria-label="Session code"
+                  required
+                />
+                <button class="primary">Join</button>
+              </span>
+            </form>
+            <div class="name">
+              <label for="name">Your name <span class="optional">(optional)</span></label>
+              <input id="name" name="name" maxlength="24" autocomplete="nickname" placeholder="Player" />
+            </div>
+          </div>
+          <h3 id="sessions-title">Playing now</h3>
+          <ul id="sessions" class="list" aria-labelledby="sessions-title"></ul>
+          <p id="no-sessions" class="quiet" hidden>Nobody is playing yet. A game for two or more starts a session.</p>
+          <button id="invite-toggle" class="link" type="button" aria-expanded="false" aria-controls="invite">
+            Invite others
+          </button>
+          <section id="invite" class="invite" hidden aria-labelledby="invite-toggle">
+            <p>They scan this with a phone’s camera to open this lobby:</p>
+            <span id="lobby-qr" class="qr-frame"></span>
+            <a id="lobby-link" class="address" href="/"></a>
+          </section>
         </section>
       </div>
       <p id="error" class="error" role="alert"></p>

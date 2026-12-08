@@ -48,8 +48,8 @@
   padding: 4vh 4vw;
   background:
     radial-gradient(ellipse 80% 60% at 50% 42%, #2a2350 0%, rgba(27, 23, 51, 0) 70%),
-    linear-gradient(180deg, var(--bg, #1b1733), #151129);
-  font-family: var(--mono, monospace);
+    linear-gradient(180deg, var(--z-bg, #1b1733), #151129);
+  font-family: var(--z-mono, monospace);
 }
 .picker-frame {
   position: relative;
@@ -58,7 +58,7 @@
   justify-items: center;
   width: min(62rem, 100%);
   padding: 2.4rem 2.2rem 1.6rem;
-  border: 1px solid var(--line2, #f2efe730);
+  border: 1px solid var(--z-line2, #f2efe730);
   background: rgba(17, 14, 34, 0.72);
 }
 .picker-title {
@@ -68,16 +68,16 @@
   margin: 0;
   padding: 0 0.6rem;
   transform: translateY(-50%);
-  background: var(--deep, #110e22);
-  font: 700 0.95rem var(--mono, monospace);
+  background: var(--z-deep, #110e22);
+  font: 700 0.95rem var(--z-mono, monospace);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--acc, #efbc68);
+  color: var(--z-acc, #efbc68);
 }
 .picker-question {
   margin: 0;
   font-size: 1.35rem;
-  color: var(--ink, #f2efe7);
+  color: var(--z-ink, #f2efe7);
 }
 .picker-choices {
   display: flex;
@@ -91,17 +91,17 @@
   gap: 0.5rem;
   width: 6.2rem;
   padding: 0.7rem 0.6rem 0.8rem;
-  border: 1px solid var(--line2, #f2efe730);
+  border: 1px solid var(--z-line2, #f2efe730);
   background: none;
-  color: var(--mute, #bab3cf);
-  font-family: var(--mono, monospace);
+  color: var(--z-mute, #bab3cf);
+  font-family: var(--z-mono, monospace);
   cursor: pointer;
 }
 .picker-choice:focus,
 .picker-choice:hover {
-  border-color: var(--acc, #efbc68);
+  border-color: var(--z-acc, #efbc68);
   background: rgba(239, 188, 104, 0.08);
-  color: var(--ink, #f2efe7);
+  color: var(--z-ink, #f2efe7);
   outline: none;
 }
 .picker-count {
@@ -110,7 +110,7 @@
   line-height: 1;
 }
 .picker-choice:focus .picker-count {
-  color: var(--acc, #efbc68);
+  color: var(--z-acc, #efbc68);
 }
 .mini {
   display: grid;
@@ -124,26 +124,26 @@
   place-items: center;
   min-width: 0;
   min-height: 0;
-  background: var(--deep, #110e22);
+  background: var(--z-deep, #110e22);
   font-size: 0.75rem;
 }
 .picker-preview {
   width: min(30rem, 70vw);
-  color: var(--line2, #f2efe730);
+  color: var(--z-line2, #f2efe730);
 }
 .picker-preview .mini {
   border-color: rgba(242, 239, 231, 0.42);
   background: rgba(242, 239, 231, 0.42);
 }
 .picker-preview .mini-cell {
-  color: var(--mute, #bab3cf);
+  color: var(--z-mute, #bab3cf);
   font-size: 1rem;
   letter-spacing: 0.08em;
 }
 .picker-help {
   margin: 0;
   font-size: 0.85rem;
-  color: var(--mute, #bab3cf);
+  color: var(--z-mute, #bab3cf);
 }
 @media (prefers-reduced-motion: no-preference) {
   .picker-frame {
