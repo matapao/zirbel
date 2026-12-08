@@ -1,12 +1,11 @@
-// The TV page's lobby (tv.ts): big tiles of the games the owner offers and of the sessions being played, a session's
-// code typed on letters a remote or a gamepad moves over, and a new session's code for the others to join with. Its
-// own listener's /lobby/ API answers it as it answers the lobby page (lobby.ts), for a seat named "TV".
+// The TV page's lobby (tv.ts): big tiles of the games the owner offers, and a new session's QR code, which the others
+// scan with a phone to join it (the lobby page with the session's token, lobby.ts). Its own listener's /lobby/ API
+// answers it as it answers the lobby page, for a seat named "TV".
 import { qrPicture } from './qr.ts';
 
 type Game = { release: string; title: string; players: { min: number; max: number }; multiplayer: boolean };
-type Session = { id: string; title: string; players: number; max: number; started: string };
 /** link: the lobby's address for other devices, on the LAN listener. */
-export type LobbyState = { games: Game[]; sessions: Session[]; link: string | null };
+export type LobbyState = { games: Game[]; link: string | null };
 type Context = {
   call: <T>(path: string, value?: object) => Promise<T>;
   /** Goes into a game's player page by the link the lobby handed back. */
@@ -20,8 +19,6 @@ type Context = {
   base: () => string;
 };
 
-/** A session's code: four of these, which never read as one another (core/lobby.ts). */
-const CODE_LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const SEAT_NAME = 'TV';
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string) => {
@@ -51,37 +48,19 @@ function gameAction(canPlay: boolean, multiplayer: boolean) {
   return multiplayer ? 'Start a session' : 'Play';
 }
 
-function ago(when: string) {
-  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(when)) / 60_000));
-  if (minutes < 1) return 'Started just now';
-  return minutes < 60 ? 'Started ' + minutes + ' min ago' : 'Started ' + Math.floor(minutes / 60) + ' h ago';
-}
-
-type View = 'home' | 'code' | 'started' | 'elsewhere';
+type View = 'home' | 'started' | 'elsewhere';
 /** Where each view puts the focus first. */
-const VIEW_FOCUS: Record<View, string> = { home: '', code: 'letter:2', started: 'go-in', elsewhere: 'elsewhere-back' };
+const VIEW_FOCUS: Record<View, string> = { home: '', started: 'go-in', elsewhere: 'elsewhere-back' };
 
 export class TvLobby {
   private view: View = 'home';
-  private typed = '';
   private busy = false;
 
   private readonly context: Context;
 
   constructor(context: Context) {
     this.context = context;
-    const letters = byId('letters');
-    for (const letter of CODE_LETTERS) {
-      const button = el('button', letter);
-      button.type = 'button';
-      button.dataset.nav = '';
-      button.dataset.key = 'letter:' + letter;
-      button.addEventListener('click', () => this.type(letter));
-      letters.append(button);
-    }
-    byId('delete').addEventListener('click', () => this.erase());
-    for (const id of ['code-back', 'started-back', 'elsewhere-back'])
-      byId(id).addEventListener('click', () => this.show('home'));
+    for (const id of ['started-back', 'elsewhere-back']) byId(id).addEventListener('click', () => this.show('home'));
   }
 
   get current() {
@@ -102,75 +81,20 @@ export class TvLobby {
       ),
     );
     byId('no-games').hidden = state.games.length > 0;
-    byId('sessions').replaceChildren(
-      tile('join', 'Join with a code', ['A session’s code, from whoever started it'], 'Enter a code', () =>
-        this.enter(),
-      ),
-      ...state.sessions.map((session) =>
-        tile(
-          'session:' + session.id,
-          session.title,
-          [session.players + ' of ' + session.max + ' players', ago(session.started)],
-          'Join',
-          () => this.enter(session.title),
-        ),
-      ),
-    );
   }
 
   /** Back: from a step to the lobby; true when it went somewhere. */
   back() {
-    if (this.view === 'code' && this.typed) {
-      this.erase();
-      return true;
-    }
     if (this.view === 'home') return false;
     this.show('home');
     return true;
   }
 
-  /** A letter of a code typed on a keyboard, while the code is asked for. */
-  key(text: string) {
-    const letter = text.toUpperCase();
-    if (this.view !== 'code' || letter.length !== 1 || !CODE_LETTERS.includes(letter)) return false;
-    this.type(letter);
-    return true;
-  }
-
   private show(view: View, focus?: string) {
     this.view = view;
-    for (const id of ['home', 'code', 'started', 'elsewhere'] as const) byId(id).hidden = id !== view;
+    for (const id of ['home', 'started', 'elsewhere'] as const) byId(id).hidden = id !== view;
     if (view === 'home') this.context.refresh();
     this.context.focus(focus ?? VIEW_FOCUS[view]);
-  }
-
-  private enter(title?: string) {
-    if (!this.context.canPlay) {
-      this.elsewhere(title ?? 'a session');
-      return;
-    }
-    this.typed = '';
-    this.paint();
-    byId('code-title').textContent = title ? 'Join ' + title : 'Join a session';
-    this.show('code');
-  }
-
-  private paint() {
-    const slots = byId('slots');
-    slots.replaceChildren(...Array.from({ length: 4 }, (_, index) => el('span', this.typed[index] ?? '')));
-    slots.setAttribute('aria-label', this.typed ? 'Code ' + this.typed.split('').join(' ') : 'No letters yet');
-  }
-
-  private type(letter: string) {
-    if (this.busy || this.typed.length >= 4) return;
-    this.typed += letter;
-    this.paint();
-    if (this.typed.length === 4) void this.join(this.typed);
-  }
-
-  private erase() {
-    this.typed = this.typed.slice(0, -1);
-    this.paint();
   }
 
   private async attempt(work: () => Promise<void>) {
@@ -184,18 +108,6 @@ export class TvLobby {
     } finally {
       this.busy = false;
     }
-  }
-
-  private join(code: string) {
-    return this.attempt(async () => {
-      try {
-        const { link } = await this.context.call<{ link: string }>('join', { code, name: SEAT_NAME });
-        this.context.go(link);
-      } finally {
-        this.typed = '';
-        this.paint();
-      }
-    });
   }
 
   private start(game: Game) {
@@ -212,9 +124,8 @@ export class TvLobby {
         this.context.go(link);
         return;
       }
-      byId('session-code').textContent = code;
-      byId('session-code').setAttribute('aria-label', 'Code ' + code.split('').join(' '));
       byId('go-in').onclick = () => this.context.go(link);
+      // The lobby on a phone, with the session's token, which joins it at once.
       const invite = new URL(this.context.base());
       invite.searchParams.set('code', code);
       byId('session-qr').replaceChildren(await qrPicture(invite.href, 'QR code that joins this session'));

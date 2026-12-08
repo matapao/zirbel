@@ -18,9 +18,7 @@ type Room struct {
 	Solo          bool
 	Access        string // "local" or "lan"
 	Development   bool   // a LAN room pinned to an editor revision
-	Code          string // a session's code (sessions.go); empty for other rooms
-	Session       string // the lobby's name for it: for its list alone, never enough to join
-	Started       time.Time
+	Code          string // a session's code, its link's token (sessions.go); empty for other rooms
 	starter       string // the address that started it from the lobby; empty for the owner's rooms
 
 	mu        sync.Mutex
@@ -34,8 +32,8 @@ type Room struct {
 	gamePages sync.Map // origin -> *gamePageEntry
 	// space is a net game's space in the spaces kernel, which its players are
 	// members of and its own netcode plays over (none alone, or without the
-	// kernel), and members its participants and whether any is connected, as
-	// the kernel last listed them (rooms_spaces.go).
+	// kernel), and members whether any of its members is connected, as the
+	// kernel last listed them (rooms_spaces.go).
 	space       *roomSpace
 	spaceOpened time.Time // when the space was opened
 	members     spaceMembers
@@ -47,8 +45,8 @@ type roomSpace struct{ ID, Invite string }
 func newRoom(release *Release, solo bool, access string, development bool) *Room {
 	now := time.Now()
 	return &Room{
-		ID: hex.EncodeToString(randomBytes(6)), Session: hex.EncodeToString(randomBytes(6)), Invite: secret(), DocumentKey: secret(),
-		InviteExpires: now.Add(inviteLifetime), Release: release, Solo: solo, Access: access, Development: development, Started: now,
+		ID: hex.EncodeToString(randomBytes(6)), Invite: secret(), DocumentKey: secret(),
+		InviteExpires: now.Add(inviteLifetime), Release: release, Solo: solo, Access: access, Development: development,
 		sim: newSimulation(release), seats: map[string]*seat{}, pending: map[string]ticket{}, activity: now,
 	}
 }
@@ -75,7 +73,6 @@ type summary struct {
 	Access      string          `json:"access"`
 	Seats       []SeatInfo      `json:"seats"`
 	Status      string          `json:"status"`
-	Code        string          `json:"code,omitempty"`
 }
 
 // seated returns the seats in join order. order and seats change together,
@@ -106,7 +103,7 @@ func (r *Room) Summary() summary {
 	} else if r.connectedLocked() || r.members.connected {
 		status = "active"
 	}
-	return summary{r.ID, r.Release.ManifestRaw, r.Solo, r.Development, r.Access, seats, status, r.Code}
+	return summary{r.ID, r.Release.ManifestRaw, r.Solo, r.Development, r.Access, seats, status}
 }
 
 // MayView: an invitation, a held seat or a seat's own. A room with a space is
@@ -210,15 +207,6 @@ func (r *Room) hold(name, role string, lifetime time.Duration) (string, error) {
 }
 
 // players counts the player seats taken.
-func (r *Room) players() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.space != nil {
-		return r.members.participants
-	}
-	return r.used("player")
-}
-
 type hello struct {
 	Credential string `json:"credential"`
 	ReleaseID  string `json:"releaseId"`

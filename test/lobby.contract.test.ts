@@ -212,215 +212,211 @@ for (const host of hosts) {
     },
   );
 
-  test(host.name + ' host offers games in its lobby, starts sessions and seats players by their code', async (t) => {
-    const data = fixtures(t);
-    const { editor, player } = await startEditor(t, host.command, data.data, data.imports);
-    const owner = (method: string, path: string, json?: unknown) => call(editor, method, '/api/' + path, json);
-    const lobby = (path: string, json?: unknown, headers?: Record<string, string>) =>
-      call(player, json === undefined ? 'GET' : 'POST', '/lobby/' + path, json, headers);
+  test(
+    host.name + ' host offers games in its lobby, starts sessions and seats players by the code in their links',
+    async (t) => {
+      const data = fixtures(t);
+      const { editor, player } = await startEditor(t, host.command, data.data, data.imports);
+      const owner = (method: string, path: string, json?: unknown) => call(editor, method, '/api/' + path, json);
+      const lobby = (path: string, json?: unknown, headers?: Record<string, string>) =>
+        call(player, json === undefined ? 'GET' : 'POST', '/lobby/' + path, json, headers);
 
-    // The owner's side: one release per game, only those that may be played. Other devices have no address for the
-    // lobby while the host shares on no network.
-    assert.deepEqual((await owner('GET', 'lobby')).body, { offered: [], link: null });
-    assert.deepEqual((await owner('POST', 'lobby/offer', { release: data.shared.id, offered: true })).body, {
-      offered: [data.shared.id],
-    });
-    assert.deepEqual((await owner('POST', 'lobby/offer', { release: data.alone.id, offered: true })).body, {
-      offered: [data.shared.id, data.alone.id],
-    });
-    const replaced = await owner('POST', 'lobby/offer', { release: data.again.id, offered: true });
-    assert.deepEqual([replaced.status, replaced.body], [200, { offered: [data.alone.id, data.again.id] }]);
-    assert.deepEqual((await owner('POST', 'lobby/offer', { release: data.shared.id, offered: true })).body, {
-      offered: [data.alone.id, data.shared.id],
-    });
-    // One offered again goes last.
-    assert.deepEqual((await owner('POST', 'lobby/offer', { release: data.alone.id, offered: true })).body, {
-      offered: [data.shared.id, data.alone.id],
-    });
-    assert.deepEqual(error(await owner('POST', 'lobby/offer', { release: data.closed.id, offered: true })), [
-      403,
-      'The creator has disabled play for this release.',
-    ]);
-    assert.equal((await owner('POST', 'lobby/offer', { release: 'missing', offered: true })).status, 404);
-    for (const input of [
-      { release: data.shared.id },
-      { release: 'Bad Id', offered: true },
-      { release: data.shared.id, offered: 'yes' },
-      { release: data.shared.id, offered: true, extra: 1 },
-    ])
-      assert.equal((await owner('POST', 'lobby/offer', input)).status, 400);
-    assert.deepEqual(JSON.parse(readFileSync(join(data.data, 'lobby.json'), 'utf8')), {
-      version: 1,
-      offered: [data.shared.id, data.alone.id],
-    });
+      // The owner's side: one release per game, only those that may be played. Other devices have no address for the
+      // lobby while the host shares on no network.
+      assert.deepEqual((await owner('GET', 'lobby')).body, { offered: [], link: null });
+      assert.deepEqual((await owner('POST', 'lobby/offer', { release: data.shared.id, offered: true })).body, {
+        offered: [data.shared.id],
+      });
+      assert.deepEqual((await owner('POST', 'lobby/offer', { release: data.alone.id, offered: true })).body, {
+        offered: [data.shared.id, data.alone.id],
+      });
+      const replaced = await owner('POST', 'lobby/offer', { release: data.again.id, offered: true });
+      assert.deepEqual([replaced.status, replaced.body], [200, { offered: [data.alone.id, data.again.id] }]);
+      assert.deepEqual((await owner('POST', 'lobby/offer', { release: data.shared.id, offered: true })).body, {
+        offered: [data.alone.id, data.shared.id],
+      });
+      // One offered again goes last.
+      assert.deepEqual((await owner('POST', 'lobby/offer', { release: data.alone.id, offered: true })).body, {
+        offered: [data.shared.id, data.alone.id],
+      });
+      assert.deepEqual(error(await owner('POST', 'lobby/offer', { release: data.closed.id, offered: true })), [
+        403,
+        'The creator has disabled play for this release.',
+      ]);
+      assert.equal((await owner('POST', 'lobby/offer', { release: 'missing', offered: true })).status, 404);
+      for (const input of [
+        { release: data.shared.id },
+        { release: 'Bad Id', offered: true },
+        { release: data.shared.id, offered: 'yes' },
+        { release: data.shared.id, offered: true, extra: 1 },
+      ])
+        assert.equal((await owner('POST', 'lobby/offer', input)).status, 400);
+      assert.deepEqual(JSON.parse(readFileSync(join(data.data, 'lobby.json'), 'utf8')), {
+        version: 1,
+        offered: [data.shared.id, data.alone.id],
+      });
 
-    // The lobby: games by title, no sessions yet, and no pairing or edit link outside a box.
-    const empty = await lobby('state');
-    assert.deepEqual(
-      [
-        empty.headers.get('content-type'),
-        empty.headers.get('cache-control'),
-        empty.headers.get('x-content-type-options'),
-        empty.headers.get('referrer-policy'),
-      ],
-      ['application/json; charset=utf-8', 'no-store', 'nosniff', 'no-referrer'],
-    );
-    assert.deepEqual(empty.body, {
-      games: [
-        {
-          release: data.alone.id,
-          title: 'Alone',
-          players: { min: 1, max: 1 },
-          multiplayer: false,
-          hue: hueOf(data.alone.game),
-        },
-        {
-          release: data.shared.id,
-          title: 'Shared',
-          players: { min: 1, max: 2 },
-          multiplayer: true,
-          hue: hueOf(data.shared.game),
-        },
-      ],
-      sessions: [],
-      pair: null,
-      edit: null,
-      link: null,
-      spaces: true,
-    });
-
-    // Starting a session: from this listener's own page, of an offered game, for a name.
-    const start = { release: data.shared.id, name: 'Ada' };
-    assert.equal((await lobby('sessions', start, {})).status, 403);
-    assert.equal((await lobby('sessions', start, { origin: 'http://evil.example' })).status, 403);
-    assert.equal(
-      (await call(player, 'POST', '/lobby/sessions', undefined, { origin: player, 'content-type': 'text/plain' }))
-        .status,
-      415,
-    );
-    assert.deepEqual(error(await lobby('sessions', { release: data.tiles.id, name: 'Ada' })), [
-      404,
-      'That game is not in the lobby.',
-    ]);
-    assert.deepEqual(error(await lobby('sessions', { release: data.again.id, name: 'Ada' })), [
-      404,
-      'That game is not in the lobby.',
-    ]);
-    for (const input of [
-      { release: data.shared.id, name: '   ' },
-      { release: data.shared.id, name: 'n'.repeat(25) },
-      { release: data.shared.id },
-      { ...start, extra: 1 },
-      { release: 'Bad Id', name: 'Ada' },
-    ])
-      assert.equal((await lobby('sessions', input)).status, 400);
-    const started = await lobby('sessions', { release: data.shared.id, name: '  Ada  ' });
-    assert.equal(started.status, 201);
-    const { code, link } = started.body as { code: string; link: string };
-    assert.match(code, CODE);
-    const ada = seatLink(link);
-    assert.equal(ada.origin, player);
-    const solo = await lobby('sessions', { release: data.alone.id, name: 'Cy' });
-    assert.equal(solo.status, 201);
-    assert.equal((solo.body as { code: unknown }).code, null);
-    const cy = seatLink((solo.body as { link: string }).link);
-
-    // The lobby lists the multiplayer session alone, with no code, room or invitation in it.
-    const listed = await lobby('state');
-    const sessions = (listed.body as { sessions: { id: string; started: string }[] }).sessions;
-    assert.equal(sessions.length, 1);
-    assert.ok(Math.abs(Date.parse(sessions[0]!.started) - Date.now()) < 60_000);
-    assert.match(sessions[0]!.started, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
-    assert.deepEqual(
-      { ...sessions[0], id: '', started: '' },
-      { id: '', title: 'Shared', players: 0, max: 2, started: '' },
-    );
-    assert.ok(typeof sessions[0]!.id === 'string' && sessions[0]!.id.length > 0);
-    for (const secret of [code, ada.room, ada.ticket]) assert.ok(!JSON.stringify(listed.body).includes(secret), secret);
-
-    // The link seats its starter straight away, by the ticket in it, once; the room's info carries the code.
-    const info = await call(player, 'GET', '/rooms/' + ada.room + '/info', undefined, {
-      authorization: 'Bearer ' + ada.ticket,
-    });
-    assert.deepEqual(
-      [info.status, (info.body as { code?: string }).code, (info.body as { solo: boolean }).solo],
-      [200, code, false],
-    );
-    assert.deepEqual(seated(await seat(t, ada, data.shared.id)), ['Ada', 'player']);
-    assert.deepEqual(await seat(t, ada, data.shared.id).then(({ type, code: reason }) => [type, reason]), [
-      'error',
-      'expired',
-    ]);
-    const players = async () =>
-      ((await lobby('state')).body as { sessions: { players: number }[] }).sessions.map((item) => item.players);
-    assert.deepEqual(await players(), [1]);
-
-    // Joining by the code, in any case, with a dash or spaces: a player's seat while there is one, then a spectator's.
-    const dashed = code.toLowerCase().slice(0, 2) + '-' + code.toLowerCase().slice(2);
-    assert.equal((await lobby('join', { code: dashed, name: 'Bo' }, {})).status, 403);
-    for (const input of [
-      { code, name: ' ' },
-      { code },
-      { name: 'Bo' },
-      { code: 'x'.repeat(17), name: 'Bo' },
-      { code: 5, name: 'Bo' },
-      { code, name: 'Bo', extra: 1 },
-    ])
-      assert.equal((await lobby('join', input)).status, 400, JSON.stringify(input));
-    const bo = await lobby('join', { code: dashed, name: 'Bo' });
-    assert.deepEqual([bo.status, Object.keys(bo.body as object)], [200, ['link']]);
-    const boLink = seatLink((bo.body as { link: string }).link);
-    assert.equal(boLink.room, ada.room);
-    assert.deepEqual(seated(await seat(t, boLink, data.shared.id)), ['Bo', 'player']);
-    const eve = await lobby('join', { code: ' ' + code.split('').join(' ') + ' ', name: 'Eve' });
-    assert.deepEqual(seated(await seat(t, seatLink((eve.body as { link: string }).link), data.shared.id)), [
-      'Eve',
-      'spectator',
-    ]);
-    assert.deepEqual(await players(), [2]);
-
-    // The one-player session is its starter's alone, with no code.
-    const alone = await call(player, 'GET', '/rooms/' + cy.room + '/info', undefined, {
-      authorization: 'Bearer ' + cy.ticket,
-    });
-    assert.deepEqual(
-      [alone.status, (alone.body as { solo: boolean }).solo, 'code' in (alone.body as object)],
-      [200, true, false],
-    );
-    assert.deepEqual(seated(await seat(t, cy, data.alone.id)), ['Cy', 'player']);
-
-    // The owner's rooms carry the session's code, and ending a session is closing its room.
-    const rooms = (await owner('GET', 'rooms')).body as { id: string; code?: string }[];
-    assert.deepEqual(
-      rooms.map((room) => [room.id, room.code]),
-      [[ada.room, code]],
-    );
-    assert.equal(((await owner('GET', 'rooms/' + ada.room + '/link')).body as { code?: string }).code, code);
-    assert.equal((await owner('POST', 'rooms/' + ada.room + '/close', {})).status, 200);
-    assert.deepEqual(await players(), []);
-    assert.deepEqual(error(await lobby('join', { code, name: 'Late' })), [404, 'No session has that code.']);
-
-    // Wrong codes: ten in a minute, then not even the right one, for the rest of that minute.
-    for (const wrong of ['ZZZZ', 'not a code', '0000', '', 'ZZZ', 'Z-Z-Z-Y', 'zzzx', 'ZZZW', 'ZZZV'])
+      // The lobby: games by title, and no pairing or edit link outside a box.
+      const empty = await lobby('state');
       assert.deepEqual(
-        error(await lobby('join', { code: wrong, name: 'Mal' })),
-        [404, 'No session has that code.'],
-        wrong,
+        [
+          empty.headers.get('content-type'),
+          empty.headers.get('cache-control'),
+          empty.headers.get('x-content-type-options'),
+          empty.headers.get('referrer-policy'),
+        ],
+        ['application/json; charset=utf-8', 'no-store', 'nosniff', 'no-referrer'],
       );
-    const tooMany = [429, 'Too many wrong codes. Wait a minute and try again.'];
-    assert.deepEqual(error(await lobby('join', { code: 'ZZZU', name: 'Mal' })), tooMany);
-    const next = await lobby('sessions', { release: data.shared.id, name: 'Ada' });
-    assert.equal(next.status, 201);
-    assert.deepEqual(error(await lobby('join', { code: (next.body as { code: string }).code, name: 'Bo' })), tooMany);
+      assert.deepEqual(empty.body, {
+        games: [
+          {
+            release: data.alone.id,
+            title: 'Alone',
+            players: { min: 1, max: 1 },
+            multiplayer: false,
+            hue: hueOf(data.alone.game),
+          },
+          {
+            release: data.shared.id,
+            title: 'Shared',
+            players: { min: 1, max: 2 },
+            multiplayer: true,
+            hue: hueOf(data.shared.game),
+          },
+        ],
+        pair: null,
+        edit: null,
+        link: null,
+        spaces: true,
+      });
 
-    // A game taken out of the lobby leaves its sessions running.
-    assert.deepEqual((await owner('POST', 'lobby/offer', { release: data.shared.id, offered: false })).body, {
-      offered: [data.alone.id],
-    });
-    const after = (await lobby('state')).body as { games: { title: string }[]; sessions: unknown[] };
-    assert.deepEqual([after.games.map(({ title }) => title), after.sessions.length], [['Alone'], 1]);
-    assert.deepEqual(error(await lobby('sessions', start)), [404, 'That game is not in the lobby.']);
-  });
+      // Starting a session: from this listener's own page, of an offered game, for a name.
+      const start = { release: data.shared.id, name: 'Ada' };
+      assert.equal((await lobby('sessions', start, {})).status, 403);
+      assert.equal((await lobby('sessions', start, { origin: 'http://evil.example' })).status, 403);
+      assert.equal(
+        (await call(player, 'POST', '/lobby/sessions', undefined, { origin: player, 'content-type': 'text/plain' }))
+          .status,
+        415,
+      );
+      assert.deepEqual(error(await lobby('sessions', { release: data.tiles.id, name: 'Ada' })), [
+        404,
+        'That game is not in the lobby.',
+      ]);
+      assert.deepEqual(error(await lobby('sessions', { release: data.again.id, name: 'Ada' })), [
+        404,
+        'That game is not in the lobby.',
+      ]);
+      for (const input of [
+        { release: data.shared.id, name: '   ' },
+        { release: data.shared.id, name: 'n'.repeat(25) },
+        { release: data.shared.id },
+        { ...start, extra: 1 },
+        { release: 'Bad Id', name: 'Ada' },
+      ])
+        assert.equal((await lobby('sessions', input)).status, 400);
+      const started = await lobby('sessions', { release: data.shared.id, name: '  Ada  ' });
+      assert.equal(started.status, 201);
+      const { code, link } = started.body as { code: string; link: string };
+      assert.match(code, CODE);
+      const ada = seatLink(link);
+      assert.equal(ada.origin, player);
+      const solo = await lobby('sessions', { release: data.alone.id, name: 'Cy' });
+      assert.equal(solo.status, 201);
+      assert.equal((solo.body as { code: unknown }).code, null);
+      const cy = seatLink((solo.body as { link: string }).link);
+
+      // The lobby lists no session: no code, room or ticket is in it.
+      const listed = await lobby('state');
+      assert.deepEqual(Object.keys(listed.body as object).sort(), ['edit', 'games', 'link', 'pair', 'spaces']);
+      for (const secret of [code, ada.room, ada.ticket])
+        assert.ok(!JSON.stringify(listed.body).includes(secret), secret);
+
+      // The link seats its starter straight away, by the ticket in it, once; the code is its QR code's alone, and the
+      // room's info doesn't tell it.
+      const info = await call(player, 'GET', '/rooms/' + ada.room + '/info', undefined, {
+        authorization: 'Bearer ' + ada.ticket,
+      });
+      assert.deepEqual(
+        [info.status, 'code' in (info.body as object), (info.body as { solo: boolean }).solo],
+        [200, false, false],
+      );
+      assert.deepEqual(seated(await seat(t, ada, data.shared.id)), ['Ada', 'player']);
+      assert.deepEqual(await seat(t, ada, data.shared.id).then(({ type, code: reason }) => [type, reason]), [
+        'error',
+        'expired',
+      ]);
+      // The owner's rooms: each with its seats, and no code.
+      const rooms = async () => (await owner('GET', 'rooms')).body as { id: string; seats: { role: string }[] }[];
+      const players = async () =>
+        (await rooms()).map((room) => room.seats.filter((seat) => seat.role === 'player').length);
+      assert.deepEqual(await players(), [1]);
+
+      // Joining by the code the session's QR code and link hold: a player's seat while there is one, then a spectator's.
+      assert.equal((await lobby('join', { code, name: 'Bo' }, {})).status, 403);
+      for (const input of [
+        { code, name: ' ' },
+        { code },
+        { name: 'Bo' },
+        { code: 'x'.repeat(17), name: 'Bo' },
+        { code: 5, name: 'Bo' },
+        { code, name: 'Bo', extra: 1 },
+      ])
+        assert.equal((await lobby('join', input)).status, 400, JSON.stringify(input));
+      const bo = await lobby('join', { code, name: 'Bo' });
+      assert.deepEqual([bo.status, Object.keys(bo.body as object)], [200, ['link']]);
+      const boLink = seatLink((bo.body as { link: string }).link);
+      assert.equal(boLink.room, ada.room);
+      assert.deepEqual(seated(await seat(t, boLink, data.shared.id)), ['Bo', 'player']);
+      const eve = await lobby('join', { code, name: 'Eve' });
+      assert.deepEqual(seated(await seat(t, seatLink((eve.body as { link: string }).link), data.shared.id)), [
+        'Eve',
+        'spectator',
+      ]);
+      assert.deepEqual(await players(), [2]);
+
+      // The one-player session is its starter's alone, with no code.
+      const alone = await call(player, 'GET', '/rooms/' + cy.room + '/info', undefined, {
+        authorization: 'Bearer ' + cy.ticket,
+      });
+      assert.deepEqual(
+        [alone.status, (alone.body as { solo: boolean }).solo, 'code' in (alone.body as object)],
+        [200, true, false],
+      );
+      assert.deepEqual(seated(await seat(t, cy, data.alone.id)), ['Cy', 'player']);
+
+      // Nor do the owner's rooms tell the code, and ending a session is closing its room.
+      assert.deepEqual(
+        (await rooms()).map((room) => [room.id, 'code' in room]),
+        [[ada.room, false]],
+      );
+      assert.equal('code' in ((await owner('GET', 'rooms/' + ada.room + '/link')).body as object), false);
+      assert.equal((await owner('POST', 'rooms/' + ada.room + '/close', {})).status, 200);
+      assert.deepEqual(await players(), []);
+      assert.deepEqual(error(await lobby('join', { code, name: 'Late' })), [404, 'No session is open at this link.']);
+
+      // Links to no session: ten in a minute, then not even the right one, for the rest of that minute.
+      for (const wrong of ['ZZZZ', 'not a code', '0000', '', 'ZZZ', 'Z-Z-Z-Y', 'zzzx', 'ZZZW', 'ZZZV'])
+        assert.deepEqual(
+          error(await lobby('join', { code: wrong, name: 'Mal' })),
+          [404, 'No session is open at this link.'],
+          wrong,
+        );
+      const tooMany = [429, 'Too many links to no session. Wait a minute and try again.'];
+      assert.deepEqual(error(await lobby('join', { code: 'ZZZU', name: 'Mal' })), tooMany);
+      const next = await lobby('sessions', { release: data.shared.id, name: 'Ada' });
+      assert.equal(next.status, 201);
+      assert.deepEqual(error(await lobby('join', { code: (next.body as { code: string }).code, name: 'Bo' })), tooMany);
+
+      // A game taken out of the lobby leaves its sessions running.
+      assert.deepEqual((await owner('POST', 'lobby/offer', { release: data.shared.id, offered: false })).body, {
+        offered: [data.alone.id],
+      });
+      const after = (await lobby('state')).body as { games: { title: string }[] };
+      assert.deepEqual([after.games.map(({ title }) => title), (await rooms()).length], [['Alone'], 1]);
+      assert.deepEqual(error(await lobby('sessions', start)), [404, 'That game is not in the lobby.']);
+    },
+  );
 
   test(host.name + ' headless host serves its lobby from lobby.json and holds sixteen sessions', async (t) => {
     const data = fixtures(t);
@@ -452,8 +448,6 @@ for (const host of hosts) {
       429,
       'The lobby is full. Join a session, or try again when one ends.',
     ]);
-    const state = (await call(player, 'GET', '/lobby/state')).body as { sessions: unknown[] };
-    assert.equal(state.sessions.length, 12);
 
     // A lobby.json that is no lobby stops the host as it starts.
     const broken = data.data + '-broken';

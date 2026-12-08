@@ -285,11 +285,9 @@ func (s *Spaces) Close(space string) {
 	go func() { _, _ = s.Call("space.close", map[string]string{"space": space}) }()
 }
 
-// spaceMembers are a space's participants (connected, or away within their
-// grace), and whether any member is connected.
+// spaceMembers says whether any of a space's members is connected.
 type spaceMembers struct {
-	participants int
-	connected    bool
+	connected bool
 }
 
 // List is every space of the host's the kernel holds, by id.
@@ -301,7 +299,6 @@ func (s *Spaces) List() (map[string]spaceMembers, error) {
 	var listed []struct {
 		Space   string
 		Members []struct {
-			Role      string
 			Connected bool
 		}
 	}
@@ -312,9 +309,6 @@ func (s *Spaces) List() (map[string]spaceMembers, error) {
 	for _, item := range listed {
 		members := spaceMembers{}
 		for _, member := range item.Members {
-			if member.Role == "participant" {
-				members.participants++
-			}
 			members.connected = members.connected || member.Connected
 		}
 		out[item.Space] = members

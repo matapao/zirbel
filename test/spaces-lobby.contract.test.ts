@@ -1,7 +1,7 @@
 // A lobby session of a net game is a space of the spaces kernel, on both hosts and with the fake kernel and the real one:
-// starting it opens the space (its code the session's), its links hold tickets into it, joining by the code takes one,
-// the lobby lists its members as the kernel counts them, ending it closes the space, and a kernel that goes takes its
-// sessions with it until the host has started another.
+// starting it opens the space (its code the session's, which its QR code and link hold), its links hold tickets into it,
+// joining by its link's code takes one, the owner's room is active while the kernel lists a member connected, ending it
+// closes the space, and a kernel that goes takes its sessions with it until the host has started another.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { hostsUnderTest, kernelsUnderTest, launch } from './helpers.ts';
@@ -31,9 +31,10 @@ async function editorWith(t: TestContext, command: string[], binary: string, env
   assert.equal((await owner('POST', 'lobby/offer', { release: data.net.id, offered: true })).status, 200);
   const lobby = (path: string, json?: unknown) =>
     call(player, json === undefined ? 'GET' : 'POST', '/lobby/' + path, json);
-  const players = async () =>
-    ((await lobby('state')).body as { sessions: { players: number }[] }).sessions.map((item) => item.players);
-  return { data, child, player, owner, lobby, players };
+  /** The owner's rooms, each as active or waiting. */
+  const rooms = async () =>
+    ((await owner('GET', 'rooms')).body as { id: string; status: string }[]).map((room) => room.status);
+  return { data, child, player, owner, lobby, rooms };
 }
 
 for (const host of hosts)
@@ -41,7 +42,7 @@ for (const host of hosts)
     test(
       host.name + ' host with the ' + kernel.name + " kernel plays a net game's lobby sessions in spaces",
       async (t) => {
-        const { data, player, owner, lobby, players } = await editorWith(t, host.command, kernel.binary);
+        const { data, player, owner, lobby, rooms } = await editorWith(t, host.command, kernel.binary);
         const state = (await lobby('state')).body as { games: { multiplayer: boolean }[]; spaces: boolean };
         assert.deepEqual([state.spaces, state.games.map((game) => game.multiplayer)], [true, [true]]);
 
@@ -53,31 +54,26 @@ for (const host of hosts)
         assert.match(code, CODE);
         const ada = spaceLink(link);
         assert.deepEqual([ada.origin, ada.kind], [player, 'ticket']);
-        assert.deepEqual(await players(), [0]);
+        assert.deepEqual(await rooms(), ['waiting']);
         assert.equal((await roomInfo(player, ada.room, ada.space)).status, 403);
         const seated = await member(t, player, ada.space, { ticket: ada.credential });
         assert.deepEqual(seated.seated, ['Ada', 'participant']);
         const info = await roomInfo(player, ada.room, (await seated.ask<{ proof: string }>('space.proof')).proof);
-        assert.deepEqual([info.status, info.body.code, info.body.solo], [200, code, false]);
+        assert.deepEqual([info.status, 'code' in info.body, info.body.solo], [200, false, false]);
         const space = await call(player, 'GET', '/.skalet/spaces/' + ada.space, undefined, {
           authorization: 'Bearer ' + String(seated.resume),
         });
         assert.deepEqual([space.status, (space.body as { code?: string }).code], [200, code]);
         // A ticket is good once.
         assert.equal((await member(t, player, ada.space, { ticket: ada.credential })).error?.data?.code, 'expired');
-        assert.deepEqual(
-          await until('the kernel to count Ada', async () => ((await players())[0] === 1 ? [1] : undefined)),
-          [1],
-        );
+        await until('the kernel to list Ada connected', async () => (await rooms())[0] === 'active' || undefined);
 
-        // Joining by the code, in any case and with a dash: a player's place while there is one, then an observer's.
-        const dashed = code.toLowerCase().slice(0, 2) + '-' + code.toLowerCase().slice(2);
-        const bo = spaceLink(((await lobby('join', { code: dashed, name: 'Bo' })).body as { link: string }).link);
+        // Joining by the code its link holds: a player's place while there is one, then an observer's.
+        const bo = spaceLink(((await lobby('join', { code, name: 'Bo' })).body as { link: string }).link);
         assert.deepEqual([bo.room, bo.space, bo.kind], [ada.room, ada.space, 'ticket']);
         assert.deepEqual((await member(t, player, bo.space, { ticket: bo.credential })).seated, ['Bo', 'participant']);
         const eve = spaceLink(((await lobby('join', { code, name: 'Eve' })).body as { link: string }).link);
         assert.deepEqual((await member(t, player, eve.space, { ticket: eve.credential })).seated, ['Eve', 'observer']);
-        await until('the kernel to count Bo', async () => (await players())[0] === 2 || undefined);
 
         // A proof is for its own space's room alone.
         const other = (await lobby('sessions', { release: data.net.id, name: 'Cy' })).body as {
@@ -97,16 +93,16 @@ for (const host of hosts)
         assert.deepEqual((await lobby('spaces/' + ada.space)).body, { room: ada.room });
         assert.deepEqual(error(await lobby('spaces/abcdefabcdef')), [404, 'This session has ended.']);
 
-        // The owner's rooms carry the code; ending the session closes its space, and its members hear it.
-        const rooms = (await owner('GET', 'rooms')).body as { id: string; code?: string }[];
+        // The owner's rooms don't tell the code; ending the session closes its space, and its members hear it.
+        const listed = (await owner('GET', 'rooms')).body as { id: string }[];
         assert.deepEqual(
-          rooms.map((room) => [room.id, room.code]),
-          [[ada.room, code]],
+          listed.map((room) => [room.id, 'code' in room]),
+          [[ada.room, false]],
         );
         assert.equal((await owner('POST', 'rooms/' + ada.room + '/close', {})).status, 200);
         assert.equal(await seated.closed, 4002);
-        assert.deepEqual(await players(), []);
-        assert.deepEqual(error(await lobby('join', { code, name: 'Late' })), [404, 'No session has that code.']);
+        assert.deepEqual(await rooms(), []);
+        assert.deepEqual(error(await lobby('join', { code, name: 'Late' })), [404, 'No session is open at this link.']);
       },
     );
   }
@@ -132,23 +128,19 @@ for (const host of hosts) {
       const space = await call(player, 'GET', '/.skalet/spaces/' + ada.space, undefined, {
         authorization: 'Bearer ' + String(seated.resume),
       });
-      assert.deepEqual(
-        [
-          (space.body as { code?: string }).code,
-          (await roomInfo(player, ada.room, (await seated.ask<{ proof: string }>('space.proof')).proof)).body.code,
-        ],
-        [code, code],
-      );
+      // The space has the session's code, which its link joins by.
+      const bo = spaceLink(((await lobby('join', { code, name: 'Bo' })).body as { link: string }).link);
+      assert.deepEqual([(space.body as { code?: string }).code, bo.space], [code, ada.space]);
     },
   );
 
   test(host.name + ' host drops the sessions of a kernel that went, and starts another', async (t) => {
-    const { data, child, lobby, players } = await editorWith(t, host.command, kernelsUnderTest()[0]!.binary);
+    const { data, child, lobby, rooms } = await editorWith(t, host.command, kernelsUnderTest()[0]!.binary);
     assert.equal((await lobby('sessions', { release: data.net.id, name: 'Ada' })).status, 201);
-    assert.deepEqual(await players(), [0]);
+    assert.deepEqual(await rooms(), ['waiting']);
     const first = await until('the kernel child', () => kernelOf(child.pid!));
     process.kill(first, 'SIGKILL');
-    await until('the session to go with its kernel', async () => (await players()).length === 0 || undefined);
+    await until('the session to go with its kernel', async () => (await rooms()).length === 0 || undefined);
     const second = await until('another kernel child', () => {
       const pid = kernelOf(child.pid!);
       return pid !== first ? pid : undefined;

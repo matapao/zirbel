@@ -143,7 +143,7 @@ func TestTheLobbyOffersOneReleasePerGameAndKeepsTheList(t *testing.T) {
 	}
 }
 
-func TestTheLobbyStartsSessionsAndSeatsGuestsByCode(t *testing.T) {
+func TestTheLobbyStartsSessionsAndSeatsGuestsByTheirLinksCode(t *testing.T) {
 	lobby, rooms, clock := testLobby(t)
 	storedRelease(t, lobby.releases, "shared", "g1", "zebra Garden", 2, true)
 	storedRelease(t, lobby.releases, "alone", "g2", "Apple Walk", 1, true)
@@ -174,24 +174,18 @@ func TestTheLobbyStartsSessionsAndSeatsGuestsByCode(t *testing.T) {
 		state.Games[1].Players != (playerRange{1, 2}) {
 		t.Fatalf("games %+v", state.Games)
 	}
-	if len(state.Sessions) != 1 || state.Sessions[0] != (lobbySession{room.Session, "zebra Garden", 1, 2, isoTime(room.Started)}) {
-		t.Fatalf("sessions %+v", state.Sessions)
-	}
-	if listed, _ := json.Marshal(state); strings.Contains(string(listed), room.Code) || strings.Contains(string(listed), "Ada") {
-		t.Fatalf("the lobby told a code or a name: %s", listed)
-	}
-	if len(lobby.State("local", "").Sessions) != 0 {
-		t.Fatal("a LAN session was listed on the loopback listener")
+	if listed, _ := json.Marshal(state); strings.Contains(string(listed), room.Code) || strings.Contains(string(listed), room.ID) ||
+		strings.Contains(string(listed), "Ada") {
+		t.Fatalf("the lobby told a code, a room or a name: %s", listed)
 	}
 
-	// The code joins in any case, with a dash, even once the room's invitation has expired.
+	// The code its link holds joins, even once the room's invitation has expired.
 	room.mu.Lock()
 	room.InviteExpires = time.Now().Add(-time.Minute)
 	room.mu.Unlock()
-	typed := strings.ToLower(room.Code[:2]) + "-" + room.Code[2:]
-	joined, second, err := lobby.Join(typed, "Cy", "lan", "10.0.0.4")
+	joined, second, err := lobby.Join(room.Code, "Cy", "lan", "10.0.0.4")
 	if err != nil || joined != room {
-		t.Fatalf("join %q: %v", typed, err)
+		t.Fatalf("join %q: %v", room.Code, err)
 	}
 	if _, _, err := lobby.Join(room.Code, "Cy", "local", "10.0.0.4"); statusOf(err) != http.StatusNotFound {
 		t.Fatalf("a LAN session joined from the loopback listener: %v", err)
@@ -206,9 +200,6 @@ func TestTheLobbyStartsSessionsAndSeatsGuestsByCode(t *testing.T) {
 	room.Connect(hello{Credential: third, ReleaseID: "shared"}, watcher)
 	if !strings.Contains(string(watcher.messages[0]), `"role":"spectator"`) {
 		t.Fatalf("the third guest: %s", watcher.messages[0])
-	}
-	if lobby.State("lan", "").Sessions[0].Players != 2 {
-		t.Fatal("the session does not count its players")
 	}
 	// Three more spectators beside the one watching fill the room.
 	for range 3 {
@@ -250,10 +241,13 @@ func TestLobbySessionsHaveLimits(t *testing.T) {
 	if _, err := lobby.Offer("shared", true); err != nil {
 		t.Fatal(err)
 	}
+	var session *Room
 	for i := range sessionsPerGuest {
-		if _, _, err := lobby.Start("shared", "Ada", "lan", "10.0.0.2"); err != nil {
+		room, _, err := lobby.Start("shared", "Ada", "lan", "10.0.0.2")
+		if err != nil {
 			t.Fatalf("session %d: %v", i+1, err)
 		}
+		session = room
 	}
 	if _, _, err := lobby.Start("shared", "Ada", "lan", "10.0.0.2"); statusOf(err) != http.StatusTooManyRequests {
 		t.Fatalf("a fourth from one address: %v", err)
@@ -287,7 +281,6 @@ func TestLobbySessionsHaveLimits(t *testing.T) {
 		t.Fatalf("the owner's local room: %+v %v", local, err)
 	}
 	// A session nobody plays ends after the idle limit, though its invitation is still valid.
-	session := rooms.Sessions("lan")[1] // the newest is the owner's
 	for _, room := range []*Room{session, owned} {
 		room.mu.Lock()
 		room.activity = time.Now().Add(-idleLimit - time.Second)
@@ -328,7 +321,7 @@ func FuzzSessionCode(f *testing.F) {
 
 // A guest's lobby request, as decodeContract reads lobby-start and lobby-join:
 // what it takes names an offered game's release by its id, a player name of 1
-// to 24 code points once trimmed, and a code a guest could have typed.
+// to 24 code points once trimmed, and a code of up to 16 characters.
 func FuzzLobbyInput(f *testing.F) {
 	for _, input := range []string{`{"release":"r1","name":"Ana"}`, `{"code":"ab-2c","name":"  Bo  "}`, `{"code":"AB2C","name":"\u00a0"}`,
 		`{"release":"../r1","name":"A"}`, `{"code":"x","name":"A","extra":1}`, `{"name":"` + strings.Repeat("界", 25) + `","code":""}`} {

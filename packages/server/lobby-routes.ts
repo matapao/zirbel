@@ -1,6 +1,7 @@
 // The lobby on a player listener (core/lobby.ts): its page at /, the TV page at /tv (packages/web/tv.ts), the files
-// beside them, and its API under /lobby/. Anyone the listener answers may use it: it lists the offered games and the sessions without their codes, starts a session of
-// an offered game, and seats someone in a session by its code, each with a one-time ticket in the link it hands back.
+// beside them, and its API under /lobby/. Anyone the listener answers may use it: it lists the offered games, starts a
+// session of an offered game (with the code its QR code and link hold, for one played together), and seats someone in a
+// session by its link's code, each with a one-time ticket in the link it hands back.
 // Beside it, the pad page at /pad and /pad/<code>, which makes a phone a controller of a screen.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Lobby } from '../core/lobby.ts';
@@ -99,7 +100,7 @@ export async function lobbyRequest(
   const address = clientAddress(request);
   if (pathname === '/lobby/state' && method === 'GET') {
     reply(response, {
-      ...context.lobby.state(access),
+      ...context.lobby.state(),
       pair: context.pair?.(url.hostname) ?? null,
       edit: context.edit?.(url.hostname) ?? null,
       link: access === 'lan' ? (context.link?.(url.hostname) ?? null) : null,

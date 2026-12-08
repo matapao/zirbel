@@ -159,10 +159,10 @@ export class Rooms {
     this.rooms.delete(id);
   }
 
-  /** The spaces kernel listed its spaces (Players' sweep): a room's members as it counts them, and the end of every room
-   *  whose space it no longer has. gone: the kernel went, with every space. since: when the list was asked for, so a
+  /** The spaces kernel listed its spaces (Players' sweep): whether a room's members are connected, and the end of every
+   *  room whose space it no longer has. gone: the kernel went, with every space. since: when the list was asked for, so a
    *  space opened while it was on its way, which it can't have, stays. */
-  spaces(listed: ReadonlyMap<string, { participants: number; connected: boolean }> | 'gone', since = Infinity) {
+  spaces(listed: ReadonlyMap<string, { connected: boolean }> | 'gone', since = Infinity) {
     for (const room of this.open()) {
       if (!room.space || (listed !== 'gone' && room.spaceOpened >= since)) continue;
       const members = listed === 'gone' ? undefined : listed.get(room.space.id);

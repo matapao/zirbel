@@ -166,19 +166,10 @@ export class Spaces implements SpaceKernel {
     this.call('space.close', { space }).catch(() => {});
   }
 
-  /** Every space of Zirbel's the kernel holds, by id: its participants (connected, or away within their grace), and
-   *  whether any member is connected. */
+  /** Every space of Zirbel's the kernel holds, by id: whether any member is connected. */
   async list() {
     const listed = spacesList.parse(await this.call('space.list', {}));
-    return new Map(
-      listed.map((item) => [
-        item.space,
-        {
-          participants: item.members.filter((member) => member.role === 'participant').length,
-          connected: item.members.some((member) => member.connected),
-        },
-      ]),
-    );
+    return new Map(listed.map((item) => [item.space, { connected: item.members.some((member) => member.connected) }]));
   }
 
   /**

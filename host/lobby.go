@@ -17,10 +17,10 @@ import (
 )
 
 // The lobby, mirroring the Node host: anyone who reaches a player listener
-// sees the games the owner offers and the sessions being played, starts a
-// session of an offered game and joins one by its code (sessions.go). The
-// owner offers releases through the editor API; the list is lobby.json in
-// the data directory. Its routes are lobby_routes.go.
+// sees the games the owner offers, starts a session of an offered game and
+// joins one by its link, whose token is the session's code (sessions.go),
+// never shown. The owner offers releases through the editor API; the list is
+// lobby.json in the data directory. Its routes are lobby_routes.go.
 
 // Lobby keeps the offered releases and the wrong codes guests try.
 type Lobby struct {
@@ -62,20 +62,10 @@ type lobbyGame struct {
 	coverType string
 }
 
-// lobbySession is a session as the lobby lists it: never its code or seats.
-type lobbySession struct {
-	ID      string `json:"id"`
-	Title   string `json:"title"`
-	Players int    `json:"players"`
-	Max     int    `json:"max"`
-	Started string `json:"started"`
-}
-
 type lobbyState struct {
-	Games    []lobbyGame    `json:"games"`
-	Sessions []lobbySession `json:"sessions"`
-	Pair     *string        `json:"pair"` // the box's pairing page; null elsewhere
-	Edit     *string        `json:"edit"` // the box's edit page; null elsewhere
+	Games []lobbyGame `json:"games"`
+	Pair  *string     `json:"pair"` // the box's pairing page; null elsewhere
+	Edit  *string     `json:"edit"` // the box's edit page; null elsewhere
 	// Link is the lobby's address for other devices on the network, as the
 	// owner's side names it (Players.LobbyLink), on the LAN listener; null
 	// elsewhere. The TV page's QR codes hold it.
@@ -204,7 +194,7 @@ func (l *Lobby) Offer(id string, offered bool) ([]string, error) {
 }
 
 // State is the lobby on the listener for access, reached by the host name
-// host: the offered games by title, and its sessions, newest first.
+// host: the offered games by title.
 func (l *Lobby) State(access, host string) lobbyState {
 	spaces := l.spaces()
 	l.mu.Lock()
@@ -218,11 +208,6 @@ func (l *Lobby) State(access, host string) lobbyState {
 	}
 	l.mu.Unlock()
 	slices.SortStableFunc(games, func(a, b lobbyGame) int { return byTitle(a.Title, b.Title) })
-	sessions := []lobbySession{}
-	for _, room := range l.rooms.Sessions(access) {
-		sessions = append(sessions, lobbySession{room.Session, room.Release.Manifest.Title, room.players(),
-			room.Release.Manifest.Players.Max, isoTime(room.Started)})
-	}
 	var pair, edit *string
 	if l.editorAt != nil {
 		pairing, editing := l.editorAt(host)+"/pair", l.editorAt(host)+"/edit"
@@ -232,7 +217,7 @@ func (l *Lobby) State(access, host string) lobbyState {
 	if access == "lan" && l.link != nil {
 		link = l.link(host)
 	}
-	return lobbyState{games, sessions, pair, edit, link, spaces}
+	return lobbyState{games, pair, edit, link, spaces}
 }
 
 // spaces: games with their own netcode are played together here now.
@@ -289,12 +274,12 @@ func (l *Lobby) Start(id, name, access, address string) (*Room, string, error) {
 	return room, ticket, err
 }
 
-// Join seats the guest at address in the session with that code.
+// Join seats the guest at address in the session whose link holds that code.
 func (l *Lobby) Join(input, name, access, address string) (*Room, string, error) {
 	l.mu.Lock()
 	if l.codes.blocked(address) {
 		l.mu.Unlock()
-		return nil, "", fail(http.StatusTooManyRequests, "Too many wrong codes. Wait a minute and try again.")
+		return nil, "", fail(http.StatusTooManyRequests, "Too many links to no session. Wait a minute and try again.")
 	}
 	var room *Room
 	if code := sessionCode(input); code != "" {
@@ -305,7 +290,7 @@ func (l *Lobby) Join(input, name, access, address string) (*Room, string, error)
 	}
 	l.mu.Unlock()
 	if room == nil {
-		return nil, "", fail(http.StatusNotFound, "No session has that code.")
+		return nil, "", fail(http.StatusNotFound, "No session is open at this link.")
 	}
 	if room.spaceOf() != nil {
 		ticket, err := l.rooms.SpaceTicket(room, name, "")

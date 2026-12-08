@@ -95,7 +95,8 @@ func TestTheLobbyIsServedOnPlayerListeners(t *testing.T) {
 	}
 	ticket := session.Link[strings.Index(session.Link, "=")+1:]
 	info := call(t, l, http.MethodGet, host, "/rooms/"+room.ID+"/info", guest, "", map[string]string{"authorization": "Bearer " + ticket})
-	if info.status != http.StatusOK || !strings.Contains(info.body, `"code":"`+*session.Code+`"`) {
+	// The code is the link's alone: the room's info doesn't tell it.
+	if info.status != http.StatusOK || strings.Contains(info.body, `"code"`) {
 		t.Fatalf("the room by its seat: %+v", info)
 	}
 	if solo := post("/lobby/sessions", `{"release":"alone","name":"Bo"}`, origin); solo.status != http.StatusCreated ||
@@ -107,9 +108,8 @@ func TestTheLobbyIsServedOnPlayerListeners(t *testing.T) {
 	}
 
 	state := get("/lobby/state")
-	// Neither the code, the room, a ticket nor a name: the session's own id alone.
-	if state.status != http.StatusOK || state.header.Get("cache-control") != "no-store" || room.Session == room.ID ||
-		!strings.Contains(state.body, `"sessions":[{"id":"`+room.Session+`","title":"Garden","players":0,"max":2,"started":"`) ||
+	// The games alone: neither the session, its code, the room, a ticket nor a name.
+	if state.status != http.StatusOK || state.header.Get("cache-control") != "no-store" ||
 		!strings.HasPrefix(state.body, `{"games":[{"release":"shared","title":"Garden","players":{"min":1,"max":2},"multiplayer":true,"hue":2},`+
 			`{"release":"alone","title":"Walk","players":{"min":1,"max":1},"multiplayer":false,"hue":3}],`) || !strings.HasSuffix(state.body, `,"pair":null,"edit":null,"link":null,"spaces":false}`+"\n") {
 		t.Fatalf("the state: %+v", state)
@@ -120,13 +120,12 @@ func TestTheLobbyIsServedOnPlayerListeners(t *testing.T) {
 		}
 	}
 
-	typed := strings.ToLower((*session.Code)[:2]) + "-" + (*session.Code)[2:]
-	joined := post("/lobby/join", `{"code":"`+typed+`","name":"Cy"}`, origin)
+	joined := post("/lobby/join", `{"code":"`+*session.Code+`","name":"Cy"}`, origin)
 	if joined.status != http.StatusOK || !strings.HasPrefix(joined.body, `{"link":"http://`+host+`/join/`+room.ID+`#seat=`) {
 		t.Fatalf("a join: %+v", joined)
 	}
 	if got := post("/lobby/join", `{"code":"ZZZZ","name":"Cy"}`, origin); got.status != http.StatusNotFound ||
-		!strings.Contains(got.body, "No session has that code.") {
+		!strings.Contains(got.body, "No session is open at this link.") {
 		t.Fatalf("a wrong code: %+v", got)
 	}
 	// Refused input is no wrong code: ten of each, and the right code still joins.
@@ -196,17 +195,22 @@ func TestTheOwnerOffersReleasesAndSeesSessionCodes(t *testing.T) {
 		t.Fatal("a refused offer changed the list")
 	}
 
-	// The owner's LAN room is a session too; the room summaries carry its code.
+	// The owner's LAN room is a session too, with a code; the room summaries don't tell it.
 	created := call(t, s, http.MethodPost, host, "/api/rooms", owner, `{"releaseId":"shared","lan":true}`, nil)
-	var room struct{ ID, Code, Link string }
-	if json.Unmarshal([]byte(created.body), &room) != nil || created.status != http.StatusCreated || sessionCode(room.Code) == "" {
+	var made struct{ ID string }
+	if json.Unmarshal([]byte(created.body), &made) != nil || created.status != http.StatusCreated || strings.Contains(created.body, `"code"`) {
 		t.Fatalf("a LAN room: %+v", created)
 	}
+	room, err := rooms.Get(made.ID)
+	if err != nil || sessionCode(room.Code) == "" {
+		t.Fatalf("the LAN room's code: %+v %v", room, err)
+	}
 	listed := call(t, s, http.MethodGet, host, "/api/rooms", owner, "", nil)
-	if !strings.Contains(listed.body, `"code":"`+room.Code+`"`) {
+	if !strings.Contains(listed.body, `"id":"`+room.ID+`"`) || strings.Contains(listed.body, `"code"`) {
 		t.Fatalf("the rooms list: %s", listed.body)
 	}
-	if link := call(t, s, http.MethodGet, host, "/api/rooms/"+room.ID+"/link", owner, "", nil); !strings.Contains(link.body, `"code":"`+room.Code+`"`) {
+	if link := call(t, s, http.MethodGet, host, "/api/rooms/"+room.ID+"/link", owner, "", nil); link.status != http.StatusOK ||
+		strings.Contains(link.body, `"code"`) {
 		t.Fatalf("the room's link: %s", link.body)
 	}
 	// Sharing on the network started the LAN listener, where the lobby is for other devices: on the player host.
@@ -272,7 +276,7 @@ func TestABoxSendsDevicesThatArentPairedToTheLobby(t *testing.T) {
 		lobby.editorAt = func(host string) string { return "http://" + host + portSuffix(port) }
 		l := &Listener{rooms: rooms, port: 4174, config: listenerConfig{lan: true, lobby: lobby,
 			box: &playerReach{hosts: func() []string { return []string{"zirbel.local", "[fd00::2]"} }, network: onBoxNetwork}}}
-		if got := call(t, l, http.MethodGet, "[fd00::2]:4174", "/lobby/state", "[fd00::5]:5000", "", nil); got.body != `{"games":[],"sessions":[],"pair":"`+want+`/pair","edit":"`+want+`/edit","link":"http://[fd00::2]:4174/","spaces":false}`+"\n" {
+		if got := call(t, l, http.MethodGet, "[fd00::2]:4174", "/lobby/state", "[fd00::5]:5000", "", nil); got.body != `{"games":[],"pair":"`+want+`/pair","edit":"`+want+`/edit","link":"http://[fd00::2]:4174/","spaces":false}`+"\n" {
 			t.Errorf("the pairing link with the editor on %d: %+v", port, got)
 		}
 	}

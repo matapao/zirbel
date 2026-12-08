@@ -18,7 +18,7 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
 const GRACE = 90_000;
 const INVITE = 4 * 60 * 60 * 1000;
 const IDLE = 20 * 60 * 1000;
-/** How long a seat the lobby holds for someone waits for them: they may read out the code before they go in. */
+/** How long a seat the lobby holds for someone waits for them: they may show the others the QR code before they go in. */
 const LOBBY_TICKET = 5 * 60 * 1000;
 
 export type Peer = {
@@ -83,15 +83,12 @@ export class Room {
   readonly invite = secret();
   readonly documentKey = secret();
   readonly inviteExpires = Date.now() + INVITE;
-  readonly started = Date.now();
-  /** The lobby's name for this room: for its list alone, never enough to join. */
-  readonly session = randomBytes(6).toString('hex');
   readonly simulation: Simulation | null;
   /** A net game's space, which its players are members of and its own netcode plays over: its id, and the invitation
    *  in its link. A net room has none alone, or when no spaces kernel runs. */
   space: { readonly id: string; readonly invite: string } | null = null;
-  /** The space's participants and whether any is connected, as the kernel last listed them. */
-  members = { participants: 0, connected: false };
+  /** Whether any of the space's members is connected, as the kernel last listed them. */
+  members = { connected: false };
   /** When the space was opened, on the monotonic clock. */
   spaceOpened = 0;
   readonly seats = new Map<string, Seat>();
@@ -103,7 +100,7 @@ export class Room {
   readonly solo: boolean;
   readonly access: 'local' | 'lan';
   readonly development: boolean;
-  /** The short code a session is joined by, from the lobby. */
+  /** The token a session is joined by, which its link from the lobby holds (core/lobby.ts). */
   code: string | null;
   /** The address that started the session in the lobby. */
   readonly startedBy: string | undefined;
@@ -135,13 +132,7 @@ export class Room {
       access: this.access,
       seats,
       status: this.status(seats),
-      ...(this.code ? { code: this.code } : {}),
     };
-  }
-
-  /** The player seats taken now, by players connected or still within their grace. */
-  get players() {
-    return this.space ? this.members.participants : this.used('player');
   }
 
   /** The room's state in its summary: closed, active while a seat or the space's member is connected, else waiting. */
@@ -333,7 +324,7 @@ export class Room {
     // A room with a space lives as long as its space: the kernel ends one nobody plays in (Players' sweep).
     if (this.space) return !this.closed;
     // A shared room stays open as long as its invitation is valid, so a link
-    // printed by a headless host still works after a quiet spell. One from the lobby is joined by its code instead.
+    // printed by a headless host still works after a quiet spell. One from the lobby is joined by its link's token instead.
     const now = Date.now();
     if (
       !this.connected &&
