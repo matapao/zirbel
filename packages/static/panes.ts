@@ -122,6 +122,10 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
     },
     /** The pairing changed: the cards hold its link. */
     pairingChanged: drawCards,
+    /** The display opened after the game set its layouts: each pane's show again, at its own seat. */
+    again() {
+      for (const one of playing) one.again();
+    },
     /** Each phone's input, as the page read it this frame: split, each pane's own as its place 0. */
     input(list: PlaceInput[]) {
       if (count === 1) {

@@ -75,9 +75,11 @@ const sources = (modules: string[]): HtmlSources => ({
   style: (text) => text.replace('pic.png', 'data:image/png;base64,AA=='),
 });
 
-test("a page's references become what the frame holds: modules by address, stylesheets and pictures inline", () => {
+test("a page's references become what the frame holds: modules by address, stylesheets and pictures inline, its <base> and policy gone", () => {
   const html = [
     '<!doctype html><html><head><base href="https://elsewhere.test/">',
+    '<meta http-equiv="Content-Security-Policy" content="script-src \'self\'; base-uri \'none\'">',
+    '<meta name="theme-color" content="#07081a">',
     '<link rel="modulepreload" href="./assets/main.js">',
     '<script type="module" crossorigin src="./assets/main.js"></script>',
     '<link rel="stylesheet" crossorigin href="./assets/app.css">',
@@ -93,7 +95,8 @@ test("a page's references become what the frame holds: modules by address, style
   assert.ok(references.files.includes(BASE + 'big.png'));
   assert.deepEqual(references.inline, ['import "./x.js";']);
   const page = rewriteHtml(html, BASE, sources([BASE + 'assets/main.js']));
-  assert.doesNotMatch(page, /<base|modulepreload/);
+  assert.doesNotMatch(page, /<base|modulepreload|Content-Security-Policy/);
+  assert.match(page, /<meta name="theme-color" content="#07081a">/, 'other <meta>s stay');
   assert.match(page, /<script type="module"[^>]*>import "http:\/\/tv\.test\/games\/demo\/assets\/main\.js";<\/script>/);
   assert.match(page, /<style[^>]*>body\{margin:0\}<\/style>/);
   assert.match(page, /import "http:\/\/tv\.test\/games\/demo\/x\.js";/);

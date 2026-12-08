@@ -19,6 +19,8 @@ test('the library, the pairing and the places, and a game played with a phone an
   const titles = await page.locator('#games .box').evaluateAll((boxes) => boxes.map((box) => box.ariaLabel));
   assert.deepEqual(titles, [
     'Play Controller check',
+    'Play Derby',
+    'Play Drifting',
     'Play Kattene Hopper',
     'Play Keyboard dash',
     'Play Net dots',

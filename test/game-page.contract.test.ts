@@ -1,6 +1,6 @@
 // The game page on both hosts, byte for byte as game-page.ts writes it: a net game whose zirbel.json names an adapter
 // loads it last, as a module from beside its document; a game whose zirbel.json gives gamepad inputs keys (controls.keys)
-// carries them ahead of game-sdk; and every other game's page is as it was.
+// and its phones a layout (controls.layout) carries them ahead of game-sdk; and every other game's page is as it was.
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -47,6 +47,11 @@ for (const host of hostsUnderTest()) {
                   {},
                   { name: 'Line\u2028break' },
                 ],
+                layout: {
+                  title: 'KEYS </script>',
+                  right: [{ label: 'GAS', id: 'rt', type: 'slider', axis: 'y' }],
+                  left: [{ type: 'dpad', id: 'dpad', axes: 'x' }],
+                },
               },
             }),
           }),
@@ -113,11 +118,13 @@ for (const host of hostsUnderTest()) {
           name === 'adapter',
           name,
         );
-        // A game's controls reach game-sdk ahead of it, keys sorted by input and each place's fields in order, no "<" to close
-        // the tag; a game without them has none.
+        // A game's controls reach game-sdk ahead of it, keys sorted by input, each place's fields and the layout's in order,
+        // no "<" to close the tag; a game without them has none.
         const controls =
           '<script type="application/json" id="zirbel-controls">{"keys":{"a":"Space","left":"ArrowLeft","start":"Enter"},' +
-          '"players":[{"keys":{"a":"KeyJ"},"name":"Red \\u003c/script> car","color":"#d03030"},{},{"name":"Line\u2028break"}]}</script>' +
+          '"players":[{"keys":{"a":"KeyJ"},"name":"Red \\u003c/script> car","color":"#d03030"},{},{"name":"Line\u2028break"}],' +
+          '"layout":{"left":[{"type":"dpad","id":"dpad","axes":"x"}],"right":[{"type":"slider","id":"rt","label":"GAS","axis":"y"}],' +
+          '"title":"KEYS \\u003c/script>"}}</script>' +
           '<script crossorigin="anonymous" src="' +
           runtime +
           'game-sdk.js"></script>';

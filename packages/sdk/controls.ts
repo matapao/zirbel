@@ -2,7 +2,11 @@
 // (up/down/left/right: the d-pad, and the left stick beyond half way) to KeyboardEvent codes, which the game frame
 // presses as a keyboard would (packages/web/game-keys.ts). controls.keys are P1's keys; controls.players gives each
 // place (P1 to P8) its own keys, and the name and colour of what it drives, and where it is given controls.keys is not
-// used. The map is the folder's, never part of the game itself. No Zod: the game frame reads these too.
+// used. controls.layout is what the phones show while the game runs and hasn't sent a layout of its own: one it could
+// send with zirbel.controls.layout, which the frame sends for it as the game starts. The map is the folder's, never part
+// of the game itself. No Zod: the game frame reads these too.
+import { boundedJson } from './bounded.ts';
+
 export const CONTROL_INPUTS = [
   'a',
   'b',
@@ -31,7 +35,9 @@ export const PLACE_COLOR = /^#[0-9a-fA-F]{6}$/;
 export type ControlKeys = Partial<Record<ControlInput, string>>;
 export type PlaceLabel = { name?: string | undefined; color?: string | undefined };
 type ControlPlayer = { keys?: ControlKeys } & PlaceLabel;
-export type Controls = { keys?: ControlKeys; players?: ControlPlayer[] };
+/** A layout's compact JSON, in UTF-8 bytes, as the hosts take one (pad-controls.ts' LAYOUT_BYTES, which comes with Zod). */
+const LAYOUT_BYTES = 8192;
+export type Controls = { keys?: ControlKeys; players?: ControlPlayer[]; layout?: Record<string, unknown> };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -57,11 +63,21 @@ export function checkedLabel(value: unknown): PlaceLabel | undefined {
   return { ...(name === undefined ? {} : { name }), ...(color === undefined ? {} : { color }) };
 }
 
-/** A game's controls as zirbel.json gives them: its keys, and its players (1 to 8, each an object whose keys, name and
- *  colour are right where given; other fields aside), each part only where it is right, in the order both hosts write. */
+/** A layout for the phones as zirbel.json gives it: an object of compact JSON that zirbel.controls.layout takes, up to 8
+ *  KB; or nothing. Its controls are the hosts' to check, with Zod (pad-controls.ts): core/game-files.ts and the Go host
+ *  keep it only where a screen's game could send it, and its phones' host checks it again as it goes to them. */
+function checkedLayout(value: unknown): Record<string, unknown> | undefined {
+  if (!isObject(value) || !boundedJson(value)) return undefined;
+  return new TextEncoder().encode(JSON.stringify(value)).length <= LAYOUT_BYTES ? value : undefined;
+}
+
+/** A game's controls as zirbel.json gives them: its keys, its players (1 to 8, each an object whose keys, name and
+ *  colour are right where given; other fields aside) and its layout, each part only where it is right, in the order both
+ *  hosts write. */
 export function checkedControls(value: unknown): Controls | undefined {
   if (!isObject(value)) return undefined;
   const keys = checkedKeys(value.keys);
+  const layout = checkedLayout(value.layout);
   const list = value.players;
   let players: ControlPlayer[] | undefined =
     Array.isArray(list) && list.length && list.length <= MAX_PLACES ? [] : undefined;
@@ -74,7 +90,9 @@ export function checkedControls(value: unknown): Controls | undefined {
     }
     players!.push({ ...(own ? { keys: own } : {}), ...label });
   }
-  return keys || players ? { ...(keys ? { keys } : {}), ...(players ? { players } : {}) } : undefined;
+  return keys || players || layout
+    ? { ...(keys ? { keys } : {}), ...(players ? { players } : {}), ...(layout ? { layout } : {}) }
+    : undefined;
 }
 
 /** The keys place k presses: its player's where the game lists players, else controls.keys for P1. */

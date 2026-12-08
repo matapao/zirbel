@@ -2,9 +2,10 @@
 // this page, and what goes over it. To the frame: its places (zirbel.seats: the controls' phones and this device's own
 // gamepads, P1 to P8 as places 0 to 7), each phone's input (zirbel.input), the files it asks for (zirbel.file), and a
 // game sharing state's room (zirbel.room). From the frame: what it asks of its controllers (zirbel.controls: layouts,
-// pictures, theme, rumble, checked here as the host's controls take them), a gamepad's rumble, its state and its
-// errors. A net game's space is shared with the frame (multiplayer.ts). On a split screen each pane is a frame of its
-// own (panes.ts), a member of the space of its own, and only P1's is heard (pane).
+// its zirbel.json's first, pictures, theme, rumble, checked here as the host's controls take them; a display that opens
+// later gets its layouts again), a gamepad's rumble, its state and its errors. A net game's space is shared with the
+// frame (multiplayer.ts). On a split screen each pane is a frame of its own (panes.ts), a member of the space of its
+// own, and only P1's is heard (pane).
 import { MAX_PLACES } from '../sdk/controls.ts';
 import { isPlace, rumbleEffect, type PlaceInput } from '../web/game-controls.ts';
 import { forControls, type Display, type Seat } from './controls.ts';
@@ -61,6 +62,9 @@ export async function playGame(view: HTMLElement, context: Context) {
   frame.referrerPolicy = 'no-referrer';
   let port: MessagePort | undefined;
   let themed = false;
+  /** The layouts the game set, for every place and for each (its zirbel.json's first, which the frame sends for it), to
+   *  show again on a display that opens after them. */
+  let layouts: unknown[] = [];
   const post = (type: string, value: unknown, transfer: Transferable[] = []) =>
     port?.postMessage({ type, value }, transfer);
 
@@ -162,8 +166,12 @@ export async function playGame(view: HTMLElement, context: Context) {
         },
         (reason: unknown) => post('zirbel.file', { id, error: String((reason as Error)?.message ?? reason) }),
       );
-    } else if (type === 'zirbel.controls') fromControls(value);
-    else if (type === 'zirbel.rumble' && message && isPlace(message.slot) && phoneAt(message.slot)) {
+    } else if (type === 'zirbel.controls') {
+      const at = message?.place;
+      if (message?.op === 'layout' && (at === undefined || isPlace(at)))
+        layouts = at === undefined ? [value] : [...layouts.filter((sent) => record(sent)?.place !== at), value];
+      fromControls(value);
+    } else if (type === 'zirbel.rumble' && message && isPlace(message.slot) && phoneAt(message.slot)) {
       const effect = rumbleEffect(message.duration, message.strong, message.weak);
       const at = message.slot;
       call((display) => display.rumble(at + 1, effect));
@@ -207,6 +215,10 @@ export async function playGame(view: HTMLElement, context: Context) {
         'zirbel.input',
         list.filter((item) => item.place < MAX_PLACES),
       );
+    },
+    /** The display opened after the game set its layouts: it shows them. */
+    again() {
+      for (const value of layouts) fromControls(value);
     },
     /** Ends the game: its port, its space, its frame, and the layouts it set on the controllers. */
     close(layout: object) {

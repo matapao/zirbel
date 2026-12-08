@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { compactProperties, MAX_REGISTERED_OBJECTS } from './bounded.ts';
 import { CONTROL_INPUTS, KEY_CODE, MAX_PLACES, PLACE_COLOR, PLACE_NAME } from './controls.ts';
 import { GAME_FILE_TYPES } from './file-types.ts';
+import { padLayout } from './pad-controls.ts';
 
 export { boundedJson, MAX_REGISTERED_OBJECTS } from './bounded.ts';
 
@@ -20,8 +21,8 @@ export const gameFilePath = pathWith(Object.keys(GAME_FILE_TYPES));
 // game page loads after the game's document, so the game itself carries nothing of Zirbel's.
 export const adapterPath = pathWith(['js', 'mjs']);
 export const MAX_GAME_FILES = 1000;
-// The keys a game's zirbel.json gives gamepad inputs, for a game that reads only the keyboard, and each place's own keys,
-// name and colour (controls.ts).
+// The keys a game's zirbel.json gives gamepad inputs, for a game that reads only the keyboard, each place's own keys,
+// name and colour, and the layout its phones show while it hasn't sent one of its own (controls.ts).
 const controlKeys = z.partialRecord(z.enum(CONTROL_INPUTS), z.string().regex(KEY_CODE));
 const gameControls = z.strictObject({
   keys: controlKeys.optional(),
@@ -36,6 +37,7 @@ const gameControls = z.strictObject({
     .min(1)
     .max(MAX_PLACES)
     .optional(),
+  layout: padLayout.optional(),
 });
 const gameFiles = z
   .record(gameFilePath, z.string().regex(/^[a-f0-9]{64}$/))
