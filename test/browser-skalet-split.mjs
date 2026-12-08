@@ -238,7 +238,8 @@ test(
     const slow = '**/games/net-dots/index.html';
     await page.route(slow, async (route) => {
       await new Promise((done) => setTimeout(done, 1500));
-      await route.continue();
+      // Let go of once the test has seen what it waited for (unroute), it goes on by itself.
+      await route.continue().catch(() => {});
     });
     await pane(page, 1).locator('[data-key="p1:net-dots"]').click();
     await pane(page, 2).locator('[data-key="p2:net-dots"]').click();
