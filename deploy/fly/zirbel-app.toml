@@ -1,0 +1,49 @@
+# zirbel.app: the same image as fly.toml's zirbel-next, deployed to the fly app "zirbel", which holds zirbel.app's
+# address and certificates (and www.zirbel.app, zirbel.network and www.zirbel.network). From the repository's root,
+# with deps/skalet checked out at a Skalet whose serve takes --public, once zirbel-next has been checked:
+#   fly deploy . --config deploy/fly/zirbel-app.toml --dockerfile deploy/fly/Dockerfile \
+#     --ignorefile deploy/fly/Dockerfile.dockerignore --ha=false
+# One machine alone (--ha=false), as for zirbel-next: the sessions and spaces live in its memory.
+app = "zirbel"
+primary_region = "arn"
+kill_signal = "SIGTERM"
+kill_timeout = "10s"
+
+# Each host name the app's certificates hold is an origin of its own: a visitor's links and QR codes stay on the one
+# they came by. Any other host name is refused.
+[env]
+  SKALET_PUBLIC = "zirbel/play=https://zirbel.app zirbel/play=https://www.zirbel.app zirbel/play=https://zirbel.network zirbel/play=https://www.zirbel.network"
+  SKALET_CLIENT_ADDRESS_HEADER = "Fly-Client-IP"
+
+# The app's volume holds what the earlier zirbel.app kept (its game store). Skalet reads none of it: it is mounted
+# apart from Skalet's own state, so it stays as it was.
+[[mounts]]
+  source = "zirbel_data"
+  destination = "/var/earlier-zirbel"
+
+[http_service]
+  # The app's lan listener, play: the only port the proxy reaches.
+  internal_port = 4111
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 200
+    hard_limit = 240
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/.well-known/skalet"
+    timeout = "5s"
+    [http_service.checks.headers]
+      Host = "zirbel.app"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
