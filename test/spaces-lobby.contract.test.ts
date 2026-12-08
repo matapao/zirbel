@@ -11,8 +11,8 @@ const hosts = hostsUnderTest();
 const kernels = kernelsUnderTest();
 const CODE = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/;
 const PAGE_POLICY =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
-  "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
+  "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 async function editorWith(t: TestContext, command: string[], binary: string, env: Record<string, string> = {}) {
   const data = spacesFixtures(t);

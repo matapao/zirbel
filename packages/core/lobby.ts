@@ -6,6 +6,7 @@ import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lobbyFile, type Manifest } from '../sdk/contracts.ts';
+import { builtLooks, coverPicture, type BuiltLooks } from './game-looks.ts';
 import { atomicWrite, ZirbelError } from './projects.ts';
 import type { Releases } from './releases.ts';
 import type { Room } from './room.ts';
@@ -98,9 +99,12 @@ const byTitle = (a: string, b: string) => {
   return a > b ? 1 : 0;
 };
 
+/** What the lobby keeps of a release it has read: its manifest, its looks and its cover picture. */
+type Known = { manifest: Manifest; looks: BuiltLooks; cover: ReturnType<typeof coverPicture> };
+
 export class Lobby {
   private offers: string[];
-  private readonly manifests = new Map<string, Manifest>();
+  private readonly known = new Map<string, Known>();
   private readonly tries: CodeTries;
   private readonly rooms: Rooms;
   private readonly releases: Releases;
@@ -160,18 +164,19 @@ export class Lobby {
     return manifest.simulation !== null && (manifest.simulation !== 'net-v2' || this.spaces);
   }
 
-  /** What the lobby shows on a listener: the offered games by title, and that listener's sessions with a code, newest
-   *  first, and whether games with their own netcode are played together here now (spaces). Neither codes nor seats'
-   *  names are in it. */
+  /** What the lobby shows on a listener: the offered games by title, each with its looks (game-looks.ts), and that
+   *  listener's sessions with a code, newest first, and whether games with their own netcode are played together here
+   *  now (spaces). Neither codes nor seats' names are in it. */
   state(access: Room['access']) {
     const games = this.offered()
       .flatMap((release) => {
-        let manifest: Manifest;
+        let known: Known;
         try {
-          manifest = this.manifest(release);
+          known = this.read(release);
         } catch {
           return [];
         }
+        const { manifest, looks } = known;
         if (!manifest.permissions.play) return [];
         return [
           {
@@ -179,6 +184,7 @@ export class Lobby {
             title: manifest.title,
             players: { min: manifest.players.min, max: manifest.players.max },
             multiplayer: this.together(manifest),
+            ...looks,
           },
         ];
       })
@@ -240,10 +246,35 @@ export class Lobby {
     return room.id;
   }
 
-  // A release never changes under its id, so its manifest is read once.
+  /** The cover picture of an offered game, which its card in the lobby shows. */
+  cover(releaseId: string) {
+    if (!this.offers.includes(releaseId)) throw new ZirbelError(404, 'That game is not in the lobby.');
+    const { manifest, cover } = this.read(releaseId);
+    if (!manifest.permissions.play) throw new ZirbelError(404, 'That game is not in the lobby.');
+    if (!cover) throw new ZirbelError(404, 'That game has no cover.');
+    return cover;
+  }
+
   private manifest(releaseId: string) {
-    let manifest = this.manifests.get(releaseId);
-    if (!manifest) this.manifests.set(releaseId, (manifest = this.releases.read(releaseId).manifest));
-    return manifest;
+    return this.read(releaseId).manifest;
+  }
+
+  // A release never changes under its id, so it is read once.
+  private read(releaseId: string) {
+    let known = this.known.get(releaseId);
+    if (!known) {
+      const { manifest, game, assets } = this.releases.read(releaseId);
+      const bytes = (hash: string) => {
+        const data = assets[hash];
+        return data === undefined ? undefined : Buffer.from(data, 'base64');
+      };
+      known = {
+        manifest,
+        looks: builtLooks(manifest.gameId, game.files, bytes),
+        cover: coverPicture(game.files, bytes),
+      };
+      this.known.set(releaseId, known);
+    }
+    return known;
   }
 }

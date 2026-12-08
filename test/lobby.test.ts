@@ -14,7 +14,9 @@ import {
   SESSIONS_PER_ADDRESS,
   WRONG_CODES,
 } from '../packages/core/lobby.ts';
+import { importGameFolder } from '../packages/core/game-files.ts';
 import { Rooms } from '../packages/core/rooms.ts';
+import { hueOf } from '../packages/sdk/looks.ts';
 import { Players } from '../packages/server/hosting.ts';
 import { playerLink } from '../packages/web/lobby-link.ts';
 import { install, joinRoom, rights, sharedGame } from './helpers.ts';
@@ -106,10 +108,29 @@ test('the owner offers one release per game, kept in lobby.json', (t) => {
 test('the lobby lists offered games by title and its listener’s sessions newest first, without codes', async (t) => {
   const { lobby, rooms, games } = lobbyFor(t);
   for (const game of [games.tiles, games.shared, games.alone]) lobby.offer(game.releaseId, true);
+  const hue = (game: { gameId: string }) => hueOf(game.gameId);
   assert.deepEqual(lobby.state('lan').games, [
-    { release: games.alone.releaseId, title: 'Alone', players: { min: 1, max: 1 }, multiplayer: false },
-    { release: games.shared.releaseId, title: 'Shared', players: { min: 1, max: 2 }, multiplayer: true },
-    { release: games.tiles.releaseId, title: 'Tiles', players: { min: 1, max: 2 }, multiplayer: true },
+    {
+      release: games.alone.releaseId,
+      title: 'Alone',
+      players: { min: 1, max: 1 },
+      multiplayer: false,
+      hue: hue(games.alone),
+    },
+    {
+      release: games.shared.releaseId,
+      title: 'Shared',
+      players: { min: 1, max: 2 },
+      multiplayer: true,
+      hue: hue(games.shared),
+    },
+    {
+      release: games.tiles.releaseId,
+      title: 'Tiles',
+      players: { min: 1, max: 2 },
+      multiplayer: true,
+      hue: hue(games.tiles),
+    },
   ]);
   const first = await lobby.start('lan', '192.168.1.20', games.shared.releaseId, 'Ada');
   const second = await lobby.start('lan', '192.168.1.21', games.tiles.releaseId, 'Bo');
@@ -286,4 +307,45 @@ test('the lobby page goes only to its own listener’s /join/ links, with the ?n
   );
   for (const elsewhere of ['http://elsewhere.test/join/r1#seat=t1', '/lobby/state', '//192.168.1.3:4174/join/r1'])
     assert.throws(() => playerLink(elsewhere, lobby), /unexpected link/, elsewhere);
+});
+
+test("an offered game's looks come from its zirbel.json, what isn't right left out, and its cover picture is served", (t) => {
+  const { lobby, projects, releases, games } = lobbyFor(t);
+  const file = (text: string | Buffer) => Buffer.from(text).toString('base64');
+  const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const credits = [{ work: 'Song', artist: 'Bo', license: 'CC-BY-4.0', url: 'https://example.com/song' }];
+  const looks = {
+    title: 'Not the title',
+    cover: { hue: 205.4, focus: [0.5, 0.62] },
+    stage: 'alpha',
+    back: ['One.', ' Two. '],
+    madeBy: 7,
+    credits,
+  };
+  const project = importGameFolder(projects, {
+    title: 'Pictured',
+    files: {
+      'index.html': file('<!doctype html><p>hi</p>'),
+      'zirbel.json': file(JSON.stringify(looks)),
+      'cover.png': file(picture),
+    },
+  });
+  const release = releases.package(project.id, 'main', rights, true).manifest;
+  lobby.offer(release.releaseId, true);
+  lobby.offer(games.alone.releaseId, true);
+  assert.deepEqual(lobby.state('lan').games[1], {
+    release: release.releaseId,
+    title: 'Pictured',
+    players: { min: 1, max: 1 },
+    multiplayer: false,
+    hue: 205,
+    cover: 'cover.png',
+    focus: [0.5, 0.62],
+    stage: 'alpha',
+    back: ['One.', 'Two.'],
+    credits,
+  });
+  assert.deepEqual(lobby.cover(release.releaseId), { bytes: picture, type: 'image/png' });
+  assert.throws(() => lobby.cover(games.alone.releaseId), /That game has no cover/);
+  assert.throws(() => lobby.cover(games.tiles.releaseId), /That game is not in the lobby/);
 });

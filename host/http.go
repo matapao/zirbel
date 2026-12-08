@@ -50,6 +50,8 @@ func typeFor(name string) string {
 		return "text/plain; charset=utf-8"
 	case ".wasm":
 		return "application/wasm"
+	case ".woff2":
+		return "font/woff2"
 	}
 	return "application/octet-stream"
 }

@@ -156,6 +156,9 @@
   letter-spacing: 0.04em;
   color: rgba(255, 244, 220, 0.5);
 }
+.cart-brand::before {
+  content: 'zirbel';
+}
 /* The label: the cover's picture with a band in the game's hue, or a sunset over a grid. */
 .cart-label {
   position: relative;
@@ -255,6 +258,9 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--z-label);
+}
+.cart-stage::before {
+  content: attr(data-name);
 }
 .cart[data-stage='alpha'] .cart-stage {
   border-color: var(--z-acc);

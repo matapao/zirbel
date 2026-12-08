@@ -75,9 +75,15 @@ function face(game: CardGame) {
     picture.src = game.picture;
     label.append(picture);
   } else label.append(sunset());
+  // The shell's words are drawn by the style sheet, so the card's visible text stays inside its name, Play and the
+  // title; the stage is told on the back.
   const stage = game.stage && STAGE_NAMES[game.stage];
-  if (stage) label.append(el('span', 'cart-stage', stage));
-  shell.append(el('span', 'cart-grip'), el('span', 'cart-brand', 'zirbel'), label);
+  if (stage) {
+    const badge = el('span', 'cart-stage');
+    badge.dataset.name = stage;
+    label.append(badge);
+  }
+  shell.append(el('span', 'cart-grip'), el('span', 'cart-brand'), label);
   return shell;
 }
 

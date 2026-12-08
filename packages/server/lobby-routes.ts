@@ -8,12 +8,12 @@ import { ZirbelError } from '../core/projects.ts';
 import { lobbyJoin, lobbyStart } from '../sdk/contracts.ts';
 import { clientAddress } from './app-host.ts';
 import { body, checkOrigin, reply, typeFor } from './http.ts';
-import { sendImmutable, type LobbyFiles } from './runtime-files.ts';
+import { runtimeEntry, sendImmutable, type LobbyFiles, type RuntimeEntry } from './runtime-files.ts';
 
-/** The lobby page runs its own script and style alone, and talks only to its listener. */
+/** The lobby page runs its own script, style and font alone, and talks only to its listener. */
 const PAGE_POLICY =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
-  "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
+  "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 /** The pad page's, which also reaches the pads socket on its own host, over plain ws: as the player page does. */
 const padPolicy = (host: string) =>
@@ -28,7 +28,17 @@ const PAD_PAGE = /^\/pad(?:\/[A-Za-z0-9-]{1,16})?$/;
 // nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- plain HTTP by design
 const tvPolicy = (host: string) => PAGE_POLICY.replace("connect-src 'self'", "connect-src 'self' ws://" + host);
 /** The scripts and styles beside the lobby's, TV's and pad's pages, served by their own names. */
-const PAGE_FILES = ['/lobby.js', '/lobby.css', '/tv.js', '/tv.css', '/pad.js', '/pad.css', '/pad-layout.css'];
+const PAGE_FILES = [
+  '/lobby.js',
+  '/lobby.css',
+  '/library.css',
+  '/zirbel-address.woff2',
+  '/tv.js',
+  '/tv.css',
+  '/pad.js',
+  '/pad.css',
+  '/pad-layout.css',
+];
 
 /** The lobby's own page or file a path names, if it names one. */
 function lobbyFile(pathname: string) {
@@ -59,6 +69,10 @@ const seatLink = (origin: string, room: { id: string; space: { id: string } | nu
 /** /lobby/spaces/<id>: the room of a space, for a link the kernel formed (/join#skalet.space=…), which the lobby page at
  *  /join goes on from. */
 const SPACE_ROUTE = /^\/lobby\/spaces\/([0-9a-f]{12})$/;
+/** /lobby/covers/<release>: an offered game's cover picture, which its card shows. A release never changes under its
+ *  id, so it is kept as long as a browser keeps anything. */
+const COVER_ROUTE = /^\/lobby\/covers\/([a-z0-9][a-z0-9_-]{0,79})$/;
+const covers = new WeakMap<object, RuntimeEntry>();
 
 /** Answers a lobby request on a listener for access, or says it is none. */
 export async function lobbyRequest(
@@ -104,6 +118,14 @@ export async function lobbyRequest(
     const input = lobbyJoin.parse(await body(request, 4096));
     const { room, ticket } = await context.lobby.join(access, address, input.code, input.name);
     reply(response, { link: seatLink(url.origin, room, ticket) });
+    return true;
+  }
+  const release = COVER_ROUTE.exec(pathname)?.[1];
+  if (release && method === 'GET') {
+    const cover = context.lobby.cover(release);
+    let entry = covers.get(cover);
+    if (!entry) covers.set(cover, (entry = runtimeEntry('cover', cover.bytes)));
+    sendImmutable(request, response, cover.type, entry);
     return true;
   }
   const space = SPACE_ROUTE.exec(pathname)?.[1];

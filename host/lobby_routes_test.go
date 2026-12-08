@@ -110,8 +110,8 @@ func TestTheLobbyIsServedOnPlayerListeners(t *testing.T) {
 	// Neither the code, the room, a ticket nor a name: the session's own id alone.
 	if state.status != http.StatusOK || state.header.Get("cache-control") != "no-store" || room.Session == room.ID ||
 		!strings.Contains(state.body, `"sessions":[{"id":"`+room.Session+`","title":"Garden","players":0,"max":2,"started":"`) ||
-		!strings.HasPrefix(state.body, `{"games":[{"release":"shared","title":"Garden","players":{"min":1,"max":2},"multiplayer":true},`+
-			`{"release":"alone","title":"Walk","players":{"min":1,"max":1},"multiplayer":false}],`) || !strings.HasSuffix(state.body, `,"pair":null,"edit":null,"link":null,"spaces":false}`+"\n") {
+		!strings.HasPrefix(state.body, `{"games":[{"release":"shared","title":"Garden","players":{"min":1,"max":2},"multiplayer":true,"hue":2},`+
+			`{"release":"alone","title":"Walk","players":{"min":1,"max":1},"multiplayer":false,"hue":3}],`) || !strings.HasSuffix(state.body, `,"pair":null,"edit":null,"link":null,"spaces":false}`+"\n") {
 		t.Fatalf("the state: %+v", state)
 	}
 	for _, secret := range []string{*session.Code, room.ID, ticket, "Ada"} {

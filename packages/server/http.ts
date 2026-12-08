@@ -13,6 +13,7 @@ export const contentType: Record<string, string> = {
   svg: 'image/svg+xml',
   txt: 'text/plain; charset=utf-8',
   wasm: 'application/wasm',
+  woff2: 'font/woff2',
 };
 export const typeFor = (name: string) => contentType[name.split('.').at(-1) ?? ''] ?? 'application/octet-stream';
 const editorFiles = /^(?:editor-chunks\/[a-zA-Z0-9_.-]+|workspace\.js|workspace\.css|favicon\.svg)$/;

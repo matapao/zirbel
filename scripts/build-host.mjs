@@ -24,12 +24,14 @@ for (const file of runtime) cpSync('dist/web/' + file, web + '/' + file);
 cpSync('dist/web/skalet.json', web + '/skalet.json');
 // The guides the editor's MCP server gives agents, served as resources (mcp.go).
 cpSync('dist/web/mcp-guides', web + '/mcp-guides', { recursive: true });
-// The lobby's page and files, which every player listener serves at / and beside it, the TV page's at /tv and the pad
-// page's at /pad: the host's own too.
+// The lobby's page and files, which every player listener serves at / and beside it (the library's look and the
+// wordmark's font too), the TV page's at /tv and the pad page's at /pad: the host's own too.
 for (const file of [
   'lobby.html',
   'lobby.js',
   'lobby.css',
+  'library.css',
+  'zirbel-address.woff2',
   'tv.html',
   'tv.js',
   'tv.css',
