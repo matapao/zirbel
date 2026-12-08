@@ -93,6 +93,10 @@ export async function editorsSession(_t: TestContext, { editor: base, account }:
   const opened = await device('GET', '/api/projects/' + meadow.id, { editor: ada });
   const read = opened.body as Game;
   steps.push({ status: opened.status, body: { title: read.title, revisions: read.revisions.length } });
+  // Its card in the library: its looks (a hue from its id, which differs between the runs), and no cover picture.
+  const looks = await device('GET', '/api/projects/' + meadow.id + '/looks', { editor: ada });
+  steps.push({ status: looks.status, body: Object.keys(looks.body as object) });
+  await status(device('GET', '/api/projects/' + meadow.id + '/cover', { editor: ada }));
   await record(device('GET', '/api/lobby', { editor: ada }));
   await record(device('GET', '/api/rooms', { editor: ada }));
   const change = (html: string, baseRevision: string) => ({
@@ -165,6 +169,7 @@ export async function editorsSession(_t: TestContext, { editor: base, account }:
   const any = (method: string) => (method === 'GET' ? { editor: ada } : { json: {}, editor: ada, origin: true });
   for (const [method, path] of [
     ['GET', '/api/projects/' + other.id],
+    ['GET', '/api/projects/' + other.id + '/looks'],
     ['POST', '/api/projects/' + other.id + '/proposals'],
     ['POST', '/api/projects'],
     ['POST', '/api/projects/import'],

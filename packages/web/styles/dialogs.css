@@ -91,20 +91,11 @@ dialog::backdrop {
   color: var(--quiet);
   font-size: 0.85rem;
 }
-.library-project {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-}
-.library-project-title {
-  display: grid;
-  gap: 0.2rem;
-  overflow-wrap: anywhere;
-}
-.library-project-title small {
-  color: var(--quiet);
+/* The Library's games as the library's cartridges (library-cards.ts). */
+.carts.library-projects {
+  --cart-w: 7rem;
+  justify-content: flex-start;
+  margin: 0.3rem 0 1rem;
 }
 .invite {
   width: 100%;

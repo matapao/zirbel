@@ -27,7 +27,8 @@ export type Proposal = { id: string; label: string; baseRevision: string };
 export type Preview = { proposal: Proposal; preview: { game?: GameDocument; assets: Asset[] } };
 export type WorkspaceMessage = { role: 'creator' | 'assistant'; text: string; usage?: ChatUsage | undefined };
 export type ChatReply = { projectId?: string; branch?: string; conversation?: WorkspaceMessage[]; proposalId?: string };
-export type ProjectCard = Pick<Project, 'id' | 'title'>;
+/** A game in the list GET /api/projects gives, with its branches' heads. */
+export type ProjectCard = Pick<Project, 'id' | 'title'> & { branches?: Project['branches'] };
 export type ActivityTurn = {
   name: string;
   text: string;

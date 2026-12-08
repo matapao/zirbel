@@ -3,8 +3,8 @@
 // Each game is a cartridge about the size of a handheld's: its picture on the label (or a sunset in its hue), a badge
 // for its stage, and its title, with a small flip (i) that turns it to its back: the lines its zirbel.json gives, who
 // made it, the works it credits (sdk/looks.ts) and the page's own buttons. Choosing the card plays the game; a long
-// press turns it, as the flip does. On a TV's page (nav) the card and its flip are tiles a d-pad moves between
-// (data-nav), the flip just under its card.
+// press turns it, as the flip does. With nav (the static app's library, the lobby) the card and its flip are tiles a
+// d-pad moves between (data-nav: the static app's own keys, tile-nav.ts the lobby's), the flip just under its card.
 import type { Credit, Stage } from '../sdk/looks.ts';
 
 export type CardGame = {
@@ -22,17 +22,18 @@ export type CardGame = {
   /** How many may play it at once. */
   players?: number | undefined;
 };
-type CardAction = { label: string; run: () => void; kind?: 'primary' | 'danger' };
+/** A button of the page's: its label, and its name where the label alone doesn't say which game (Edit Pictured). */
+type CardAction = { label: string; name?: string; run: () => void; kind?: 'primary' | 'danger' };
 export type CardOptions<T extends CardGame> = {
   /** What choosing the card does: the game plays. */
   play(game: T): void;
   /** What its play button says before the title: Play, unless this says otherwise. */
   verb?(game: T): string;
-  /** Buttons under the card (the editor's Play and Edit). */
+  /** Buttons under the card (the editor's Edit). */
   actions?(game: T): CardAction[];
   /** Buttons on its back (the editor's Remove…). */
   backActions?(game: T): CardAction[];
-  /** The card and its flip are tiles a TV's d-pad moves between. */
+  /** The card and its flip are tiles a d-pad moves between. */
   nav?: boolean;
 };
 
@@ -113,6 +114,7 @@ function buttons(actions: readonly CardAction[], className: string) {
   for (const action of actions) {
     const button = el('button', 'cart-action' + (action.kind ? ' ' + action.kind : ''), action.label);
     button.type = 'button';
+    if (action.name) button.setAttribute('aria-label', action.name);
     button.addEventListener('click', () => action.run());
     row.append(button);
   }
@@ -183,13 +185,15 @@ function cardOf<T extends CardGame>(game: T, options: CardOptions<T>, index: num
     card.classList.toggle('turned', open);
     flip.setAttribute('aria-expanded', String(open));
     if (!open) return;
-    // Beside the card where the page has room on its right, else on its left, else under it toward the wider side.
-    const room = document.documentElement.clientWidth;
+    // Beside the card where the page (or the dialog it is in) has room on its right, else on its left, else under it
+    // toward the wider side.
+    const frame = card.closest('dialog')?.getBoundingClientRect();
+    const [start, end] = frame ? [frame.left, frame.right] : [0, document.documentElement.clientWidth];
     const at = card.getBoundingClientRect();
     const wide = back.offsetWidth + 24;
-    const right = at.right + wide <= room;
-    const left = at.left - wide >= 0;
-    back.classList.toggle('to-left', !right && (left || at.left + at.width / 2 > room / 2));
+    const right = at.right + wide <= end;
+    const left = at.left - wide >= start;
+    back.classList.toggle('to-left', !right && (left || at.left + at.width / 2 > (start + end) / 2));
     back.classList.toggle('under', !right && !left);
   };
   flip.addEventListener('click', () => turn(back.hidden !== false));

@@ -3,6 +3,7 @@ import { gameFilePath } from '../sdk/game.ts';
 import { action, api, attempt, dialog, el, inform, link, openDialog } from './editor-ui.ts';
 import type { ProjectCard } from './state.ts';
 import { importGitDialog } from './git.ts';
+import { openGame, renderProjectCards } from './library-cards.ts';
 
 export type Room = {
   id: string;
@@ -44,23 +45,20 @@ export function createLibrary(projects: LibraryProjects) {
       );
     body.append(header);
     const projectCards = await projects.refresh();
-    if (projectCards.length) body.append(el('h3', 'Projects'));
-    else body.append(el('p', 'No saved projects in this workspace.'));
-    for (const card of projectCards) {
-      const item = el('div', undefined, 'item library-project');
-      const details = el('div', undefined, 'library-project-title');
-      details.append(el('strong', card.title));
-      const controls = el('div', undefined, 'row');
-      controls.append(
-        action('Open project', async () => {
-          dialog.close();
-          await projects.open(card.id);
-        }),
-        action('Remove…', () => removeDialog(card), 'danger'),
+    if (projectCards.length) {
+      const list = el('ul', undefined, 'library-projects');
+      body.append(el('h3', 'Projects'), list);
+      await renderProjectCards(
+        list,
+        projectCards,
+        (card) =>
+          attempt(async () => {
+            dialog.close();
+            await projects.open(card.id);
+          }),
+        removeDialog,
       );
-      item.append(details, controls);
-      body.append(item);
-    }
+    } else body.append(el('p', 'No saved projects in this workspace.'));
     const [releases, offered] = await Promise.all([api<Manifest[]>('releases'), lobbyOffers()]);
     if (releases.length) body.append(el('h3', 'Releases'));
     // Offering a release in the lobby takes its game's other release out, so every switch follows the answer.
@@ -278,23 +276,6 @@ function base64(file: Blob) {
     reader.onerror = () => reject(reader.error ?? new Error('The file could not be read.'));
     reader.readAsDataURL(file);
   });
-}
-
-export function openGame(path: string, payload: object) {
-  const popup = window.open('about:blank', '_blank');
-  if (!popup) {
-    inform('Allow popups to open the standalone player.', true);
-    return;
-  }
-  popup.opener = null;
-  void api<{ link: string }>(path, payload)
-    .then(({ link }) => {
-      popup.location.replace(link);
-    })
-    .catch((error: Error) => {
-      popup.close();
-      inform(error.message, true);
-    });
 }
 
 export function roomCard(room: Room, refresh: () => Promise<void>) {

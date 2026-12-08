@@ -8,6 +8,7 @@ import type { Credit, Stage } from '../sdk/looks.ts';
 import { renderCards } from './game-cards.ts';
 import { playerLink } from './lobby-link.ts';
 import { qrPicture } from './qr.ts';
+import { navigateTiles } from './tile-nav.ts';
 
 /** An offered game with its looks (core/game-looks.ts): cover is its picture's name, served at /lobby/covers/<release>. */
 type Game = {
@@ -130,6 +131,7 @@ function renderGames(games: readonly Game[]) {
         starting = false;
       });
     },
+    nav: true,
   });
   byId('no-games').hidden = games.length > 0;
 }
@@ -248,6 +250,7 @@ if (named && /^[0-9a-f]{12}$/.test(named)) {
   );
 }
 
+navigateTiles();
 setInterval(() => {
   if (document.visibilityState === 'visible' && started.hidden) void refresh();
 }, REFRESH_MS);

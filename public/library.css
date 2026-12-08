@@ -99,6 +99,7 @@
 .cart-play {
   display: block;
   width: 100%;
+  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: inherit;
@@ -295,6 +296,7 @@
   place-items: center;
   width: max(24px, calc(var(--cart-w) * 0.15));
   height: max(24px, calc(var(--cart-w) * 0.15));
+  min-height: 0;
   padding: 0;
   border: 1px solid rgba(255, 244, 220, 0.4);
   border-radius: 50%;
@@ -315,7 +317,7 @@
     0 0 0 2px var(--z-acc),
     0 0 0 5px rgba(239, 188, 104, 0.3);
 }
-.cart-flip:hover,
+.carts .cart-flip:hover,
 .cart-flip[aria-expanded='true'] {
   background: var(--z-acc);
   border-color: var(--z-acc);
@@ -408,7 +410,7 @@
 .cart-slot::after {
   content: ':';
 }
-/* The page's own buttons: under the card (the editor's Play and Edit), and on its back. */
+/* The page's own buttons: under the card (the editor's Edit), and on its back (its Remove…). */
 .cart-actions,
 .cart-back-actions {
   display: flex;
@@ -442,7 +444,17 @@
   background: var(--z-acc);
   color: var(--z-acc-ink);
 }
-.cart-action.danger {
+/* Held over a page's own button rules (the editor's button:hover:not(:disabled)). */
+.carts .cart-play:hover {
+  background: none;
+  color: inherit;
+}
+.carts .cart-action:hover:not(.primary) {
+  background: rgba(17, 14, 34, 0.45);
+  color: var(--z-ink);
+}
+.cart-action.danger,
+.carts .cart-action.danger:hover {
   color: #ffb39e;
 }
 @media (max-width: 520px) {

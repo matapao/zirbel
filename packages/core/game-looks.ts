@@ -3,6 +3,7 @@
 // (lobby.ts), and the editor a game's (project-routes.ts); host/looks.go is the Go host's.
 import { GAME_FILE_TYPES } from '../sdk/game.ts';
 import { COVERS, gameLooks, hueOf, type Looks } from '../sdk/looks.ts';
+import { head, type Projects } from './projects.ts';
 
 const MANIFEST_BYTES = 65_536;
 
@@ -41,6 +42,19 @@ export function coverPicture(
 ) {
   const cover = COVERS.find((path) => files !== undefined && Object.hasOwn(files, path));
   const picture = cover && bytes(files?.[cover] ?? '');
-  if (!cover || !picture) return undefined;
+  if (!cover || !picture?.length) return undefined;
   return { bytes: picture, type: GAME_FILE_TYPES[cover.slice(cover.lastIndexOf('.') + 1)] ?? 'image/png' };
+}
+
+/** A game in the editor's library: the files of its main branch's head, and their bytes where the store has them. */
+export function projectGame(projects: Projects, projectId: string) {
+  const files = head(projects.read(projectId), 'main').game?.files;
+  const bytes = (hash: string) => {
+    try {
+      return projects.readAsset(hash);
+    } catch {
+      return undefined;
+    }
+  };
+  return { files, bytes };
 }

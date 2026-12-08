@@ -198,6 +198,8 @@ await Promise.all([
     entryPoints: ['packages/web/styles/workspace.css'],
     outfile: 'dist/web/workspace.css',
     bundle: true,
+    // The library's font stays a file of its own beside it, as public/ has it.
+    external: ['*.woff2'],
     charset: 'utf8',
   }),
 ]);

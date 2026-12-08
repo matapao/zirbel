@@ -222,7 +222,16 @@ for (const host of hosts) {
     await page.frameLocator('iframe').locator('#out').filter({ hasText: 'playing' }).waitFor({ timeout: 15_000 });
     await page.goBack();
     await page.waitForURL(player + '/');
+    // Arrow keys (a remote's too) move between the cards and their flips.
     await page.getByRole('button', { name: 'Play Pictured' }).waitFor();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await focused(), 'Play Pictured');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await focused(), 'About Pictured');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await focused(), 'Play Pictured');
     assert.deepEqual(failures, []);
   });
 }

@@ -45,7 +45,7 @@ A game without files sets them in `propose`'s `writeGame` (`maxPlayers`, `net`).
 
 ## zirbel.json
 
-`zirbel.json` beside `index.html` describes the game, as it did for the earlier Zirbel. Zirbel reads `players.max`, a net game's `multiplayer.adapter` (`zirbel://guide/multiplayer`) and `controls` (below) from it, and the static player its `title` and `cover` too (On the static player, below):
+`zirbel.json` beside `index.html` describes the game, as it did for the earlier Zirbel. Zirbel reads `players.max`, a net game's `multiplayer.adapter` (`zirbel://guide/multiplayer`) and `controls` (below) from it, and every library of Zirbel's its `title`, `cover`, `stage`, `back`, `madeBy` and `credits` too (In the library, below):
 
 ```json
 { "players": { "min": 1, "max": 8 } }
@@ -110,17 +110,26 @@ The SDK the host puts in every game's page, before the game's own scripts:
 
 Errors the page doesn't catch, and rejected promises nobody handles, go to the page around the frame: in the editor, the owner sees them.
 
+## In the library
+
+Every library of Zirbel's (the static player's, a host's lobby, the editor's Library) shows each game as a cartridge: its cover on the label, its title, a badge for its stage, and a small flip (i) that turns it to its back. Choosing the cartridge plays the game. The cover is `cover.webp`, `cover.png` or `cover.jpg` beside `index.html` (the first of these the folder has); the label shows about 5:4 of it, so a landscape picture such as 1280×800 loses least. `zirbel.json` may say more:
+
+```json
+{
+  "title": "Kattene Hopper",
+  "cover": { "hue": 205, "focus": [0.5, 0.62] },
+  "stage": "beta",
+  "back": ["Hop the cats from cloud to cloud.", "Gather every balloon before the sun sets."],
+  "madeBy": "Ada with Claude Code",
+  "credits": [{ "slot": "Music", "work": "Morning", "artist": "Bo", "license": "CC-BY-4.0", "url": "https://example.com/morning" }]
+}
+```
+
+`title` (1 to 80 characters) names the game, before its page's `<title>`. `cover.hue` (0 to 360) colours the cartridge's shell, its label's band and its glow in focus; without it, the hue comes from the game's id. `cover.focus` (`[x, y]`, each from 0 to 1, from the top left) is the point of the picture kept in view where the label crops it; without it, the middle. A game without a cover gets a sunset over a grid in its hue. `stage` is `alpha`, `beta` or `released`; alpha and beta show as a badge. The back reads `back` (1 to 6 lines, each 1 to 300 characters), `madeBy` (1 to 120 characters) and `credits` (1 to 40 works, each with its `work`, and its `artist`, `slot` and `license` where given, 1 to 120 characters each, and an https `url`). On the static player a value that isn't right fails the build; a host leaves it out and shows the rest.
+
 ## On the static player
 
 Zirbel's player also comes as a static app of Skalet (`pnpm package:skalet`): a library of built games, each a folder `games/<id>/` with its `index.html`, its files and its `zirbel.json` (a game sharing state says `{ "maxPlayers": 2 }` to 4 in `.zirbel/game.json`), played full screen on a TV or a laptop, with phones (Skalet's controls) and the device's own gamepads as controllers.
-
-The library shows each game as the front of a box: a spine with its title, its cover and its title lettered over the cover's top. The cover is `cover.webp`, `cover.png` or `cover.jpg` beside `index.html` (the first of these the folder has), a portrait picture of about 1:2, such as 800×1600; keep its top fifth plain for the title. `zirbel.json` may say more:
-
-```json
-{ "title": "Kattene Hopper", "cover": { "hue": 205, "focus": [0.5, 0.62] } }
-```
-
-`title` (1 to 80 characters) names the game in the library, before its page's `<title>`. `cover.hue` (0 to 360) colours the spine's edge, the lettering's shadow and the glow of the box in focus; without it, the hue comes from the game's id. `cover.focus` (`[x, y]`, each from 0 to 1, from the top left) is the point of the picture kept in view where the box crops it; without it, the middle. A game without a cover gets a sunset over a grid in its hue. A `title` or `cover` that isn't right fails the build.
 
 In a game, a controller's Home and the keyboard's Escape go back to the library: Escape only when the game leaves it alone, so a game that uses Escape itself calls `event.preventDefault()` on it.
 

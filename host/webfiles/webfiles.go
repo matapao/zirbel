@@ -29,7 +29,7 @@ var Fixed = []string{
 
 // EditorFixed are the editor's own files (http.ts editorFiles), plus every
 // file in editor-chunks/. They are served only on the loopback editor port.
-var EditorFixed = []string{"index.html", "workspace.js", "workspace.css", "favicon.svg"}
+var EditorFixed = []string{"index.html", "workspace.js", "workspace.css", "favicon.svg", "zirbel-address.woff2"}
 
 // LoadEditor reads the embedded editor UI.
 func LoadEditor() (map[string][]byte, error) {

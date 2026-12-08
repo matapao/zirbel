@@ -43,7 +43,7 @@ for (const file of [
   cpSync('dist/web/' + file, web + '/' + file);
 for (const file of readdirSync('dist/web/chunks')) cpSync('dist/web/chunks/' + file, web + '/chunks/' + file);
 // The editor UI, served by the Go host on its loopback editor port.
-for (const file of ['index.html', 'workspace.js', 'workspace.css', 'favicon.svg'])
+for (const file of ['index.html', 'workspace.js', 'workspace.css', 'favicon.svg', 'zirbel-address.woff2'])
   cpSync('dist/web/' + file, web + '/' + file);
 if (existsSync('dist/web/editor-chunks')) cpSync('dist/web/editor-chunks', web + '/editor-chunks', { recursive: true });
 // three.js's addons (dist/web/three/examples/jsm), each gzipped, which keeps them at about a quarter of their size

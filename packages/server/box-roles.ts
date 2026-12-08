@@ -49,7 +49,7 @@ function gameRoute(method: string | undefined, action: string | undefined) {
     ].includes(action)
   )
     return write;
-  return ['export', 'revisions', 'clone'].includes(action) && read;
+  return ['export', 'revisions', 'clone', 'looks', 'cover'].includes(action) && read;
 }
 
 function editorMay(

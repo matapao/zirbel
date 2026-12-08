@@ -184,6 +184,8 @@ func (s *EditorServer) serveProjects(w http.ResponseWriter, r *http.Request, acc
 		}
 		staged, err := s.projects.UploadAsset(projectID, data, author)
 		return send(w, http.StatusCreated, staged, err)
+	case (action == "looks" || action == "cover") && tail == "" && get:
+		return s.serveLooks(w, projectID, action)
 	case action == "export" && get:
 		data, err := s.projects.Export(projectID)
 		if err != nil {

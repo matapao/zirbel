@@ -15,7 +15,7 @@ import (
 // packages/sdk/looks.ts): what a library shows of a game besides its title,
 // from its zirbel.json, each value kept only where it is right, and its cover
 // picture's name. The lobby lists an offered release's (lobby.go), the editor
-// a game's (projects_looks.go).
+// a game's main branch (projects_looks.go).
 type gameLooks struct {
 	Hue     int          `json:"hue"`
 	Cover   string       `json:"cover,omitempty"`

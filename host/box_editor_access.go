@@ -24,7 +24,7 @@ func editorProjectRoute(method, action string) bool {
 		return get || post
 	case "apply", "discard", "restore", "title", "notes", "asset", "playtest", "development-room", "update-from-source":
 		return post
-	case "export", "revisions", "clone": // a revision in full, and the clone command with its git token
+	case "export", "revisions", "clone", "looks", "cover": // a revision in full, the clone command with its git token, and its card
 		return get
 	}
 	return false

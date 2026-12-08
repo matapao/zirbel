@@ -16,7 +16,8 @@ export const contentType: Record<string, string> = {
   woff2: 'font/woff2',
 };
 export const typeFor = (name: string) => contentType[name.split('.').at(-1) ?? ''] ?? 'application/octet-stream';
-const editorFiles = /^(?:editor-chunks\/[a-zA-Z0-9_.-]+|workspace\.js|workspace\.css|favicon\.svg)$/;
+const editorFiles =
+  /^(?:editor-chunks\/[a-zA-Z0-9_.-]+|workspace\.js|workspace\.css|favicon\.svg|zirbel-address\.woff2)$/;
 
 export function reply(response: ServerResponse, data: unknown, status = 200, headers = {}) {
   response.writeHead(status, {
