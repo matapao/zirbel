@@ -3,7 +3,8 @@
 // gamepads, P1 to P8 as places 0 to 7), each phone's input (zirbel.input), the files it asks for (zirbel.file), and a
 // game sharing state's room (zirbel.room). From the frame: what it asks of its controllers (zirbel.controls: layouts,
 // its zirbel.json's first, pictures, theme, rumble, checked here as the host's controls take them; a display that opens
-// later gets its layouts again), a gamepad's rumble, its state and its errors. A net game's space is shared with the
+// later gets its layouts again), a gamepad's rumble, its state, its errors, and this screen's own keys, clicks and taps
+// in it (zirbel.used: the page keeps its phone card out of their way). A net game's space is shared with the
 // frame (multiplayer.ts). On a split screen each pane is a frame of its own (panes.ts), a member of the space of its
 // own, and only P1's is heard (pane).
 import { MAX_PLACES } from '../sdk/controls.ts';
@@ -26,6 +27,8 @@ export type Context = {
   /** A layout the game set, whose controls' taps count from now on. */
   learn: (layout: unknown) => void;
   say: (text: string) => void;
+  /** This screen's own key, click or tap in the game (zirbel.used from its frame). */
+  used?: () => void;
   /** A pane of a split screen: its member's name, whether it is heard, and P1's pane's space, which it joins. */
   pane?: { name: string; sound: boolean; joins?: Promise<string | undefined> };
 };
@@ -177,6 +180,7 @@ export async function playGame(view: HTMLElement, context: Context) {
       call((display) => display.rumble(at + 1, effect));
     } else if (type === 'zirbel.error' && typeof value === 'string') context.say(value.slice(0, 500));
     else if (type === 'zirbel.state') session?.send(value);
+    else if (type === 'zirbel.used') context.used?.();
   }
 
   // The frame's SDK opens its port with this document's key; the frame's origin is the sandbox's opaque 'null'.

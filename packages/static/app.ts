@@ -3,8 +3,9 @@
 // the moment it opens (controls.ts): phones join by its QR code or code and run the host's controller page, and this
 // device's own gamepads take places as they are first pressed (own-pads.ts). The library moves with a remote's or a
 // keyboard's arrows, Enter and Back, and with any controller's d-pad, A and B (the TV page's own focus, tv-focus.ts and
-// tv-input.ts); in a game, nothing of Zirbel's shows but a toast as someone joins or leaves, and the phone card while
-// nobody holds P1 (panes.ts). A game is an entry in the browser's history (?game=<id>): its Back comes back to the
+// tv-input.ts); in a game, nothing of Zirbel's shows but a toast as someone joins or leaves, and the phone card, compact
+// until someone plays and then a phone button that opens it (panes.ts, phone-corner.ts). A game is an entry in the
+// browser's history (?game=<id>): its Back comes back to the
 // library, as Home on a controller does. A game for several on one screen asks first how many play here, and splits the
 // screen into a pane each (pane-picker.ts, panes.ts). ?game=<id> opens a game at once, and a link with a space in its
 // hash joins another screen's session of it (multiplayer.ts).
@@ -162,6 +163,11 @@ async function run(game: CatalogGame, count: number) {
       gamepadOf: (seat) => pads.gamepadOf(seat),
       learn: (layout) => reader?.learn(layout),
       say,
+      // This screen plays: the invitation for other screens stays out of its way.
+      used: () => {
+        invited = true;
+        byId('invite').hidden = true;
+      },
       pairing: (seat) => {
         const shown = display && (seat === undefined ? display.pairing : seatPairing(display, seat));
         return shown ? { link: shown.link, code: shown.code } : undefined;
@@ -181,13 +187,14 @@ async function run(game: CatalogGame, count: number) {
 }
 
 /** A net game's invitation for other screens, a QR code for a while: one QR code at a time, so only once no phone card
- *  shows. Its link is on the page from the start (#invite's data-link), hidden while a card is. */
+ *  shows, and never once this screen has played in the game. Its link is on the page from the start (#invite's
+ *  data-link), hidden while a card is. */
 let invited = false;
 function drawInvite() {
   const link = playing?.invite;
   if (!link) return;
   const box = byId('invite');
-  if (playing!.carded()) {
+  if (playing!.carded() || playing!.played()) {
     if (box.dataset.link !== link) void renderInvite(link);
     box.hidden = true;
   } else if (!invited) {
@@ -298,7 +305,17 @@ function frame(now: number) {
 
 document.addEventListener('keydown', (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
-  // A game's keys are the game's: the browser's Back leaves it.
+  // A game's keys are the game's: the browser's Back leaves it. Where the page holds the focus instead of the game's
+  // frame (nothing in focus, as a TV's browser may leave it), a d-pad's arrow or OK reaches the phone button, or else
+  // the game.
+  if (playing && document.activeElement === document.body) {
+    const what = keyCommand(event);
+    if (what && what !== 'back') {
+      event.preventDefault();
+      (playing.button() ?? playing.frame).focus();
+    }
+    return;
+  }
   if (playing || starting) return;
   if (picker?.key(event)) {
     event.preventDefault();

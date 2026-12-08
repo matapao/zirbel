@@ -219,6 +219,97 @@ button {
   width: 7rem;
   height: 7rem;
 }
+/* The phone card in a game (phone-corner.ts): compact while nobody plays yet, its QR code beside its words as in the
+   library; open, full size over the phone button that opened it; folded, the button alone, quiet in the corner. A
+   click on the card folds it. */
+.game {
+  --phone-corner: max(1.2rem, 2vh);
+  --phone-button: clamp(40px, 5.2vh, 58px);
+}
+#game .phone-card {
+  cursor: pointer;
+}
+.phone-card.card-corner.compact {
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+  max-width: calc(100vw - 2 * var(--phone-corner));
+  padding: 0.5em 1.1em 0.5em 0.5em;
+}
+.phone-card.card-corner.compact .phone-card-qr {
+  width: min(12vh, 112px);
+  height: min(12vh, 112px);
+  padding: min(0.8vh, 7px);
+}
+.phone-card.card-corner.compact .phone-card-title {
+  flex-wrap: nowrap;
+  font-size: 1em;
+  white-space: nowrap;
+}
+.phone-card.card-corner.compact .phone-card-at {
+  flex-basis: auto;
+}
+.phone-card.card-corner.compact .phone-card-dot {
+  display: inline;
+}
+.phone-card.card-corner.compact .phone-card-hint {
+  max-width: 15em;
+}
+.phone-card.card-corner.open {
+  bottom: calc(var(--phone-corner) + var(--phone-button) + 0.6rem);
+}
+.phone-button {
+  position: fixed;
+  z-index: 5;
+  left: var(--phone-corner);
+  bottom: var(--phone-corner);
+  display: grid;
+  place-items: center;
+  width: var(--phone-button);
+  height: var(--phone-button);
+  padding: 0;
+  border: 1px solid var(--z-line2);
+  border-radius: 50%;
+  background: rgba(17, 14, 34, 0.62);
+  color: var(--z-acc);
+  cursor: pointer;
+  opacity: 0.6;
+  animation: phone-button-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition:
+    opacity 0.2s,
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.phone-button .phone-card-phone {
+  width: 34%;
+  height: 52%;
+}
+.phone-button:hover,
+.phone-button:focus,
+.phone-button[aria-expanded='true'] {
+  outline: none;
+  opacity: 1;
+}
+.phone-button:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--z-acc),
+    0 0 0 5px rgba(239, 188, 104, 0.3);
+}
+.phone-button[aria-expanded='true'] {
+  background: var(--z-acc);
+  color: var(--z-acc-ink);
+}
+@keyframes phone-button-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-button {
+    animation: none;
+  }
+}
 .error {
   position: fixed;
   z-index: 10;
