@@ -1,12 +1,14 @@
 // A game's layout on a phone end to end over each host's /pads (Node and, when built, Go): a laptop's game gives its
 // phones a slider and a button through zirbel.controls; a phone opens the screen's link (its token), draws them, and
 // the game reads the slider's value and the button's press, the button as its gamepad's A too. Then Kattene Hopper's
-// own layout on the phone starts the game. Run with `pnpm test:browser`.
+// own layout on the phone starts the game, and Derby's and Drifting's, from their zirbel.json, drive them. Run with
+// `pnpm test:browser`.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
+import type { PadLayout } from '../packages/sdk/pad-controls.ts';
 import { hostsUnderTest } from './helpers.ts';
 import { encoded, gameFrame, logged, startHost, until } from './pads-browser-fixture.ts';
 
@@ -154,3 +156,38 @@ test('Kattene Hopper’s layout on a phone starts the game', { timeout: 120_000 
   await release();
   assert.deepEqual(failures, []);
 });
+
+// Derby and Drifting send their phones no layout of their own: their zirbel.json's (controls.layout) is what a phone
+// draws as the game starts, over either host, and its GAS is the gamepad's RT in the game's frame. Their WebGL is on
+// the GPU where Chromium headless can have it (macOS, by Metal): on SwiftShader they draw a few frames a second.
+const GPU = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : [];
+for (const host of hostsUnderTest())
+  for (const id of ['derby', 'drifting'])
+    test(
+      `over the ${host.name} host, ${id}’s zirbel.json layout on a phone, whose GAS reaches the game`,
+      { timeout: 120_000 },
+      async (t) => {
+        const declared = (
+          JSON.parse(readFileSync(`games/${id}/zirbel.json`, 'utf8')) as { controls: { layout: PadLayout } }
+        ).controls.layout;
+        const link = await startHost(t, [], host.command, folder('games/' + id));
+        const browser = await chromium.launch({ args: GPU });
+        t.after(() => browser.close());
+        const failures: string[] = [];
+        const open = await opener(browser, failures);
+        const laptop = await open({ viewport: { width: 1280, height: 720 } });
+        const token = await screenOf(laptop, link, () => true);
+        const phone = await open(mobile);
+        await phone.goto(new URL('/pad#' + token, link).href);
+        const layout = phone.locator('#layout');
+        await layout.getByText(declared.title ?? '').waitFor({ timeout: 60_000 });
+        const zones = [declared.top, declared.left, declared.center, declared.right];
+        for (const label of zones.flatMap((zone) => zone ?? []).flatMap((control) => control.label ?? []))
+          assert.equal(await layout.getByText(label, { exact: true }).count(), 1, label);
+        const game = gameFrame(laptop);
+        const release = await touchAt(phone, '[aria-label="GAS"]', 0.5, 0.5);
+        await until(() => game.evaluate(() => navigator.getGamepads()[0]?.buttons[7]?.pressed === true), 'RT held');
+        await release();
+        assert.deepEqual(failures, []);
+      },
+    );

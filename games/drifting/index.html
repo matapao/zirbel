@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>drifting01</title>
+<meta name="theme-color" content="#14171a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="drifting01">
+<script type="module" crossorigin src="./assets/index-B17PBqVc.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BjM5t-4h.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="view" aria-label="drifting01 3D view"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" hidden>
+    <div class="hud-top">
+      <section class="panel timing" aria-label="Lap timing">
+        <div class="row"><span class="lbl">Lap</span><span id="lapNo" class="num">1</span></div>
+        <div class="big num" id="lapTime">0:00.000</div>
+        <div class="row"><span class="lbl">Best</span><span id="bestLap" class="num">–</span></div>
+        <div class="row"><span class="lbl">Last</span><span id="lastLap" class="num">–</span></div>
+      </section>
+
+      <section class="drift" aria-live="polite">
+        <div id="driftBox" class="drift-box">
+          <div class="drift-pts num" id="driftPts">0</div>
+          <div class="drift-mult num" id="driftMult">×1</div>
+        </div>
+        <div class="angle-meter" aria-hidden="true">
+          <div class="angle-track"><div id="angleFill" class="angle-fill"></div></div>
+          <span id="angleTxt" class="num">0°</span>
+        </div>
+        <div id="toast" class="toast"></div>
+      </section>
+
+      <section class="panel score" aria-label="Score">
+        <div class="row"><span class="lbl">Lap pts</span><span id="lapScore" class="num">0</span></div>
+        <div class="row"><span class="lbl">Best pts</span><span id="bestScore" class="num">–</span></div>
+        <canvas id="minimap" width="120" height="170" aria-label="Track map"></canvas>
+      </section>
+    </div>
+
+    <section class="dash" aria-label="Speed and gear">
+      <div class="speed num"><span id="speed">0</span><small>km/h</small></div>
+      <div class="gear num" id="gear">1</div>
+      <div class="rpm"><div id="rpmFill" class="rpm-fill"></div><div class="rpm-red"></div></div>
+    </section>
+
+    <!-- touch -->
+    <div id="touch" class="touch" hidden>
+      <div id="steerPad" class="steer-pad">
+        <div id="steerRail" class="steer-rail"><div id="steerKnob" class="steer-knob"></div></div>
+        <span class="pad-lbl">Drag to steer</span>
+      </div>
+      <div class="pedals">
+        <button id="tHand" class="pedal hand" type="button">E-BRAKE</button>
+        <button id="tBrake" class="pedal brake" type="button">BRAKE</button>
+        <button id="tGas" class="pedal gas" type="button">GAS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menu -->
+  <div id="menu" class="menu">
+    <div class="menu-card">
+      <div class="menu-main">
+      <header class="brand">
+        <h1>drifting<span>01</span></h1>
+        <p class="tag">471 m of asphalt, eight corners, 5 m of climb. Hold the slide and chain the points.</p>
+      </header>
+
+      <div class="facts" aria-label="Track facts">
+        <div><span class="lbl">Lap</span><b id="factLen" class="num">– m</b></div>
+        <div><span class="lbl">Corners</span><b class="num">8</b></div>
+        <div><span class="lbl">Width</span><b id="factWidth" class="num">– m</b></div>
+        <div><span class="lbl">Car</span><b id="factCar" class="num">– m</b></div>
+      </div>
+
+      <div class="field">
+        <span class="lbl" id="carLbl">Car</span>
+        <div class="cars" role="radiogroup" aria-labelledby="carLbl" id="cars"></div>
+        <p id="carBlurb" class="car-blurb"></p>
+      </div>
+      </div>
+
+      <div class="menu-side">
+      <div class="field-row">
+        <div class="field">
+          <span class="lbl" id="lookLbl">Look</span>
+          <div class="looks" role="radiogroup" aria-labelledby="lookLbl" id="looks"></div>
+        </div>
+        <div class="field">
+          <span class="lbl" id="colLbl">Car colour</span>
+          <div class="swatches" role="radiogroup" aria-labelledby="colLbl" id="swatches"></div>
+        </div>
+      </div>
+
+      <div class="toggles">
+        <label class="tog"><input id="optAssist" type="checkbox" checked> <span>Countersteer assist</span></label>
+        <label class="tog"><input id="optSound" type="checkbox" checked> <span>Sound</span></label>
+      </div>
+
+      <button id="btnStart" class="start" type="button" disabled>Loading…</button>
+      <p id="loadMsg" class="load-msg" role="status"></p>
+      <p class="sideways-hint">Turn your phone sideways to drive.</p>
+      </div>
+
+      <details class="help">
+        <summary>Controls</summary>
+        <dl>
+          <dt>Keyboard</dt><dd>W / ↑ gas · S / ↓ brake, reverse · A D / ← → steer · Space e-brake · C camera (chase, far chase, inside, bonnet, overhead) · R back on track · P drive, pause</dd>
+          <dt>Touch</dt><dd>Hold the phone sideways · Put your left thumb down anywhere on the left and drag sideways to steer · Gas, brake and e-brake on the right · Camera, back on track and pause in the menu, top right</dd>
+          <dt>Scoring</dt><dd>Points grow with slip angle and speed. Keep the slide going to raise the multiplier. A wall hit or leaving the asphalt drops the chain.</dd>
+        </dl>
+      </details>
+
+      <p class="credits">Everything here is open: the code is MIT, and the <a href="https://github.com/matapao/drifting01" target="_blank" rel="noopener">source</a> holds every model and data file it's built from. <span id="carCredits"></span> Track and ground: Sogn Motorsportklubb's drift track at Kaupangerskogen and its surroundings, from OpenStreetMap, <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, ODbL 1.0; heights, trees and the valley from Kartverket's height model and laser scan, © Kartverket (CC BY 4.0). Its look follows Sogn Motorsportklubb's photos of the track (© Sogn Motorsportklubb, looked at only, none of them in the game) and Statens vegvesen's road photos (NLOD). Fonts: Teko and Saira Semi Condensed (SIL OFL 1.1). 3D engine: three.js (MIT).</p>
+    </div>
+  </div>
+
+  <!-- Corners: back out of the game, and the menu -->
+  <div class="topbar">
+    <button id="btnBack" class="round" type="button" aria-label="Leave game" title="Leave game" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="topbar-menu">
+      <button id="btnMenu" class="round" type="button" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="menuSheet">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+      <div id="menuSheet" class="sheet" hidden>
+        <button id="mCam" class="sheet-item play-only" type="button">Camera <span id="mCamName">Chase</span><kbd>C</kbd></button>
+        <button id="mReset" class="sheet-item play-only" type="button">Back on track<kbd>R</kbd></button>
+        <button id="mPause" class="sheet-item play-only" type="button">Pause<kbd>P</kbd></button>
+        <button id="mRevisions" class="sheet-item" type="button" hidden>Revisions</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rotate" class="rotate" role="dialog" aria-labelledby="rotateTitle" hidden>
+    <div class="rotate-card">
+      <div class="rotate-phone" aria-hidden="true"><span></span></div>
+      <p id="rotateTitle" class="rotate-title">Turn your phone sideways</p>
+      <p class="rotate-note">The track needs the width. If the screen won't turn, switch off rotation lock.</p>
+      <button id="btnUpright" class="chip" type="button">Drive upright anyway</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

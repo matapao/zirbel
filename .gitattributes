@@ -13,6 +13,12 @@ contracts/mcp-game.html linguist-generated=true
 host/webfiles/web/** linguist-generated=true
 # Kattene Hopper as its own repository builds it (`npm run build:zirbel`), copied into the static app's library.
 games/kattene-hopper/** linguist-vendored=true
+# DERBY01 as its own repository builds it (its zirbel-library branch, `npm run zirbel`, dist/zirbel/derby01), copied in
+# by `pnpm games:copy derby <that folder>`, which keeps the library's own zirbel.json and cover.
+games/derby/** linguist-vendored=true
+# DRIFTING01 as drifting01-zirbel packages it (`node build.mjs zirbel-library`, out/), copied in by
+# `pnpm games:copy drifting out`.
+games/drifting/** linguist-vendored=true
 
 # Markdown that is the product's content or a test's data, not the repository's documentation: scripts/check-files.mjs
 # allows only README.md and AGENTS.md besides these. One line per path, with what reads it.
