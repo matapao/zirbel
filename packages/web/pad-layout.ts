@@ -2,11 +2,13 @@
 // top, left, center and right with their buttons, d-pads, sliders and sticks, their labels, icons and pictures, the
 // layout's title, text and picture, and the theme's colours and the page's texts, on a landscape surface (held upright,
 // it turns a quarter). Every finger is its own (pad-fingers.ts), and everything is let go the moment the page is hidden.
+// A tilt, Zirbel's own control, turns the phone's motion on and off (pad-motion.ts); its values join the fingers'.
 // A layout comes from a game: what the page doesn't know is left out, a picture is one of the game's pictures (a
 // data:image URL the host took) or none, and nothing of it is markup.
 import type { PlaceLabel } from '../sdk/controls.ts';
 import { fingers, type Surface } from './pad-fingers.ts';
 import type { Layout, PadControls } from './pad-link.ts';
+import { motionPossible, padTilts } from './pad-motion.ts';
 import { say, themeVariable } from './pad-texts.ts';
 import type { InputState } from './pads-client.ts';
 
@@ -25,6 +27,10 @@ const ICONS: Record<IconName, string> = {
   home: '<path d="M7 20 20 8l13 12h-4v12h-6v-8h-6v8h-6V20z"/>',
 };
 const isIcon = (name: unknown): name is IconName => typeof name === 'string' && Object.hasOwn(ICONS, name);
+/** A tilt's: a phone leaning, between the two ways it may lean. */
+const TILT =
+  '<rect x="14" y="7" width="12" height="26" rx="3" fill="none" transform="rotate(25 20 20)"/>' +
+  '<path d="M6 13q-3 7 0 14M34 13q3 7 0 14" fill="none" stroke-linecap="round"/>';
 /** A d-pad's buttons, by its axes. */
 const DIRECTIONS: Record<'x' | 'y' | 'xy', IconName[]> = {
   x: ['left', 'right'],
@@ -32,12 +38,12 @@ const DIRECTIONS: Record<'x' | 'y' | 'xy', IconName[]> = {
   xy: ['up', 'left', 'right', 'down'],
 };
 
-/** One of the page's own icons: fixed markup, never the layout's. */
-function icon(name: IconName): SVGSVGElement {
+/** One of the page's own icons (ICONS, TILT): fixed markup, never the layout's. */
+function icon(markup: string): SVGSVGElement {
   const template = document.createElement('template');
   template.innerHTML =
     '<svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round">' +
-    ICONS[name] +
+    markup +
     '</svg>';
   return template.content.firstElementChild as SVGSVGElement;
 }
@@ -52,27 +58,43 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
 const str = (v: unknown, max = 80): string | undefined => (typeof v === 'string' && v ? v.slice(0, max) : undefined);
 const idOf = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 && v.length <= 38 ? v : null);
 
+/** A round button of the layout's size and colour (accent, plain or a CSS colour), with its glyph and label. */
+function roundButton(c: Control, glyph: SVGSVGElement | null, name: string) {
+  const size = c.size === 's' || c.size === 'l' ? c.size : 'm';
+  const b = el('button', 'ctl-btn ctl-' + size);
+  b.type = 'button';
+  const color = str(c.color, 64) ?? (size === 'l' ? 'accent' : 'plain');
+  if (color === 'accent' || color === 'plain') b.classList.add('ctl-' + color);
+  else {
+    b.classList.add('ctl-plain');
+    b.style.background = color;
+  }
+  const label = str(c.label);
+  if (glyph) b.append(glyph);
+  if (label) b.append(el('span', 'ctl-label', label));
+  if (glyph && !label) b.classList.add('ctl-icon-only');
+  b.setAttribute('aria-label', label ?? name);
+  return b;
+}
+
 /** A control's element, or null for one this page doesn't know. asset finds a picture by its key. */
 function buildControl(c: Control, asset: (ref: string | undefined) => string | undefined): HTMLElement | null {
   const key = idOf(c.id);
   if (!key) return null;
   switch (c.type) {
     case 'button': {
-      const size = c.size === 's' || c.size === 'l' ? c.size : 'm';
-      const b = el('button', 'ctl-btn ctl-' + size);
-      b.type = 'button';
+      const b = isIcon(c.icon) ? roundButton(c, icon(ICONS[c.icon]), c.icon) : roundButton(c, null, key);
       b.dataset.key = key;
-      const color = str(c.color, 64) ?? (size === 'l' ? 'accent' : 'plain');
-      if (color === 'accent' || color === 'plain') b.classList.add('ctl-' + color);
-      else {
-        b.classList.add('ctl-plain');
-        b.style.background = color;
-      }
-      const label = str(c.label);
-      if (isIcon(c.icon)) b.append(icon(c.icon));
-      if (label) b.append(el('span', 'ctl-label', label));
-      if (isIcon(c.icon) && !label) b.classList.add('ctl-icon-only');
-      b.setAttribute('aria-label', label ?? (isIcon(c.icon) ? c.icon : key));
+      return b;
+    }
+    case 'tilt': {
+      // Where the phone's motion can't be read, there is no tilt to turn on.
+      if (!motionPossible()) return null;
+      const b = roundButton(c, icon(TILT), 'Tilt');
+      b.classList.add('ctl-tilt');
+      b.dataset.tilt = key;
+      // The page's own: the fingers leave it to its click, which turns the motion on and off.
+      b.dataset.own = '';
       return b;
     }
     case 'dpad': {
@@ -84,7 +106,7 @@ function buildControl(c: Control, asset: (ref: string | undefined) => string | u
         b.type = 'button';
         b.dataset.key = key + ':' + dir;
         b.setAttribute('aria-label', dir);
-        b.append(icon(dir));
+        b.append(icon(ICONS[dir]));
         d.append(b);
       }
       return d;
@@ -161,7 +183,11 @@ export function padSurface(
   addEventListener('orientationchange', () => setTimeout(lay, 120), { signal });
   lay();
 
-  const touch = fingers(root, surface, (state) => options.onInput(state), signal);
+  // The fingers' state and the tilts', sent together.
+  let held: InputState = {},
+    tilted: InputState = {};
+  const touch = fingers(root, surface, (state) => options.onInput({ ...(held = state), ...tilted }), signal);
+  const tilts = padTilts(root, surface, (state) => options.onInput({ ...held, ...(tilted = state) }), signal);
   // The browser's own gestures (zoom, menus, selection) would get in the way: the surface listens to pointers only.
   for (const type of ['dblclick', 'contextmenu', 'touchstart', 'touchmove', 'touchend', 'selectstart'])
     root.addEventListener(
@@ -176,6 +202,7 @@ export function padSurface(
   const releaseAll = () => {
     if (root.hidden) return;
     touch.clear();
+    tilts.release();
     options.onRelease();
   };
   document.addEventListener(
@@ -199,6 +226,7 @@ export function padSurface(
       root.hidden = !layout;
       if (!layout) {
         if (!wasHidden) touch.clear();
+        tilts.sync();
         return;
       }
       if (wasHidden) lay();
@@ -227,6 +255,7 @@ export function padSurface(
         rebuilt = true;
       }
       if (rebuilt || wasHidden) touch.prune();
+      tilts.sync();
       const src = asset(typeof layout.image === 'string' ? layout.image : undefined);
       image.hidden = !src;
       if (src && image.getAttribute('src') !== src) image.src = src;

@@ -48,6 +48,13 @@ async function screen(browser, url) {
 const wrong = (errors, stubbed) =>
   errors.filter((text) => !/GL Driver|WebGL/.test(text) && !(stubbed && /\/\.skalet\/(net|spaces)\.js/.test(text)));
 
+/** A game for several on one screen asks first how many play on it: one, here. */
+async function pickOne(page) {
+  await page.locator('.picker').waitFor({ timeout: 30_000 });
+  await page.keyboard.press('Digit1');
+  await page.locator('.picker').waitFor({ state: 'detached' });
+}
+
 /** The game's frame, once the page has it. */
 async function frameOf(page) {
   const until = Date.now() + 30_000;
@@ -126,6 +133,7 @@ for (const [id, game] of Object.entries(GAMES))
     const { page, errors } = await screen(browser, served.url + '/?game=' + id);
     await page.waitForFunction(() => window.__controls?.opened.length === 1);
     await stub(page, 'seat', [{ seat: 1, name: 'Pixel', kind: 'phone', connected: true }]);
+    await pickOne(page);
     const frame = await frameOf(page);
     await page.waitForFunction(
       (title) => window.__controls.calls.some((call) => call[0] === 'layout' && call[1]?.title === title),
@@ -173,13 +181,14 @@ for (const [id, game] of Object.entries(GAMES))
     async (t) => {
       const { served, browser } = await start(t, SKALET);
       const { page, errors } = await screen(browser, served.url + '/');
-      await page.waitForFunction(() => document.getElementById('pair-qr')?.dataset.link);
+      await page.waitForFunction(() => document.querySelector('#pair .phone-card')?.dataset.link);
       const phone = await (
         await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
       ).newPage();
-      await phone.goto(await page.locator('#pair-qr').getAttribute('data-link'));
+      await phone.goto(await page.locator('#pair .phone-card').getAttribute('data-link'));
       await page.waitForFunction(() => document.querySelector('#players .chip')?.textContent?.startsWith('P1'));
       await page.locator(`[data-key="game:${id}"]`).click();
+      await pickOne(page);
       await phone.waitForFunction((title) => document.body.textContent.includes(title), declared(id).title, {
         timeout: 30_000,
       });

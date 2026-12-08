@@ -47,8 +47,8 @@
   display: none !important;
 }
 /* Resets as specific as the page's own button rule (pad.css), after it, so the classes below always win; the page's
-   own controls on the surface ([data-own], its place) keep the page's look. */
-button:where(.ctl-pad :not([data-own])) {
+   own controls on the surface ([data-own], its place) keep the page's look, but for a tilt, which looks the layout's. */
+button:where(.ctl-pad :not([data-own]), .ctl-pad .ctl-tilt) {
   display: grid;
   min-height: 0;
   font: inherit;
@@ -226,6 +226,32 @@ button:where(.ctl-pad :not([data-own])) {
 .ctl-s.ctl-icon-only.ctl-on {
   transform: translateY(3px);
   box-shadow: 0 1px 0 var(--ctl-ink);
+}
+
+/* A tilt's glyph as big as its button lets it be: a third of it over its label, half of it alone. */
+.ctl-tilt.ctl-m svg,
+.ctl-tilt.ctl-l svg {
+  width: min(12cqh, 5.8cqw);
+  height: auto;
+  aspect-ratio: 1;
+}
+.ctl-tilt.ctl-l svg {
+  width: min(17cqh, 7.8cqw);
+}
+.ctl-tilt.ctl-m.ctl-icon-only svg {
+  width: min(18cqh, 8.5cqw);
+}
+.ctl-tilt.ctl-l.ctl-icon-only svg {
+  width: min(25cqh, 11.5cqw);
+}
+/* A tilt that is on: the theme's pressed colour, whatever its own, ringed in its accent. */
+.ctl-btn.ctl-tilt.ctl-on {
+  /* over a colour of the layout's own, which is the button's style */
+  background: var(--ctl-pressed) !important;
+  color: var(--ctl-ink);
+  text-shadow: none;
+  outline: 5px solid var(--ctl-accent);
+  outline-offset: 3px;
 }
 
 /* Four buttons on the right sit as a gamepad's diamond: the first on top, the second left, the third right, the

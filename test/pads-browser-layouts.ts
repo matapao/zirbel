@@ -1,8 +1,9 @@
 // A game's layout on a phone end to end over each host's /pads (Node and, when built, Go): a laptop's game gives its
 // phones a slider and a button through zirbel.controls; a phone opens the screen's link (its token), draws them, and
-// the game reads the slider's value and the button's press, the button as its gamepad's A too. Then Kattene Hopper's
-// own layout on the phone starts the game, and Derby's and Drifting's, from their zirbel.json, drive them. Run with
-// `pnpm test:browser`.
+// the game reads the slider's value and the button's press, the button as its gamepad's A too. A tilt: a tap turns it
+// on, the phone's motion (Chromium's sensor override) reaches the game as tilt.x and tilt.y, and it comes back on with
+// a later layout. Then Kattene Hopper's own layout on the phone starts the game, and Derby's and Drifting's, from their
+// zirbel.json, drive them. Run with `pnpm test:browser`.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -33,6 +34,30 @@ const flyGame = `<!doctype html><pre id="log"></pre><script>
     requestAnimationFrame(tick);
   })();
   log('ready');
+</script>`;
+
+// A game steered by tilting: a tilt and a horn, and a menu that has no tilt, between which its A goes. It logs P1's.
+const steerGame = `<!doctype html><pre id="log"></pre><script>
+  const log = (line) => { document.getElementById('log').textContent += line + '\\n'; };
+  const controls = zirbel.controls;
+  const steer = {
+    title: 'Steer!',
+    center: [{ type: 'tilt', id: 'tilt', label: 'Tilt' }],
+    right: [{ type: 'button', id: 'b', label: 'Honk' }, { type: 'button', id: 'a', label: 'Menu', size: 'l' }],
+  };
+  const menu = { title: 'Menu', right: [{ type: 'button', id: 'a', label: 'Back', size: 'l' }] };
+  let shown = steer;
+  controls.layout(shown);
+  log('ready');
+  let last = '';
+  (function tick() {
+    controls.update();
+    if (controls.pressed('a', 0)) controls.layout((shown = shown === steer ? menu : steer));
+    const line = 'tilt ' + controls.active('tilt', 0) + ' ' + controls.value('tilt.x', 0) + ' ' +
+      controls.value('tilt.y', 0) + ' b ' + controls.active('b', 0);
+    if (line !== last) log((last = line));
+    requestAnimationFrame(tick);
+  })();
 </script>`;
 
 /** A page in its own context that fails the test on a page error or a policy's refusal. */
@@ -72,6 +97,15 @@ async function touchAt(phone: Page, selector: string, x: number, y: number) {
   return () => touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 const mobile = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
+/** The phone's motion sensors, which the page may read, set to lie as beta and gamma say (Chromium's override). */
+async function sensors(phone: Page) {
+  await phone.context().grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
+  const session = await phone.context().newCDPSession(phone);
+  const lean = (beta: number, gamma: number) =>
+    session.send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta, gamma });
+  await lean(0, 0);
+  return lean;
+}
 
 for (const host of hostsUnderTest())
   test(
@@ -112,6 +146,100 @@ for (const host of hostsUnderTest())
       assert.deepEqual(failures, []);
     },
   );
+
+for (const host of hostsUnderTest())
+  test(
+    'over the ' + host.name + ' host, a phone’s tilt goes on with a tap and reaches the game as tilt.x and tilt.y',
+    { timeout: 120_000 },
+    async (t) => {
+      const link = await startHost(t, [], host.command, encoded({ 'index.html': steerGame }));
+      const browser = await chromium.launch();
+      t.after(() => browser.close());
+      const failures: string[] = [];
+      const open = await opener(browser, failures);
+      const laptop = await open({ viewport: { width: 1280, height: 860 } });
+      const token = await screenOf(laptop, link, (text) => text.includes('ready'));
+      const game = gameFrame(laptop);
+      const reads = (line: string) => async () => (await logged(game)).endsWith(line + '\n');
+
+      const phone = await open(mobile);
+      await phone.goto(new URL('/pad?place=0#' + token, link).href);
+      const lean = await sensors(phone);
+      const tilt = phone.locator('[data-tilt="tilt"]');
+      await tilt.waitFor();
+      assert.equal(await tilt.getAttribute('aria-pressed'), 'false', 'off until a tap');
+      assert.equal(await tilt.getAttribute('aria-label'), 'Tilt');
+      await until(reads('tilt false null null b false'), 'nothing tilted');
+
+      // On: level where it began, then the surface's right edge lowered (the phone's bottom, turned to the left).
+      await tilt.tap();
+      await phone.locator('[data-tilt="tilt"][aria-pressed="true"].ctl-on').waitFor();
+      await until(reads('tilt true 0 0 b false'), 'the tilt on, level');
+      await lean(15, 0);
+      await until(reads('tilt true 0.5 0 b false'), 'the right edge 15° down');
+      // Its bottom edge lowered (the phone's left), and the fingers' buttons as they were.
+      await lean(0, -15);
+      await until(reads('tilt true 0 0.5 b false'), 'the bottom edge 15° down');
+      const honk = await touchAt(phone, '[aria-label="Honk"]', 0.5, 0.5);
+      await until(reads('tilt true 0 0.5 b true'), 'the horn held as the phone tilts');
+      await honk();
+      await until(reads('tilt true 0 0.5 b false'), 'the horn let go');
+
+      // A layout without the tilt: none of its keys. The tilt again: on without a tap, measured from where it is now.
+      await phone.locator('[aria-label="Menu"]').tap();
+      await phone.locator('#layout').getByText('Menu').waitFor();
+      await until(reads('tilt false null null b false'), 'no tilt in the menu');
+      await phone.locator('[aria-label="Back"]').tap();
+      await phone.locator('[data-tilt="tilt"][aria-pressed="true"]').waitFor();
+      await until(reads('tilt true 0 0 b false'), 'the tilt on again, from its pitch now');
+      await lean(-6, -15);
+      await until(reads('tilt true -0.2 0 b false'), 'the left edge 6° down');
+
+      // Off with a tap: none of its keys.
+      await tilt.tap();
+      await phone.locator('[data-tilt="tilt"][aria-pressed="false"]').waitFor();
+      await until(reads('tilt false null null b false'), 'the tilt off');
+      assert.equal(await tilt.evaluate((element) => element.classList.contains('ctl-on')), false);
+      assert.deepEqual(failures, []);
+    },
+  );
+
+test('a phone held upright tilts its turned surface; where motion can’t be read or is refused, no tilt shows', async (t) => {
+  const link = await startHost(t, [], undefined, encoded({ 'index.html': steerGame }));
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const failures: string[] = [];
+  const open = await opener(browser, failures);
+  const laptop = await open({ viewport: { width: 1280, height: 860 } });
+  const token = await screenOf(laptop, link, (text) => text.includes('ready'));
+  const game = gameFrame(laptop);
+  const at = (place: number) => new URL('/pad?place=' + place + '#' + token, link).href;
+
+  // Upright, the surface lies turned a quarter: its right edge is the phone's bottom, as it is turned to the left.
+  const upright = await open({ ...mobile, viewport: { width: 390, height: 844 } });
+  await upright.goto(at(0));
+  const lean = await sensors(upright);
+  await upright.locator('#layout.ctl-turned [data-tilt="tilt"]').tap();
+  await until(async () => (await logged(game)).endsWith('tilt true 0 0 b false\n'), 'the tilt on');
+  await lean(15, 0);
+  await until(async () => (await logged(game)).endsWith('tilt true 0.5 0 b false\n'), 'the right edge down');
+
+  // No deviceorientation: the layout without its tilt.
+  const still = await open(mobile);
+  await still.addInitScript(() => Reflect.deleteProperty(globalThis, 'DeviceOrientationEvent'));
+  await still.goto(at(1));
+  await still.locator('[aria-label="Honk"]').waitFor();
+  assert.equal(await still.locator('[data-tilt]').count(), 0);
+
+  // Motion the browser doesn't allow: a tap hides the tilt, and it stays hidden in the layouts that follow.
+  const refused = await open(mobile);
+  await refused.goto(at(2));
+  const tilt = refused.locator('[data-tilt="tilt"]');
+  await tilt.tap();
+  await tilt.waitFor({ state: 'hidden' });
+  assert.equal(await tilt.getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(failures, []);
+});
 
 /** A game folder's files, base64 by path. */
 function folder(root: string) {

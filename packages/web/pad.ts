@@ -4,8 +4,8 @@
 // Start), or the layout the screen's game gives its place (pad-layout.ts), every finger its own, and joins the screen at
 // the place its link offers (?place=k) or the first free one. It shows its place (P1 to P8) with the name and colour of
 // what it drives, moves to another free place, sends the phone's own gamepad instead while one is connected, vibrates
-// when the game rumbles it, and comes back at its place when the connection drops. Nothing here needs a secure page: a
-// box serves it over http.
+// when the game rumbles it, and comes back at its place when the connection drops. Nothing here needs a secure page (a
+// box serves it over http) but a layout's tilt, which the page draws only where it can read the phone's motion.
 import { MAX_PLACES, type PlaceLabel } from '../sdk/controls.ts';
 import { padSurface } from './pad-layout.ts';
 import { padLink, readPad, type LinkState, type PadControls } from './pad-link.ts';

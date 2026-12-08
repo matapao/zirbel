@@ -5,6 +5,7 @@ import type { RegisteredObject } from '../sdk/game.ts';
 import type { SeatInfo } from '../sdk/contracts.ts';
 import { checkedControls, checkedLabel, MAX_PLACES, type Controls, type PlaceLabel } from '../sdk/controls.ts';
 import { pressKeys } from './game-keys.ts';
+import { muteSound } from './game-mute.ts';
 import { screenPads } from './game-pads.ts';
 import { staticFrame } from './game-static.ts';
 import { checkedFrame, checkedLocal, checkedPads, type PadEntry } from './pad-state.ts';
@@ -26,6 +27,8 @@ function publishObjects() {
 }
 
 const gameData = document.getElementById('zirbel-assets')!;
+// A game the static player's page says is heard nowhere (a split screen's panes but P1's), before its scripts run.
+if (gameData.dataset.sound === 'off') muteSound();
 /** What a place's player drives, for the screen and the place's phone to show: an adapter's to say, never a game's. */
 const place = (index: number, label: PlaceLabel) => {
   const checked = checkedLabel(label);

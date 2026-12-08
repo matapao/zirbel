@@ -3,16 +3,19 @@
 // the moment it opens (controls.ts): phones join by its QR code or code and run the host's controller page, and this
 // device's own gamepads take places as they are first pressed (own-pads.ts). The library moves with a remote's or a
 // keyboard's arrows, Enter and Back, and with any controller's d-pad, A and B (the TV page's own focus, tv-focus.ts and
-// tv-input.ts); in a game, nothing of Zirbel's shows but a toast as someone joins or leaves, and Home on a controller,
-// or Escape that the game leaves alone, comes back. ?game=<id> opens a game at once, and a link with a space in its hash
-// joins another screen's session of it (multiplayer.ts).
+// tv-input.ts); in a game, nothing of Zirbel's shows but a toast as someone joins or leaves, and the phone card while
+// nobody holds P1 (panes.ts). A game is an entry in the browser's history (?game=<id>): its Back comes back to the
+// library, as Home on a controller does. A game for several on one screen asks first how many play here, and splits the
+// screen into a pane each (pane-picker.ts, panes.ts). ?game=<id> opens a game at once, and a link with a space in its
+// hash joins another screen's session of it (multiplayer.ts).
 import { STANDARD_LAYOUT, standardPad } from '../web/standard-pad.ts';
 import { nextFocus } from '../web/tv-focus.ts';
 import { gamepadInput, keyCommand, PadNavigator, padInput, type Command } from '../web/tv-input.ts';
-import { checkedSeats, openControls, type Display, type Pairing, type Seat } from './controls.ts';
+import { checkedSeats, openControls, seatPairing, type Display, type Pairing, type Seat } from './controls.ts';
 import type { CatalogGame, Place } from './game-load.ts';
 import { ownPads } from './own-pads.ts';
-import { playGame } from './play.ts';
+import { panePicker } from './pane-picker.ts';
+import { playScreen } from './panes.ts';
 import { seatReader } from './seat-input.ts';
 import { byId, renderInvite, renderLibrary, renderPairing, renderPlayers, toast } from './view.ts';
 
@@ -46,8 +49,16 @@ let seats: Seat[] = [];
 let seatsKey = '';
 let pairing: Pairing | null | undefined;
 let games: CatalogGame[] = [];
-let playing: Awaited<ReturnType<typeof playGame>> | undefined;
+let playing: Awaited<ReturnType<typeof playScreen>> | undefined;
+let picker: ReturnType<typeof panePicker> | undefined;
 let starting = false;
+/** Each game entered, so one left while it started is closed as it comes. */
+let entered = 0;
+/** Whether the game's entry in the history has the library's before it, which Back goes to. */
+let fromLibrary = false;
+/** The game shown, or being chosen: its box takes focus again as the library comes back. */
+let current = '';
+const inGame = () => !byId('game').hidden;
 const sdk = fetch(runtime + 'game-sdk.js').then((response) => response.text());
 const pads = ownPads(() => display);
 
@@ -68,7 +79,9 @@ function showSeats(before: readonly Seat[] = seats) {
   const left = before.filter((seat) => !seats.some((other) => same(seat, other)));
   const came = seats.filter((seat) => !before.some((other) => same(seat, other)));
   const last = came[came.length - 1] ?? left[left.length - 1];
-  if (last) toast(last, came.includes(last) ? 'joined' : 'left');
+  if (!last) return;
+  if (!came.includes(last)) toast(last, 'left');
+  else toast(last, last.kind === 'phone' ? 'connected' : 'joined');
 }
 
 /** The tiles that may take focus now: those shown, in the order they are drawn. */
@@ -79,7 +92,11 @@ function focus(key: string) {
   (shown.find((node) => node.dataset.key === key) ?? shown.find((node) => node.id !== 'full') ?? shown[0])?.focus();
 }
 function command(what: Command) {
-  if (playing || starting || what === 'back') return;
+  if (playing || starting) return;
+  if (what === 'back') {
+    if (picker) leaveGame();
+    return;
+  }
   const shown = tiles();
   const active = document.activeElement as HTMLElement | null;
   const at = active ? shown.indexOf(active) : -1;
@@ -100,18 +117,43 @@ function command(what: Command) {
  *  comes back (or as a game that couldn't start goes) is no new press. */
 const menus = new PadNavigator(command);
 
-async function start(game: CatalogGame) {
-  if (playing || starting) return;
-  starting = true;
+/** Enters a game: a new entry in the history (push), or the one the browser is at (a link, Forward). A game for
+ *  several on one screen asks how many play here first. */
+function start(game: CatalogGame, push: boolean) {
+  if (playing || starting || picker) return;
   say('');
+  if (push) history.pushState(null, '', location.pathname + '?game=' + encodeURIComponent(game.id) + location.hash);
+  fromLibrary = push || fromLibrary;
+  current = game.id;
   byId('library-view').hidden = true;
   byId('game').hidden = false;
-  history.replaceState(null, '', location.pathname + '?game=' + encodeURIComponent(game.id) + location.hash);
+  const most = game.screen?.players ?? 1;
+  if (most <= 1) {
+    void run(game, 1);
+    return;
+  }
+  picker = panePicker(byId('game'), {
+    title: game.title,
+    most,
+    orientation: game.screen?.orientation ?? 'landscape',
+    pick(count) {
+      picker?.remove();
+      picker = undefined;
+      void run(game, count);
+    },
+  });
+  focus(picker.first);
+}
+
+/** Plays the game in count panes. */
+async function run(game: CatalogGame, count: number) {
+  starting = true;
+  const turn = ++entered;
   call((shown) => shown.layout({ ...STANDARD_LAYOUT, title: game.title.slice(0, 200) }));
   try {
     const base = root + 'games/' + encodeURIComponent(game.id) + '/';
     const place: Place = { base, runtime, origin: location.origin, read };
-    playing = await playGame(byId('game-view'), {
+    const started = await playScreen(byId('game-view'), count, {
       game,
       place,
       sdk: await sdk,
@@ -120,31 +162,89 @@ async function start(game: CatalogGame) {
       gamepadOf: (seat) => pads.gamepadOf(seat),
       learn: (layout) => reader?.learn(layout),
       say,
-      leave,
+      pairing: (seat) => {
+        const shown = display && (seat === undefined ? display.pairing : seatPairing(display, seat));
+        return shown ? { link: shown.link, code: shown.code } : undefined;
+      },
     });
-    void renderInvite(playing.invite);
+    // Left while it started: it goes at once.
+    if (turn !== entered) return started.close(REMOTE_LAYOUT);
+    playing = started;
+    invited = false;
+    drawInvite();
     playing.frame.focus();
   } catch (reason) {
-    leave();
-    say('The game could not start: ' + String((reason as Error)?.message ?? reason));
+    if (turn === entered) leaveGame('The game could not start: ' + String((reason as Error)?.message ?? reason));
   } finally {
-    starting = false;
+    if (turn === entered) starting = false;
   }
 }
 
+/** A net game's invitation for other screens, a QR code for a while: one QR code at a time, so only once no phone card
+ *  shows. Its link is on the page from the start (#invite's data-link), hidden while a card is. */
+let invited = false;
+function drawInvite() {
+  const link = playing?.invite;
+  if (!link) return;
+  const box = byId('invite');
+  if (playing!.carded()) {
+    if (box.dataset.link !== link) void renderInvite(link);
+    box.hidden = true;
+  } else if (!invited) {
+    invited = true;
+    void renderInvite(link);
+  }
+}
+
+/** Leaves the game as the browser's Back does: back to the library's entry, or where there is none, to the library in
+ *  this one. said: what to say there. */
+function leaveGame(said = '') {
+  if (fromLibrary) {
+    leaving = said;
+    history.back();
+    return;
+  }
+  history.replaceState(null, '', location.pathname);
+  leave(said);
+}
+let leaving = '';
+
 /** Back to the library. What the game said goes with it: the library never shows a game's words as its own. */
-function leave() {
-  const game = new URLSearchParams(location.search).get('game');
+function leave(said = '') {
+  const game = current;
+  current = '';
+  entered += 1;
+  starting = false;
+  fromLibrary = false;
+  picker?.remove();
+  picker = undefined;
   playing?.close(REMOTE_LAYOUT);
   playing = undefined;
-  say('');
+  call((controls) => controls.layout(REMOTE_LAYOUT));
+  say(said);
   void renderInvite(undefined);
-  history.replaceState(null, '', location.pathname);
   byId('game').hidden = true;
   byId('library-view').hidden = false;
   showSeats();
   focus(game ? 'game:' + game : '');
 }
+
+// The browser's Back and Forward: to the library's entry from a game's, or to a game's again.
+addEventListener('popstate', () => {
+  const id = new URLSearchParams(location.search).get('game');
+  const game = games.find((item) => item.id === id);
+  if (game) {
+    if (!inGame()) {
+      fromLibrary = true;
+      start(game, false);
+    }
+    return;
+  }
+  const said = leaving;
+  leaving = '';
+  if (inGame()) leave(said);
+  else if (said) say(said);
+});
 
 // Each frame: the controls' input, the device's own gamepads, and the places as they are now.
 const homeHeld = new Map<string, boolean>();
@@ -169,6 +269,7 @@ function frame(now: number) {
     seatsKey = key;
     showSeats(before);
     playing?.seatsChanged();
+    drawInvite();
   }
   const input = reader?.read(seats);
   let home = false;
@@ -178,10 +279,8 @@ function frame(now: number) {
   }
   for (const item of input ?? [])
     home = homePressed('seat:' + item.place, (item.s.home ?? 0) > 0 || item.p?.home !== undefined) || home;
-  if (playing) {
-    if (input) playing.input(input);
-    if (home) leave();
-  }
+  if (input) playing?.input(input);
+  if (home && inGame()) leaveGame();
   if (input) {
     const seen = new Set(input.map((item) => item.place));
     for (const place of phonesSeen) if (!seen.has(place)) menus.update('seat:' + place, undefined, now);
@@ -199,8 +298,10 @@ function frame(now: number) {
 
 document.addEventListener('keydown', (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
-  if (playing) {
-    if (event.key === 'Escape') leave();
+  // A game's keys are the game's: the browser's Back leaves it.
+  if (playing || starting) return;
+  if (picker?.key(event)) {
+    event.preventDefault();
     return;
   }
   const what = keyCommand(event);
@@ -240,6 +341,8 @@ async function connect() {
   opened.on('pairing', (next) => {
     pairing = next;
     void renderPairing(pairing, seats.length === 0);
+    playing?.pairingChanged();
+    drawInvite();
   });
   // In a game (or one starting), the standard pad and the layouts the game set, which went before the display was here.
   call((controls) => controls.layout(playing || starting ? { ...STANDARD_LAYOUT } : REMOTE_LAYOUT));
@@ -255,10 +358,10 @@ async function boot() {
   } catch {
     say('The library could not be read.');
   }
-  renderLibrary(games, (game) => void start(game));
+  renderLibrary(games, (game) => start(game, true));
   const asked = new URLSearchParams(location.search).get('game');
   const game = games.find((item) => item.id === asked);
-  if (game) void start(game);
+  if (game) start(game, false);
   else focus('');
   requestAnimationFrame(frame);
 }

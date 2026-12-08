@@ -19,6 +19,8 @@ type Rumble = { ms: number; strong: number; weak: number };
 /** The display client's session, as much of it as the static player uses. */
 export type Display = {
   readonly pairing: Pairing | null | undefined;
+  /** The pairing for one seat, whose link asks for that seat: where the host's controls have it (seatPairing). */
+  pairingFor?(seat: number): Pairing | null;
   readonly seats: readonly Seat[];
   on(event: 'seats', listener: (seats: readonly Seat[]) => void): unknown;
   /** null while the display has no session: the host ended one, and the display opens another a moment later. */
@@ -37,6 +39,8 @@ export type Display = {
 
 /** The places the static player shows and games read: P1 to P8. */
 export const SEATS = 8;
+/** A layout's zones of controls. */
+export const ZONES = ['top', 'left', 'center', 'right'] as const;
 /** The listener phones come by: the manifest's lan listener. */
 const LISTENER = 'play';
 
@@ -65,6 +69,30 @@ export function checkedSeats(value: unknown): Seat[] {
     });
   }
   return seats.sort((a, b) => a.seat - b.seat);
+}
+
+/** A game's layout as the host's controls take it. A tilt is Zirbel's own control (its pad page reads a phone's motion
+ *  for it), which the host's controls know nothing of: they refuse a layout that has one whole, so the tilts are left
+ *  out and the rest shows. The game, which can't tell which phones tilt, reads its other controls as it would. */
+export function forControls(layout: Record<string, unknown>) {
+  const kept = { ...layout };
+  for (const zone of ZONES) {
+    const controls = kept[zone];
+    if (Array.isArray(controls))
+      kept[zone] = (controls as unknown[]).filter((control) => (control as { type?: unknown } | null)?.type !== 'tilt');
+  }
+  return kept;
+}
+
+/** The pairing for one seat (a pane's of a split screen): a phone that scans its link asks for that seat, and takes
+ *  it where it is free. The host's own where its controls have one (pairingFor); else the pairing's link with
+ *  skalet.seat=<seat> in its hash, which a controller page that knows it asks for, and one that doesn't leaves alone,
+ *  taking the next free seat as from the pairing's own. */
+export function seatPairing(display: Pick<Display, 'pairing' | 'pairingFor'>, seat: number): Pairing | null {
+  if (typeof display.pairingFor === 'function') return display.pairingFor(seat);
+  const { pairing } = display;
+  if (!pairing) return null;
+  return { link: pairing.link + (pairing.link.includes('#') ? '&' : '#') + 'skalet.seat=' + seat, code: pairing.code };
 }
 
 /** Opens a controls session as a display named name: 'none' where the host has no controls (a plain web server), and

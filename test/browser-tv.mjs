@@ -155,16 +155,21 @@ test(
     assert.ok(await page.locator('#cannot').isHidden(), 'this browser plays the games');
     await until(async () => (await focused(page)) === 'game:' + garden, 'the first game in focus');
 
-    // A screen: the next free place's QR code with the screen's code, and each place free with its own.
+    // A screen: one QR code, the next free place's, with the screen's code; the places have none of their own.
     await page.getByRole('img', { name: 'QR code that adds a phone at the next free place' }).waitFor();
     const code = await page.locator('.join .code').textContent();
     assert.match(code, CODE);
-    assert.equal(await page.getByRole('img', { name: /^QR code that adds a phone at P\d$/ }).count(), 8);
+    assert.equal(
+      await page
+        .getByRole('img', { name: /^QR code/ })
+        .filter({ visible: true })
+        .count(),
+      1,
+    );
     // A phone joins by the code and takes P1.
     const pad = await phone(t, player, code);
     assert.equal(pad.place(), 0);
     await page.getByRole('button', { name: 'P1: Phone' }).waitFor();
-    assert.equal(await page.getByRole('img', { name: /^QR code that adds a phone at P\d$/ }).count(), 7);
 
     // A remote's arrows, then the phone's d-pad and stick: right to Walk, down to the sessions, back up and left.
     await page.keyboard.press('ArrowRight');
@@ -201,8 +206,11 @@ test(
     // Garden, for four, brings its own netcode: with the spaces kernel built its session is a space, which the page joined
     // with its ticket; without it, a seat of the session's own.
     await page.waitForURL(/\/join\/[a-f0-9]{12}\?screen=tv#(?:seat=[\w-]{32}|skalet\.space=[0-9a-f]{12})$/);
-    // Leaving the game comes back to the TV page: the same screen, its code and its phone.
-    await page.getByRole('button', { name: 'Leave' }).click();
+    // The game alone, and the browser's Back (a remote's Back) comes back to the TV page: the same screen, its code and
+    // its phone.
+    await page.locator('iframe.authored-game').waitFor();
+    assert.equal(await page.locator('header').count(), 0);
+    await page.goBack();
     await page.waitForURL(player + '/tv');
     await page.getByRole('button', { name: 'P1: Phone' }).waitFor();
     assert.equal(await page.locator('.join .code').textContent(), code);

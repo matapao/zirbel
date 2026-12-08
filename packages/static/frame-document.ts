@@ -5,8 +5,9 @@
 // from the page around it over the SDK's port, as the frame's file shim asks for them (packages/web/frame-files.ts).
 //
 // In order: the policy, the character set and viewport, a <base> at the game's folder (so relative addresses name the
-// game's files, and the shim knows them), the import map, the game's assets and keys, the list of the files the page
-// hands over, the SDK (game-sdk.js), then the game's page, then a net game's adapter as a module.
+// game's files, and the shim knows them), the import map, the game's assets (and whether it is heard) and keys, the
+// list of the files the page hands over, the SDK (game-sdk.js), then the game's page, then a net game's adapter as a
+// module.
 import type { Controls } from '../sdk/controls.ts';
 import { GAME_FILE_TYPES } from '../sdk/file-types.ts';
 import { escapeAttribute, rewriteHtml, type HtmlSources } from './rewrite-html.ts';
@@ -29,6 +30,8 @@ export type FrameInput = {
   assets?: Readonly<Record<string, string>> | undefined;
   controls?: Controls | undefined;
   registerObjects?: boolean | undefined;
+  /** false: the game is heard nowhere (a split screen's panes but P1's), game-mute.ts in the frame. */
+  sound?: boolean | undefined;
   /** A net game's adapter, the address of one of its modules. */
   adapter?: string | undefined;
 };
@@ -97,6 +100,7 @@ export function frameDocument(input: FrameInput) {
     escapeAttribute(input.key) +
     '"' +
     (input.registerObjects === false ? ' data-registration="off"' : '') +
+    (input.sound === false ? ' data-sound="off"' : '') +
     '>' +
     json(input.assets ?? {}) +
     '</script>' +

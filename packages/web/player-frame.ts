@@ -107,8 +107,12 @@ export function gameFrame({ room, error, info, seat: self, seats, controllers, s
       // game's, whose overlay shows it; the simulator itself is under this page's connection.
       const simulated = new URLSearchParams(location.search).get('net');
       const net = info().manifest.simulation === 'net-v2';
-      authoredFrame.src = gameUrl + (net && simulated ? '?net=' + encodeURIComponent(simulated) : '');
-      view.prepend(authoredFrame);
+      const src = gameUrl + (net && simulated ? '?net=' + encodeURIComponent(simulated) : '');
+      // The game adds no entry to the browser's history: a frame's first page replaces its blank one, and a frame in the
+      // page already goes to another in place of the one it shows.
+      if (authoredFrame.isConnected && authoredFrame.contentWindow) authoredFrame.contentWindow.location.replace(src);
+      else authoredFrame.src = src;
+      if (authoredFrame.parentElement !== view) view.prepend(authoredFrame);
       if (net && !endBridge) void playAlone(authoredFrame);
     },
     /** Tells the game of the room as it is now. */
