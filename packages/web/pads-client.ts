@@ -9,7 +9,7 @@ import { decodePad, encodePad, type PadState } from '../sdk/pads.ts';
 export { decodePad, encodePad } from '../sdk/pads.ts';
 
 /** A screen as the host gave it: code, what a person types to join it (another every 10 minutes); token, what its
- *  links carry; box, it is the box's own; tv, the box's own screen is open (Show on TV). */
+ *  links carry; box, it is the host's own (from loopback); tv, a screen of the host's own is open (Show on TV). */
 export type ScreenInfo = { id: string; code: string; token: string; resume: string; box: boolean; tv: boolean };
 /** A game's layout, theme or picture for its phones (packages/sdk/pad-controls.ts has their shapes and limits). */
 export type PadsControl =
@@ -24,7 +24,7 @@ export type PlaceLabel = { name: string; color: string };
 export type PadInfo = {
   slot: number;
   place: number;
-  kind: 'phone' | 'box';
+  kind: 'phone';
   name: string;
   connected: boolean;
   label: PlaceLabel | null;
@@ -203,7 +203,7 @@ export function openScreen(options: ScreenOptions = {}) {
             message.pads.map(record).map((pad) => ({
               slot: Number(pad.slot),
               place: Number(pad.place),
-              kind: pad.kind === 'box' ? 'box' : 'phone',
+              kind: 'phone',
               name: String(pad.name),
               connected: pad.connected === true,
               label: labelOf(pad.label),
@@ -233,12 +233,10 @@ export function openScreen(options: ScreenOptions = {}) {
     get info() {
       return info;
     },
-    /** For 30 s: with a place, the next controller whose A goes down takes that place (when it is free; the page's own
-     *  gamepads are the page's to place, and say so with local); without one, the next gamepad on the box whose button
-     *  goes down, of those on no screen, joins this screen. */
-    claim(place?: number) {
-      if (place === undefined) send({ type: 'claim' });
-      else if (isPlace(place)) send({ type: 'claim', place });
+    /** For 30 s, the next controller whose A goes down takes the place (when it is free; the page's own gamepads are
+     *  the page's to place, and say so with local). */
+    claim(place: number) {
+      if (isPlace(place)) send({ type: 'claim', place });
     },
     /** Lets the controller in a place go. */
     release(slot: number) {
@@ -299,7 +297,7 @@ export function openScreen(options: ScreenOptions = {}) {
       pictures.clear();
       send({ type: 'clear' });
     },
-    /** The places this device's own gamepads hold, which the host gives no phone or box gamepad. */
+    /** The places this device's own gamepads hold, which the host gives no phone. */
     local(places: readonly number[]) {
       local = [...new Set(places.filter(isPlace))];
       send({ type: 'local', places: local });

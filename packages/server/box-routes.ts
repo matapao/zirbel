@@ -6,15 +6,12 @@
 // a device pairs with a one-time code (or claims a box no device has paired with yet), /edit, where a device redeems a
 // game's edit code (box-edit-routes.ts), and /mcp while external MCP access is on, which checks its own project grant.
 // A device that isn't paired and opens the box's / goes to the lobby on its LAN player listener: playing needs no pairing.
-import { existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BlockList } from 'node:net';
 import { hostname, networkInterfaces } from 'node:os';
-import { dirname } from 'node:path';
 import { z } from 'zod';
 import { ZirbelError } from '../core/projects.ts';
 import { body, checkOrigin, failure, reply } from './http.ts';
-import { NO_OWN_NETWORK, networkWake, ownNetworkView, readOwnNetwork, wake } from './box-network.ts';
 import { normalizeCode, SESSION_COOKIE, type Pairing } from './box-pairing.ts';
 import { editRoute } from './box-edit-routes.ts';
 import { END_EDITOR, ENDED, editorToken, type Editors } from './box-editors.ts';
@@ -26,7 +23,6 @@ import {
   type BoxSettings,
   type Capabilities,
 } from './box-settings.ts';
-import { controllersRequest, type BoxControllers } from './box-controllers.ts';
 
 export type BoxContext = {
   pairing: Pairing;
@@ -34,7 +30,7 @@ export type BoxContext = {
   settings: BoxSettings;
   harnesses: BoxHarnesses;
   capabilities: Capabilities;
-  /** The editor's port, the turns running now, and a link (or a Wi-Fi network to join) as a QR code. */
+  /** The editor's port, the turns running now, and a link as a QR code. */
   port: () => number;
   turns: () => number;
   qr: (text: string) => Promise<string>;
@@ -43,19 +39,8 @@ export type BoxContext = {
   /** The address other devices on the network reach the box by, chosen as the lobby's link is: host, the name a
    *  device reached it by, where others can use it, else the player host or the box's first LAN address. */
   sharedHost: (host: string) => string | undefined;
-  /** The file that wakes the box's setup service (pi/setup) for its Wi-Fi setup: a systemd path unit starts the service
-   *  when it appears. Beside it, the one for the box's own Wi-Fi (networkWake). */
-  setupRequest: string;
-  /** The box's own Wi-Fi's name and password, as the setup service keeps them (box-network.ts). */
-  ownNetwork: string;
-  /** The file that wakes the box's console service (AGENTS.md) when the tv switch changes; a box without the
-   *  console has no folder for it. */
-  tvWake: string;
   /** Whether a loopback connection is the box's own: its other end is the editor's user or root (loopback-owner.ts). */
   ownLoopback: (connection: IncomingMessage['socket']) => boolean;
-  /** The box's gamepads and Bluetooth, through its controllers service on the pads' local socket, where the host has
-   *  one (box-controllers.ts). */
-  controllers?: BoxControllers;
 };
 /** Who sent a request: the box itself, a paired device (an owner) by its id, or an editor of one game by its id and
  *  its game's, with the name they go by (a device's label, an editor's own); none of them for a project grant's /mcp
@@ -200,17 +185,15 @@ h1{font-size:1.5rem}input,button{font:inherit;padding:.6rem .8rem;border-radius:
 input{width:100%;box-sizing:border-box;letter-spacing:.15em;text-transform:uppercase}button{margin-top:.8rem;background:#274336;color:#fff;border:0}
 .error{color:#a3271f}.or{color:#5c6b62;margin-top:1.6rem}</style></head><body><h1>Pair this device with Zirbel</h1>
 ${error ? `<p class="error" role="alert">${escape(error)}</p>` : ''}${claim}<form method="post">
-<label for="code">Pairing code, from a device already paired or the box's setup</label>
+<label for="code">Pairing code, from a device already paired or the box itself</label>
 <input id="code" name="code" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" value="${escape(code)}" required>
 <button>Pair this device</button></form></body></html>`;
   sendPage(response, status, html);
 }
 
-const setupInput = z.strictObject({ requested: z.boolean() });
-
 function settingsView(box: BoxContext) {
-  const { harnesses, externalMcp, onboarded, setupRequested, ownNetwork, tv } = box.settings.read();
-  return { harnesses, externalMcp, onboarded, setupRequested, ownNetwork, tv };
+  const { harnesses, externalMcp, onboarded } = box.settings.read();
+  return { harnesses, externalMcp, onboarded };
 }
 
 /** What the workspace knows of the box, in /api/health. */
@@ -222,12 +205,10 @@ export function boxHealth(box: BoxContext) {
     harnessesUnavailable: harnessesUnavailable(capabilities),
     memoryMB: capabilities.memoryMB,
     name: boxName(),
-    canShowTv: existsSync(dirname(box.tvWake)),
   };
 }
 
-/** The box's own API: /api/pairing… and /api/box/… (its controllers: box-controllers.ts). Says whether it answered the
- *  request. */
+/** The box's own API: /api/pairing… and /api/box/settings. Says whether it answered the request. */
 export async function boxRequest(
   box: BoxContext,
   request: IncomingMessage,
@@ -260,20 +241,7 @@ export async function boxRequest(
     reply(response, {});
     return true;
   }
-  if (resource === 'box' && pathID === 'controllers' && !tail)
-    return controllersRequest(box.controllers, request, response, action);
   if (resource !== 'box' || action || tail) return false;
-  if (pathID === 'status' && method === 'GET') {
-    if (!access.local) throw new ZirbelError(403, 'Only the box itself reads its status.');
-    reply(response, {
-      box: true,
-      paired: box.pairing.count,
-      claimable: box.pairing.claimable,
-      settings: settingsView(box),
-      capabilities: box.capabilities,
-    });
-    return true;
-  }
   if (pathID === 'settings' && method === 'GET') {
     reply(response, settingsView(box));
     return true;
@@ -282,7 +250,6 @@ export async function boxRequest(
     const change = settingsChange.parse(await body(request, 4096));
     const unavailable = harnessesUnavailable(box.capabilities);
     if (change.harnesses && unavailable) throw new ZirbelError(409, unavailable);
-    if (change.ownNetwork && !readOwnNetwork(box.ownNetwork)) throw new ZirbelError(409, NO_OWN_NETWORK);
     const before = box.settings.read();
     if (change.harnesses === false && before.harnesses) {
       if (box.turns()) throw new ZirbelError(409, 'A turn is running. Stop it before turning harnesses off.');
@@ -290,22 +257,7 @@ export async function boxRequest(
       await box.harnesses.off();
     }
     box.settings.update(change);
-    // The setup service makes the Wi-Fi follow a switch of the box's own, and the console service the TV.
-    if (change.ownNetwork !== undefined && change.ownNetwork !== before.ownNetwork) wake(networkWake(box.setupRequest));
-    if (change.tv !== undefined && change.tv !== before.tv) wake(box.tvWake);
     reply(response, settingsView(box));
-    return true;
-  }
-  if (pathID === 'network' && method === 'GET') {
-    reply(response, await ownNetworkView(box.ownNetwork, box.settings.read().ownNetwork, box.qr));
-    return true;
-  }
-  if (pathID === 'setup' && method === 'POST') {
-    const { requested } = setupInput.parse(await body(request, 1024));
-    if (!requested && !access.local) throw new ZirbelError(403, 'Only the box itself ends its setup.');
-    box.settings.update({ setupRequested: requested });
-    if (requested) wake(box.setupRequest);
-    reply(response, { setupRequested: requested });
     return true;
   }
   return false;

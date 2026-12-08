@@ -136,7 +136,7 @@ func TestABoxIsClaimedOnceAndStaysClaimedWhenItsDevicesGo(t *testing.T) {
 	if err := os.WriteFile(pairing.file, []byte(`{"version":1,"claimed":true,"devices":[{"id":"x"}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pairing.Count(); statusOf(err) != http.StatusInternalServerError {
+	if _, err := pairing.Devices(""); statusOf(err) != http.StatusInternalServerError {
 		t.Fatalf("a damaged store is read: %v", err)
 	}
 }
@@ -182,7 +182,7 @@ func TestTheDoorLetsInTheBoxAndItsNetworkOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Loopback from port 6000 is another user's on the box (its TV's browser).
+	// Loopback from port 6000 is another user's on the box.
 	box.loopbackOwned = func(r *http.Request) bool { return !strings.HasSuffix(r.RemoteAddr, ":6000") }
 	open := func(method, path, from string) (*httptest.ResponseRecorder, boxAccess, bool, error) {
 		r := httptest.NewRequestWithContext(t.Context(), method, path, http.NoBody)
@@ -194,7 +194,7 @@ func TestTheDoorLetsInTheBoxAndItsNetworkOnly(t *testing.T) {
 	if _, access, handled, err := open("GET", "/api/projects", "127.0.0.1:5000"); err != nil || handled || !access.local {
 		t.Fatalf("the box itself: %+v %v %v", access, handled, err)
 	}
-	if _, _, _, err := open("GET", "/api/box/status", "127.0.0.1:6000"); statusOf(err) != http.StatusUnauthorized {
+	if _, _, _, err := open("GET", "/api/box/settings", "127.0.0.1:6000"); statusOf(err) != http.StatusUnauthorized {
 		t.Fatalf("another user on the box: %v", err)
 	}
 	if w, _, handled, _ := open("GET", "/", "[::1]:6000"); !handled || w.Header().Get("location") != "/pair" {
@@ -228,153 +228,43 @@ func TestTheDoorLetsInTheBoxAndItsNetworkOnly(t *testing.T) {
 	}
 }
 
-func TestASetupRequestWakesTheSetupServiceWhereThereIsOne(t *testing.T) {
-	folder := t.TempDir()
-	if err := wake(filepath.Join(folder, "no-service", "request")); err != nil {
-		t.Fatalf("a box without the setup service fails the request: %v", err)
+func TestOlderSettingsAreReadPastTheSwitchesTheBoxNoLongerHas(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "box")
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
 	}
-	box, err := NewBox(folder, func() int { return 80 })
+	file := filepath.Join(folder, "settings.json")
+	older := `{"version":1,"harnesses":false,"externalMcp":true,"onboarded":true,"setupRequested":false,"ownNetwork":true,"tv":false}`
+	if err := os.WriteFile(file, []byte(older), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := NewBoxSettings(folder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	box.setupRequest = filepath.Join(folder, "request")
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/box/setup", strings.NewReader(`{"requested":true}`))
-	r.Header.Set("content-type", "application/json")
-	w := httptest.NewRecorder()
-	if err := box.setup(w, r, boxAccess{local: true}); err != nil || w.Code != http.StatusOK {
-		t.Fatalf("setup: %d %v", w.Code, err)
-	}
-	if _, err := os.Stat(box.setupRequest); err != nil {
-		t.Fatalf("the request wakes no service: %v", err)
-	}
-	if switches, _ := box.settings.Read(); !switches.SetupRequested {
-		t.Fatal("the request is not kept in the settings")
-	}
-}
-
-func TestTheBoxsOwnWiFiIsReadAsKeptAndSwitchedOnlyWhereItCanBe(t *testing.T) {
-	folder := t.TempDir()
-	box, err := NewBox(folder, func() int { return 80 })
-	if err != nil {
-		t.Fatal(err)
-	}
-	box.setupRequest = filepath.Join(folder, "request")
-	box.ownNetwork = filepath.Join(folder, "own-network.json")
-	woken := networkWake(box.setupRequest)
-	put := func(body string) error {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/box/settings", strings.NewReader(body))
-		r.Header.Set("content-type", "application/json")
-		return box.change(httptest.NewRecorder(), r)
-	}
-	exists := func(file string) bool {
-		_, err := os.Stat(file) // #nosec G703 -- this test's own temporary files
-		return err == nil
-	}
-	// A box without its Wi-Fi setup has no network to make, and can't switch it on.
-	if err := put(`{"ownNetwork":true}`); statusOf(err) != http.StatusConflict || exists(woken) {
-		t.Fatalf("switched on without a network to make: %v", err)
-	}
-	if err := os.WriteFile(box.ownNetwork, []byte(`{"version":1,"name":"Zirbel 3F2A","password":"abcd-efgh-jkmn"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	w := httptest.NewRecorder()
-	if err := box.network(w); err != nil || strings.TrimSpace(w.Body.String()) != `{"network":{"name":"Zirbel 3F2A","password":"abcd-efgh-jkmn","qr":null},"ownNetwork":false}` {
-		t.Fatalf("the network: %s %v", w.Body.String(), err)
-	}
-	// Switching it wakes the setup service, which changes the Wi-Fi; setting it to what it is wakes nothing.
-	if err := put(`{"ownNetwork":true}`); err != nil || !exists(woken) || exists(box.setupRequest) {
-		t.Fatalf("switching on wakes no service: %v", err)
-	}
-	if err := os.Remove(woken); err != nil {
-		t.Fatal(err)
-	}
-	if err := put(`{"ownNetwork":true,"onboarded":true}`); err != nil || exists(woken) {
-		t.Fatalf("no switch wakes the service: %v", err)
-	}
-	if err := put(`{"ownNetwork":false}`); err != nil || !exists(woken) {
-		t.Fatalf("switching off wakes no service: %v", err)
-	}
-	if err := put(`{"ownNetwork":null}`); statusOf(err) != http.StatusBadRequest {
-		t.Fatalf("a null switch is taken: %v", err)
-	}
-	// The kept file is checked as a network takes it.
-	for _, kept := range []string{`{"version":1,"name":"Zirbel","password":"short"}`, `{"version":1,"name":"` + strings.Repeat("x", 33) + `","password":"long enough"}`,
-		`{"version":1,"name":"Zirbel","password":"naïve password"}`, `{"version":1,"name":"Zirbel","password":"long enough","extra":1}`,
-		`{"version":1,"name":"Zirbel"}`, strings.Repeat(" ", ownNetworkBytes+1)} {
-		if err := os.WriteFile(box.ownNetwork, []byte(kept), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if _, found, err := readOwnNetwork(box.ownNetwork); found || statusOf(err) != http.StatusInternalServerError {
-			t.Errorf("%.40s is read: %v", kept, err)
-		}
-	}
-	if _, found, err := readOwnNetwork(filepath.Join(folder, "none.json")); found || err != nil {
-		t.Fatalf("a missing file is a network: %v", err)
-	}
-	// Settings from before the box's own Wi-Fi have it off.
-	settings := filepath.Join(folder, "box", "settings.json")
-	if err := os.WriteFile(settings, []byte(`{"version":1,"harnesses":false,"externalMcp":true,"onboarded":true,"setupRequested":false}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	older, err := NewBoxSettings(filepath.Join(folder, "box"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if switches, err := older.Read(); err != nil || switches.OwnNetwork || !switches.ExternalMCP || switches.TV {
+	want := boxSwitches{Version: 1, ExternalMCP: true, Onboarded: true}
+	if switches, err := settings.Read(); err != nil || switches != want {
 		t.Fatalf("older settings: %+v %v", switches, err)
 	}
-	// And before the TV, it is as on a new box.
-	older.cached, older.tv = nil, true
-	if switches, err := older.Read(); err != nil || !switches.TV {
-		t.Fatalf("older settings on a box with a TV: %+v %v", switches, err)
-	}
-}
-
-func TestTheTVStartsOnOnlyOnARoomy64BitBoxAndWakesTheConsoleWhereThereIsOne(t *testing.T) {
-	for capabilities, want := range map[boxCapabilities]bool{{Arch: "arm64", MemoryMB: 8064}: true, {Arch: "arm64", MemoryMB: 906}: false,
-		{Arch: "arm", MemoryMB: 924}: false, {Arch: "x64", MemoryMB: 16000}: false} {
-		if tvByDefault(capabilities) != want {
-			t.Errorf("%+v: %v", capabilities, !want)
-		}
-	}
-	folder := t.TempDir()
-	box, err := NewBox(folder, func() int { return 80 })
-	if err != nil {
+	// Written again, they keep the box's switches alone.
+	if _, err := settings.Update(func(*boxSwitches) {}); err != nil {
 		t.Fatal(err)
 	}
-	box.tvWake = filepath.Join(folder, "tv", "wake")
-	put := func(body string) error {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/box/settings", strings.NewReader(body))
-		r.Header.Set("content-type", "application/json")
-		return box.change(httptest.NewRecorder(), r)
+	if data, err := os.ReadFile(file); /* #nosec G304 -- the test's own file */ err != nil || string(data) != `{"version":1,"harnesses":false,"externalMcp":true,"onboarded":true}` {
+		t.Fatalf("written: %s %v", data, err)
 	}
-	health := func() map[string]any {
-		view, err := box.health()
+	for _, kept := range []string{`{"version":1,"harnesses":false,"externalMcp":true,"onboarded":true,"tv":null}`,
+		`{"version":1,"harnesses":false,"externalMcp":true,"onboarded":true,"ownNetwork":"on"}`} {
+		if err := os.WriteFile(file, []byte(kept), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		again, err := NewBoxSettings(folder)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return view
-	}
-	if health()["canShowTv"] != false {
-		t.Fatal("a box without the console says it can show the TV")
-	}
-	if err := put(`{"tv":false}`); err != nil || exists(box.tvWake) {
-		t.Fatalf("a box without the console: %v", err)
-	}
-	if err := os.Mkdir(filepath.Dir(box.tvWake), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := put(`{"tv":true}`); err != nil || !exists(box.tvWake) || health()["canShowTv"] != true || health()["tv"] != true {
-		t.Fatalf("switching the TV on: %v %v", err, health())
-	}
-	if err := os.Remove(box.tvWake); err != nil {
-		t.Fatal(err)
-	}
-	if err := put(`{"tv":true,"onboarded":true}`); err != nil || exists(box.tvWake) {
-		t.Fatalf("a switch kept as it was: %v", err)
-	}
-	if err := put(`{"tv":"on"}`); statusOf(err) != http.StatusBadRequest {
-		t.Fatalf("a switch that isn't one: %v", err)
+		if _, err := again.Read(); statusOf(err) != http.StatusInternalServerError {
+			t.Fatalf("%s is read: %v", kept, err)
+		}
 	}
 }
 

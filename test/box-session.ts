@@ -1,14 +1,13 @@
 // The box contract's first scripted session: from the box itself and from a device on its network, the door, pairing,
-// the paired devices, the switches, the setup flag, the box's own Wi-Fi, its TV, external MCP access and the lobby.
+// the paired devices, the switches, external MCP access and the lobby.
 import assert from 'node:assert/strict';
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import type { TestContext } from 'node:test';
 import { client, lan as address, token, type Started, type Step } from './box-contract-fixture.ts';
 
 /** This computer's private address, held in this module so that the session's check of it holds in its closures too. */
 const lan = address;
 
-export async function session(_t: TestContext, { editor: base, wake, own, network, tv }: Started) {
+export async function session(_t: TestContext, { editor: base }: Started) {
   const steps: Step[] = [];
   const box = client(base);
   const record = async (step: Promise<Step>) => {
@@ -18,45 +17,18 @@ export async function session(_t: TestContext, { editor: base, wake, own, networ
   };
   const ping = { jsonrpc: '2.0', id: 1, method: 'ping' };
 
-  // From the box itself, as its setup service asks: no pairing.
-  const status = await box('GET', '/api/box/status');
-  assert.equal(typeof (status.body as { capabilities: { memoryMB: unknown } }).capabilities.memoryMB, 'number');
-  await record(Promise.resolve(status));
+  // From the box itself: no pairing.
   const health = await box('GET', '/api/health');
+  assert.equal(typeof (health.body as { box: { memoryMB: unknown } }).box.memoryMB, 'number');
   await record(Promise.resolve({ ...health, body: (health.body as { box: unknown }).box }));
   await record(box('GET', '/api/box/settings'));
   await record(box('PUT', '/api/box/settings', { json: { onboarded: true } }));
   await record(box('PUT', '/api/box/settings', { json: { nope: true } }));
   await record(box('PUT', '/api/box/settings', { json: { externalMcp: 'yes' } }));
   await record(box('PUT', '/api/box/settings', { raw: '{"onboarded":null}' }));
-  await record(box('POST', '/api/box/setup', { json: { requested: true }, origin: true }));
-  // The request wakes the box's setup service through its file.
-  assert.ok(existsSync(wake), 'a setup request leaves the file that wakes the setup service');
-  rmSync(wake);
-  await record(box('POST', '/api/box/setup', { json: {}, origin: true }));
-
-  // The box's own Wi-Fi: none to make until the setup service keeps a name and password; switching it wakes the service.
-  await record(box('GET', '/api/box/network'));
+  // Switches the box no longer has are refused.
   await record(box('PUT', '/api/box/settings', { json: { ownNetwork: true } }));
-  assert.ok(!existsSync(network), 'a box with no network to make wakes nothing');
-  writeFileSync(own, JSON.stringify({ version: 1, name: 'Zirbel 3F2A', password: 'abcd-efgh-jkmn' }));
-  await record(box('GET', '/api/box/network'));
-  await record(box('PUT', '/api/box/settings', { json: { ownNetwork: true } }));
-  assert.ok(existsSync(network), 'switching the box’s own Wi-Fi wakes the setup service');
-  rmSync(network);
-  await record(box('PUT', '/api/box/settings', { json: { ownNetwork: true } }));
-  assert.ok(!existsSync(network) && !existsSync(wake), 'a setting kept as it was wakes nothing');
-  await record(box('PUT', '/api/box/settings', { json: { ownNetwork: 'on' } }));
-  // The TV: switching it wakes the box's console service, which follows it.
-  await record(box('PUT', '/api/box/settings', { json: { tv: false } }));
   await record(box('PUT', '/api/box/settings', { json: { tv: true } }));
-  assert.ok(existsSync(tv), 'switching the TV wakes the console service');
-  rmSync(tv);
-  await record(box('PUT', '/api/box/settings', { json: { tv: true } }));
-  assert.ok(!existsSync(tv), 'a TV switch kept as it was wakes nothing');
-  await record(box('PUT', '/api/box/settings', { json: { tv: 1 } }));
-  await record(box('GET', '/api/box/network'));
-  await record(box('GET', '/api/box/status'));
   await record(box('POST', '/api/pairing', { json: {}, origin: true }));
   await record(box('GET', '/pair'));
   await record(box('GET', '/pair?code=abcd%20efgh'));
@@ -75,7 +47,7 @@ export async function session(_t: TestContext, { editor: base, wake, own, networ
   await record(lobby('GET', '/'));
   await record(lobby('GET', '/lobby/state'));
   await record(device('GET', '/workspace.js'));
-  await record(device('GET', '/api/box/status'));
+  await record(device('GET', '/api/box/settings'));
   await record(device('POST', '/pair', { form: { claim: '1' } }));
   await record(device('POST', '/pair', { form: { claim: '1' }, origin: true }));
   const first = token(steps.at(-1)!);
@@ -83,7 +55,7 @@ export async function session(_t: TestContext, { editor: base, wake, own, networ
   await record(device('POST', '/pair', { form: { claim: '2' }, origin: true }));
   await record(device('GET', '/pair', { session: first }));
   await record(device('GET', '/api/pairing/devices', { session: first }));
-  await record(device('GET', '/api/box/status', { session: first }));
+  await record(device('GET', '/api/box/settings', { session: first }));
   // The lobby's address for other devices: on the name this device reached the box by, at the LAN listener's port.
   const lobbyAddress = await record(device('GET', '/api/lobby', { session: first }));
   assert.equal((lobbyAddress.body as { link: string }).link, door.location);
@@ -104,14 +76,6 @@ export async function session(_t: TestContext, { editor: base, wake, own, networ
   await record(device('GET', '/api/projects', { session: second }));
   await record(device('DELETE', '/api/pairing/devices/' + secondId, { session: first, origin: true }));
   await record(device('DELETE', '/api/pairing/devices/NOT_AN_ID', { session: first, origin: true }));
-  await record(device('POST', '/api/box/setup', { json: { requested: false }, session: first, origin: true }));
-  await record(device('POST', '/api/box/setup', { json: { requested: true }, session: first, origin: true }));
-  assert.ok(existsSync(wake), 'a paired device’s setup request wakes the setup service too');
-  // Only a paired device sees the box's own Wi-Fi's password, and switches it.
-  await record(device('GET', '/api/box/network'));
-  await record(device('GET', '/api/box/network', { session: first }));
-  await record(device('PUT', '/api/box/settings', { json: { ownNetwork: false }, session: first, origin: true }));
-  assert.ok(existsSync(network), 'a paired device’s switch wakes the setup service');
   await record(device('POST', '/turn-mcp', { json: ping, session: first, origin: true }));
 
   // External MCP access: off, the network gets no MCP; on, a project grant opens it.

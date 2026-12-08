@@ -39,7 +39,6 @@ import {
 } from './box-routes.ts';
 import { boxCapabilities, BoxHarnesses, BoxSettings } from './box-settings.ts';
 import { ownLoopback } from './loopback-owner.ts';
-import { BoxControllers } from './box-controllers.ts';
 import { Editors } from './box-editors.ts';
 import { editorsRequest } from './box-edit-routes.ts';
 import { checkRole, whoIs } from './box-roles.ts';
@@ -63,7 +62,6 @@ const { values, positionals } = parseArgs({
     'enable-mcp': { type: 'boolean' },
     box: { type: 'boolean' },
     'player-host': { type: 'string' },
-    'pads-socket': { type: 'string' },
     'spaces-binary': { type: 'string' },
     release: { type: 'string', multiple: true },
     import: { type: 'string', multiple: true },
@@ -81,8 +79,6 @@ const lanHost = readLanHost(values['player-host'] ?? process.env.ZIRBEL_LAN_HOST
 const enableMcp = values['enable-mcp'] || process.env.ZIRBEL_ENABLE_MCP === '1';
 // A box: the editor on its own network for paired devices (box-routes.ts), with the box's switches.
 const boxMode = values.box || process.env.ZIRBEL_BOX === '1';
-// Where the box's controller service brings its gamepads (pads-socket.ts).
-const padsSocket = values['pads-socket'] || process.env.ZIRBEL_PADS_SOCKET;
 const boot = newId();
 
 function browser(url: string) {
@@ -203,11 +199,7 @@ async function start({
         sharedHost: (host) => players.sharedHost(host),
         turns: () => chat.count,
         qr: (link) => QRCode.toDataURL(link, { margin: 2, width: 240 }),
-        setupRequest: process.env.ZIRBEL_SETUP_REQUEST || '/run/zirbel-setup/request',
-        ownNetwork: process.env.ZIRBEL_OWN_NETWORK || '/var/lib/zirbel-setup/own-network.json',
-        tvWake: process.env.ZIRBEL_TV_WAKE || '/run/zirbel-tv/wake',
         ownLoopback,
-        controllers: new BoxControllers(players.pads),
       };
     } else harnesses = harnessesFor(root);
     closeHarnesses = async () => {
@@ -438,7 +430,6 @@ async function start({
     // A box's lobby is on its LAN listener, where its door sends the devices that aren't paired; a host's player
     // listener is open from the start, for its front.
     if (values.lan || box || hosted.player) await players.startLan();
-    if (padsSocket) await players.listenForPads(padsSocket);
     for (const id of values.release ?? [])
       console.log(JSON.stringify(await players.start(id, Boolean(values.lan || hosted.player))));
     const info = { pid: process.pid, port: editorPort, boot, editor: true };
@@ -468,7 +459,7 @@ export async function main(options: EditorOptions = {}) {
   try {
     if (values.help)
       console.log(
-        'Zirbel\n  start: [--data DIR] [--port PORT] [--open] [--enable-mcp] [--box] [--pads-socket PATH] [--spaces-binary PATH]\n  host: --host-only [--lan] [--player-port PORT] [--player-host HOST] [--pads-socket PATH] [--spaces-binary PATH] [--import FILE] [--release ID]\n  mcp: set ZIRBEL_MCP_TOKEN and optional ZIRBEL_MCP_URL',
+        'Zirbel\n  start: [--data DIR] [--port PORT] [--open] [--enable-mcp] [--box] [--spaces-binary PATH]\n  host: --host-only [--lan] [--player-port PORT] [--player-host HOST] [--spaces-binary PATH] [--import FILE] [--release ID]\n  mcp: set ZIRBEL_MCP_TOKEN and optional ZIRBEL_MCP_URL',
       );
     else if (positionals[0] === 'mcp')
       await stdioMcp(

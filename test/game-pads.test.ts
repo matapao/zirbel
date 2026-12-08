@@ -49,7 +49,7 @@ test("every controller is a gamepad at its place: the screen's once each has sen
   assert.deepEqual(navigator.getGamepads(), [null, null, null, null]);
   pads.list([
     { slot: 1, kind: 'phone', name: 'Phone', connected: true },
-    { slot: 5, kind: 'box', name: 'Arcade stick', connected: true },
+    { slot: 5, kind: 'phone', name: 'Phone 6', connected: true },
   ]);
   // Listed, but no state yet: not a gamepad until its first frame.
   assert.deepEqual(navigator.getGamepads(), [null, null, null, null]);
@@ -92,7 +92,7 @@ test("every controller is a gamepad at its place: the screen's once each has sen
   assert.deepEqual(
     [stick.id, stick.mapping, stick.buttons.map(({ pressed, value }) => [pressed, value]), stick.axes],
     [
-      'Zirbel box 6 (Arcade stick)',
+      'Zirbel phone 6 (Phone 6)',
       '',
       [
         [false, 0],
@@ -138,7 +138,7 @@ test("every controller is a gamepad at its place: the screen's once each has sen
   );
   assert.deepEqual(
     navigator.getGamepads().map((pad) => pad?.id ?? null),
-    [null, 'Zirbel phone 2 (STANDARD GAMEPAD)', 'Own pad', null, null, 'Zirbel box 6 (STANDARD GAMEPAD)'],
+    [null, 'Zirbel phone 2 (STANDARD GAMEPAD)', 'Own pad', null, null, 'Zirbel phone 6 (STANDARD GAMEPAD)'],
   );
 
   // Rumble goes back to its host, bounded, and resolves when it's done, or when another takes its place.

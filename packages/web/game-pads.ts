@@ -1,9 +1,9 @@
 // In every game frame: every controller of the screen is a gamepad at its place (P1 to P8: index 0 to 7), so a game's
-// usual "gamepad i is player i + 1" puts P(i + 1) on its player i + 1. The screen's phones and box gamepads come from the
-// page around the frame with their state; the device's own gamepads are the browser's, at the places the page gave them
-// when they were first pressed (or at their own index in a frame on its own). navigator.getGamepads() gives them with
-// null at empty places, as browsers do; the browser's own gamepadconnected and gamepaddisconnected are swallowed and
-// fired again for the placed gamepad; and a phone's or box gamepad's vibrationActuator sends its rumble back to the host.
+// usual "gamepad i is player i + 1" puts P(i + 1) on its player i + 1. The screen's phones come from the page around
+// the frame with their state; the device's own gamepads are the browser's, at the places the page gave them when they
+// were first pressed (or at their own index in a frame on its own). navigator.getGamepads() gives them with null at
+// empty places, as browsers do; the browser's own gamepadconnected and gamepaddisconnected are swallowed and fired
+// again for the placed gamepad; and a phone's vibrationActuator sends its rumble back to the host.
 import { MAX_PLACES } from '../sdk/controls.ts';
 import { STANDARD_AXES, STANDARD_BUTTONS, type Pad, type PadEntry } from './pad-state.ts';
 
@@ -45,7 +45,7 @@ const within = (value: unknown, most: number) =>
 const unit = (value: unknown) => within(value, 1);
 const milliseconds = (value: unknown, most: number) => Math.round(within(value, most));
 
-/** Wraps navigator.getGamepads in this frame. rumble sends a phone's or box gamepad's rumble to its host; alone (a frame
+/** Wraps navigator.getGamepads in this frame. rumble sends a phone's rumble to its host; alone (a frame
  *  without a page around it), the device's gamepads keep their own index. */
 export function screenPads(rumble: (effect: Rumble) => void, alone = false) {
   const remote = new Map<number, Controller>();
@@ -201,7 +201,7 @@ export function screenPads(rumble: (effect: Rumble) => void, alone = false) {
   Object.defineProperty(navigator, 'getGamepads', { value: getGamepads, configurable: true, writable: true });
 
   return {
-    /** The screen's phones and box gamepads now, at their places, as its host lists them. */
+    /** The screen's phones now, at their places, as its host lists them. */
     list(entries: PadEntry[]) {
       for (const [slot, controller] of remote) {
         const entry = entries.find((item) => item.slot === slot);
@@ -223,7 +223,7 @@ export function screenPads(rumble: (effect: Rumble) => void, alone = false) {
       }
       sync();
     },
-    /** A phone's or box gamepad's state as it last sent it: it is a gamepad from its first. */
+    /** A phone's state as it last sent it: it is a gamepad from its first. */
     frame(slot: number, pad: Pad) {
       const controller = remote.get(slot);
       if (!controller) return;

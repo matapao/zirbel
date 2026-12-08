@@ -1,5 +1,5 @@
-// A pad's state on the wire: the binary frame phones, the box's controller service and the hosts all send, the same
-// everywhere (the pads socket, packages/core/pads.ts). Zod-free, so the browser and a game's frame can read it.
+// A pad's state on the wire: the binary frame phones and the hosts send, the same everywhere (the pads socket,
+// packages/core/pads.ts). Zod-free, so the browser and a game's frame can read it.
 //
 //   u8  slot      the controller's place on its screen, 0..7 (the host writes it; a controller's own is ignored)
 //   u8  flags     bit 0: the W3C Standard Gamepad layout; the other bits 0

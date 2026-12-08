@@ -4,23 +4,20 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"slices"
 	"sync"
 	"time"
 )
 
 // The pads socket's routing, mirroring packages/core/pads.ts: screens (any
-// page that shows a game) and the controllers in their places, P1 to P8 (0 to
-// 7): phones, which join a screen by its link's token or the code a person
-// types (which lasts 10 minutes, then the screen gets another), and the box's
-// own gamepads, which its controller service reads (pads_box.go). The host
-// never keeps input: it checks a pad frame's shape or a phone's input state's,
-// writes the controller's place into it and passes it to the screen, and only
-// looks for a button going down, which may take a controller to a screen or a
-// place. A screen's game may give its phones a layout (pads_controls.go).
-// pads_socket.go carries it over WebSocket at /pads, pads_local.go over the
-// box's local socket.
+// page that shows a game) and the phones in their places, P1 to P8 (0 to 7),
+// which join a screen by its link's token or the code a person types (which
+// lasts 10 minutes, then the screen gets another). The host never keeps input:
+// it checks a pad frame's shape or a phone's input state's, writes the phone's
+// place into it and passes it to the screen, and only looks for a button going
+// down, which may take a phone to a place. A screen's control messages are
+// pads_screen.go's; its game may give its phones a layout (pads_controls.go).
+// pads_socket.go carries it over WebSocket at /pads.
 
 const (
 	padPlaces      = 8
@@ -32,7 +29,7 @@ const (
 	padsClaimTime  = 30 * time.Second
 	padCodeTime    = 10 * time.Minute // a typed code's; then the screen gets another
 	padsAllWrong   = 100              // wrong typed codes from everyone but the host itself in an hour
-	padsPerSecond  = 120              // frames and control messages from one controller or screen
+	padsPerSecond  = 120              // frames and control messages from one phone or screen
 	padButtonA     = 1
 	padMaxFrame    = 8 + 32 + 2*8
 	padAxisLimit   = 32767
@@ -67,31 +64,18 @@ type padLabel struct {
 	Color string `json:"color"`
 }
 
-// padController is a phone or one of the box's gamepads (box).
+// padController is a phone in its place on a screen.
 type padController struct {
-	box     bool
 	on      *padScreen
 	place   int
 	pressed uint32
 	rate    padRate
-	// A phone's: holding, its last input state held something, which its
-	// place lets go of when it goes.
 	link    padsLink
 	resume  string
 	gone    bool
+	// holding: its last input state held something, which its place lets go
+	// of when it goes.
 	holding bool
-	// A box gamepad's.
-	device   int
-	name     string
-	standard bool
-	uid      string
-}
-
-// padAway is where a box gamepad that went was, by its uid.
-type padAway struct {
-	screen *padScreen
-	place  int
-	at     time.Time
 }
 
 type padKept struct {
@@ -119,37 +103,26 @@ type padScreen struct {
 type padClaim struct {
 	screen *padScreen
 	at     time.Time
-	place  *int
+	place  int
 }
 
-// Pads holds every listener's screens and the box's gamepads.
+// Pads holds every listener's screens and their phones.
 type Pads struct {
 	mu      sync.Mutex
 	now     func() time.Time
 	screens map[string]*padScreen
 	order   int
-	devices []*padController // in the order they appeared
 	claims  []*padClaim
-	service padsLink
 	tries   codeTries
 	// wrong counts the wrong typed codes since the first of this hour.
 	wrong struct {
 		since time.Time
 		count int
 	}
-	// controllers is the controller service's last view of the box's
-	// controllers and Bluetooth, while it is connected; viewed is called with
-	// each (Box settings' controllers wait on it).
-	controllers json.RawMessage
-	viewed      func()
-	// away is where box gamepads that went were, by their uid: one back
-	// within a minute takes its place again.
-	away map[string]padAway
 }
 
 func NewPads(now func() time.Time) *Pads {
-	return &Pads{now: now, screens: map[string]*padScreen{}, tries: codeTries{now: now, tries: map[string]wrongTries{}},
-		away: map[string]padAway{}}
+	return &Pads{now: now, screens: map[string]*padScreen{}, tries: codeTries{now: now, tries: map[string]wrongTries{}}}
 }
 
 // Run sweeps the pads every second until ctx ends.
@@ -244,14 +217,6 @@ func (p *Pads) OpenScreen(link padsLink, access string, box bool, resume string)
 		screen = &padScreen{id: hex.EncodeToString(randomBytes(6)), code: p.freeCode(), issued: p.now(), token: secret(),
 			resume: secret(), access: access, order: p.order, box: box, link: link}
 		p.screens[screen.id] = screen
-		// The box's own screen takes every box gamepad that is on no screen.
-		if box {
-			for _, device := range p.devices {
-				if device.on == nil && screen.free() >= 0 {
-					p.seat(device, screen, screen.free(), false)
-				}
-			}
-		}
 	}
 	link.text(p.about(screen))
 	p.list(screen)
@@ -314,16 +279,10 @@ func (p *Pads) Sweep() {
 		}
 		screen.kept = kept
 	}
-	for uid, item := range p.away {
-		if at.Sub(item.at) >= padResume || p.screens[item.screen.id] != item.screen {
-			delete(p.away, uid)
-		}
-	}
 	p.expireClaims(at)
 }
 
-// end: a screen's phones are told and closed, and its box gamepads go back to
-// no screen, and to the box's own screen when one is open.
+// end: a screen's phones are told and closed.
 func (p *Pads) end(screen *padScreen) {
 	tv := p.tv(screen.access)
 	delete(p.screens, screen.id)
@@ -334,23 +293,13 @@ func (p *Pads) end(screen *padScreen) {
 		}
 	}
 	p.claims = claims
-	freed := []*padController{}
 	for _, held := range screen.slots {
-		switch {
-		case held == nil:
-		case held.box:
-			held.on = nil
-			freed = append(freed, held)
-		default:
-			held.gone = true
-			held.link.text(map[string]string{"type": "closed"})
-			held.link.close(padsDone)
+		if held == nil {
+			continue
 		}
-	}
-	for _, device := range freed {
-		if target := p.newestBox(nil, true); target != nil {
-			p.seat(device, target, target.free(), true)
-		}
+		held.gone = true
+		held.link.text(map[string]string{"type": "closed"})
+		held.link.close(padsDone)
 	}
 	if p.tv(screen.access) != tv {
 		p.retell(screen.access, nil)
@@ -375,19 +324,19 @@ func (p *Pads) byCode(code, access string) *padScreen {
 	return nil
 }
 
-// newestBox is the newest of the box's own screens that passes also (if
-// any) and has room for a controller, unless room is false.
-func (p *Pads) newestBox(also func(*padScreen) bool, room bool) *padScreen {
+// newestBox is the newest of this device's own screens (from loopback) that
+// passes also.
+func (p *Pads) newestBox(also func(*padScreen) bool) *padScreen {
 	var newest *padScreen
 	for _, screen := range p.screens {
-		if screen.box && (!room || screen.free() >= 0) && (also == nil || also(screen)) && (newest == nil || screen.order > newest.order) {
+		if screen.box && also(screen) && (newest == nil || screen.order > newest.order) {
 			newest = screen
 		}
 	}
 	return newest
 }
 
-// tv: a box screen is open on the listener, for Show on TV.
+// tv: a screen of this device's own is open on the listener, for Show on TV.
 func (p *Pads) tv(access string) bool {
 	for _, screen := range p.screens {
 		if screen.box && screen.access == access {
@@ -436,11 +385,8 @@ func (p *Pads) list(screen *padScreen) {
 		if held == nil {
 			continue
 		}
-		item := padItem{Slot: place, Place: place, Kind: "phone", Name: "Phone " + string(rune('1'+place)), Connected: true, Label: screen.labels[place]}
-		if held.box {
-			item.Kind, item.Name = "box", held.name
-		}
-		items = append(items, item)
+		items = append(items, padItem{Slot: place, Place: place, Kind: "phone", Name: "Phone " + string(rune('1'+place)), Connected: true,
+			Label: screen.labels[place]})
 	}
 	screen.link.text(struct {
 		Type string    `json:"type"`

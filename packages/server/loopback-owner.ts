@@ -1,7 +1,7 @@
 // Who is at the other end of a loopback connection, on Linux: the user that owns the connecting socket, as the kernel's
 // socket tables say (/proc/net/tcp and tcp6, the uid column). On a box a loopback request is the box's own, with its
-// owner's powers (box-routes.ts), only when that user is the editor's own or root (its setup service): a program
-// another user runs on the box, such as the TV's browser as zirbel-tv, is a device on its network like any other.
+// owner's powers (box-routes.ts), only when that user is the editor's own or root: a program another user runs on the
+// box is a device on its network like any other.
 // Where the tables can't be read (not Linux) every loopback request stays the box's own. host/loopback_owner.go reads
 // them the same way.
 import { readFileSync } from 'node:fs';

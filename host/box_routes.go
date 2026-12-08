@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -23,8 +22,7 @@ import (
 // a one-time code (or claims a box no device has paired with yet), /edit,
 // where a device redeems a game's edit code, and /mcp while external MCP
 // access is on, which checks its own project grant. The pairing page is
-// box_pairpage.go, the edit page box_editpage.go, the box's own Wi-Fi
-// box_network.go.
+// box_pairpage.go, the edit page box_editpage.go.
 
 // Box is a box's pairing, its games' editors, switches and what it is.
 type Box struct {
@@ -36,24 +34,9 @@ type Box struct {
 	// lobbyPort is the LAN player listener's, where the lobby is: the door
 	// sends a device that isn't paired there from /.
 	lobbyPort func() int
-	// setupRequest is the file that wakes the box's setup service (pi/setup)
-	// for its Wi-Fi setup: a systemd path unit starts the service when it
-	// appears. Beside it, the one for the box's own Wi-Fi (networkWake).
-	setupRequest string
-	// ownNetwork is the box's own Wi-Fi's name and password, as the setup
-	// service keeps them (box_network.go).
-	ownNetwork string
-	// tvWake is the file that wakes the box's console service
-	// (AGENTS.md) when the tv switch changes; a box without the console
-	// has no folder for it.
-	tvWake string
 	// loopbackOwned says whether a loopback request is the box's own: its
 	// other end is the host's user or root (loopback_owner.go).
 	loopbackOwned func(*http.Request) bool
-	// controllers is the box's gamepads and Bluetooth, through its
-	// controllers service on the pads' local socket, where the host has one
-	// (box_controllers.go).
-	controllers *boxControllers
 }
 
 func NewBox(account string, port func() int) (*Box, error) {
@@ -70,12 +53,8 @@ func NewBox(account string, port func() int) (*Box, error) {
 	if err != nil {
 		return nil, err
 	}
-	capabilities := detectCapabilities()
-	settings.tv = tvByDefault(capabilities)
-	return &Box{pairing: pairing, editors: editors, settings: settings, capabilities: capabilities, port: port,
-		setupRequest: env("ZIRBEL_SETUP_REQUEST", "/run/zirbel-setup/request"),
-		ownNetwork:   env("ZIRBEL_OWN_NETWORK", "/var/lib/zirbel-setup/own-network.json"),
-		tvWake:       env("ZIRBEL_TV_WAKE", "/run/zirbel-tv/wake"), loopbackOwned: ownLoopback}, nil
+	return &Box{pairing: pairing, editors: editors, settings: settings, capabilities: detectCapabilities(), port: port,
+		loopbackOwned: ownLoopback}, nil
 }
 
 // boxAccess is who sent a request: the box itself, a paired device (an owner)
@@ -258,17 +237,13 @@ func redirect(w http.ResponseWriter, location string) {
 
 // boxSettingsView is what a paired device or the box itself sees of the switches.
 type boxSettingsView struct {
-	Harnesses      bool `json:"harnesses"`
-	ExternalMCP    bool `json:"externalMcp"`
-	Onboarded      bool `json:"onboarded"`
-	SetupRequested bool `json:"setupRequested"`
-	OwnNetwork     bool `json:"ownNetwork"`
-	TV             bool `json:"tv"`
+	Harnesses   bool `json:"harnesses"`
+	ExternalMCP bool `json:"externalMcp"`
+	Onboarded   bool `json:"onboarded"`
 }
 
 func viewOf(switches boxSwitches) boxSettingsView {
-	return boxSettingsView{switches.Harnesses, switches.ExternalMCP, switches.Onboarded, switches.SetupRequested, switches.OwnNetwork,
-		switches.TV}
+	return boxSettingsView{switches.Harnesses, switches.ExternalMCP, switches.Onboarded}
 }
 
 // health is what the workspace knows of the box, in /api/health.
@@ -278,12 +253,11 @@ func (b *Box) health() (map[string]any, error) {
 		return nil, err
 	}
 	return map[string]any{"harnesses": switches.Harnesses, "externalMcp": switches.ExternalMCP, "onboarded": switches.Onboarded,
-		"setupRequested": switches.SetupRequested, "ownNetwork": switches.OwnNetwork, "canRunHarnesses": b.capabilities.Harnesses,
-		"harnessesUnavailable": harnessesUnavailable(b.capabilities), "memoryMB": b.capabilities.MemoryMB, "name": boxName(),
-		"tv": switches.TV, "canShowTv": exists(filepath.Dir(b.tvWake))}, nil
+		"canRunHarnesses": b.capabilities.Harnesses, "harnessesUnavailable": harnessesUnavailable(b.capabilities),
+		"memoryMB": b.capabilities.MemoryMB, "name": boxName()}, nil
 }
 
-// serve answers the box's own API, /api/pairing… and /api/box/…; handled says whether it did.
+// serve answers the box's own API, /api/pairing… and /api/box/settings; handled says whether it did.
 func (b *Box) serve(w http.ResponseWriter, r *http.Request, access boxAccess, resource, pathID, action, tail string) (bool, error) {
 	method := r.Method
 	if method != http.MethodGet {
@@ -305,40 +279,15 @@ func (b *Box) serve(w http.ResponseWriter, r *http.Request, access boxAccess, re
 			return true, fail(http.StatusBadRequest, "Invalid string: must match pattern /^[a-z0-9-]{1,80}$/")
 		}
 		return true, send(w, http.StatusOK, map[string]any{}, b.pairing.Revoke(action))
-	case resource == "box" && pathID == "controllers" && tail == "":
-		return b.serveControllers(w, r, action)
 	case resource != "box" || action != "" || tail != "":
 		return false, nil
-	case pathID == "status" && method == http.MethodGet:
-		return true, b.status(w, access)
 	case pathID == "settings" && method == http.MethodGet:
 		switches, err := b.settings.Read()
 		return true, send(w, http.StatusOK, viewOf(switches), err)
 	case pathID == "settings" && method == http.MethodPut:
 		return true, b.change(w, r)
-	case pathID == "network" && method == http.MethodGet:
-		return true, b.network(w)
-	case pathID == "setup" && method == http.MethodPost:
-		return true, b.setup(w, r, access)
 	}
 	return false, nil
-}
-
-func (b *Box) status(w http.ResponseWriter, access boxAccess) error {
-	if !access.local {
-		return fail(http.StatusForbidden, "Only the box itself reads its status.")
-	}
-	paired, err := b.pairing.Count()
-	if err != nil {
-		return err
-	}
-	claimable, err := b.pairing.Claimable()
-	if err != nil {
-		return err
-	}
-	switches, err := b.settings.Read()
-	return send(w, http.StatusOK, map[string]any{"box": true, "paired": paired, "claimable": claimable,
-		"settings": viewOf(switches), "capabilities": b.capabilities}, err)
 }
 
 // change reads settingsChange, a strict object of optional booleans.
@@ -351,10 +300,8 @@ func (b *Box) change(w http.ResponseWriter, r *http.Request) error {
 		Harnesses   *bool `json:"harnesses"`
 		ExternalMCP *bool `json:"externalMcp"`
 		Onboarded   *bool `json:"onboarded"`
-		OwnNetwork  *bool `json:"ownNetwork"`
-		TV          *bool `json:"tv"`
 	}
-	if err := strictKeys(data, "harnesses", "externalMcp", "onboarded", "ownNetwork", "tv"); err != nil {
+	if err := strictKeys(data, "harnesses", "externalMcp", "onboarded"); err != nil {
 		return fail(http.StatusBadRequest, "Invalid input")
 	}
 	if json.Unmarshal(data, &input) != nil || hasNull(data) {
@@ -363,16 +310,6 @@ func (b *Box) change(w http.ResponseWriter, r *http.Request) error {
 	if input.Harnesses != nil && *input.Harnesses && !b.capabilities.Harnesses {
 		return fail(http.StatusConflict, harnessesUnavailable(b.capabilities))
 	}
-	if input.OwnNetwork != nil && *input.OwnNetwork {
-		_, found, err := readOwnNetwork(b.ownNetwork)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return errNoOwnNetwork
-		}
-	}
-	switched, tv := false, false
 	switches, err := b.settings.Update(func(next *boxSwitches) {
 		if input.Harnesses != nil {
 			next.Harnesses = *input.Harnesses
@@ -383,49 +320,8 @@ func (b *Box) change(w http.ResponseWriter, r *http.Request) error {
 		if input.Onboarded != nil {
 			next.Onboarded = *input.Onboarded
 		}
-		if input.OwnNetwork != nil {
-			switched = next.OwnNetwork != *input.OwnNetwork
-			next.OwnNetwork = *input.OwnNetwork
-		}
-		if input.TV != nil {
-			tv = next.TV != *input.TV
-			next.TV = *input.TV
-		}
 	})
-	// The setup service makes the Wi-Fi follow a switch of the box's own, and the console service the TV.
-	if err == nil && switched {
-		err = wake(networkWake(b.setupRequest))
-	}
-	if err == nil && tv {
-		err = wake(b.tvWake)
-	}
 	return send(w, http.StatusOK, viewOf(switches), err)
-}
-
-func (b *Box) setup(w http.ResponseWriter, r *http.Request, access boxAccess) error {
-	data, err := readBody(r, 1024)
-	if err != nil {
-		return err
-	}
-	var input struct {
-		Requested *bool `json:"requested"`
-	}
-	if strictKeys(data, "requested") != nil || json.Unmarshal(data, &input) != nil || input.Requested == nil {
-		return fail(http.StatusBadRequest, "requested · Invalid input: expected boolean")
-	}
-	if !*input.Requested && !access.local {
-		return fail(http.StatusForbidden, "Only the box itself ends its setup.")
-	}
-	if _, err := b.settings.Update(func(next *boxSwitches) { next.SetupRequested = *input.Requested }); err != nil {
-		return err
-	}
-	if *input.Requested {
-		if err := wake(b.setupRequest); err != nil {
-			return err
-		}
-	}
-	reply(w, http.StatusOK, map[string]bool{"setupRequested": *input.Requested})
-	return nil
 }
 
 // hasNull reports a key whose value is null: Zod's optional booleans refuse it.

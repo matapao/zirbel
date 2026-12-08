@@ -26,17 +26,12 @@ const base64 = (text: string) => Buffer.from(text).toString('base64');
 async function startBox(t: TestContext, command: string[], root: string) {
   const account = join(root, 'account');
   mkdirSync(account, { mode: 0o700 });
-  mkdirSync(join(root, 'run'));
   const { ready } = launch(
     t,
     command,
     ['--data', join(root, 'data'), '--port', '0', '--player-port', '0', '--box'],
     (line) => (typeof line.editor === 'string' ? line.editor : undefined),
-    {
-      ZIRBEL_ACCOUNT_DIR: account,
-      ZIRBEL_SETUP_REQUEST: join(root, 'run', 'request'),
-      ZIRBEL_OWN_NETWORK: join(root, 'own-network.json'),
-    },
+    { ZIRBEL_ACCOUNT_DIR: account },
   );
   return ready;
 }

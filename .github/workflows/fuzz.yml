@@ -39,7 +39,6 @@ jobs:
           - { package: ./host, target: FuzzLobbyInput }
           - { package: ./host, target: FuzzPadFrame }
           - { package: ./host, target: FuzzPadsMessage }
-          - { package: ./host, target: FuzzPadsService }
           - { package: ./host, target: FuzzSocketOwner }
           - { package: ./host, target: FuzzDescribedControls }
           - { package: ./host, target: FuzzKernelLine }

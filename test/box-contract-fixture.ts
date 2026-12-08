@@ -1,5 +1,5 @@
-// For the box contract: a box on loopback with the files its setup service would read and leave, this computer's own
-// network address to reach it from as a device would, a client for both, and the normalizing of their answers.
+// For the box contract: a box on loopback, this computer's own network address to reach it from as a device would, a
+// client for both, and the normalizing of their answers.
 import { mkdirSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
@@ -18,28 +18,20 @@ export const lan = Object.values(networkInterfaces())
   )?.address;
 if (!lan) console.log('# No private network address: the box contract runs from loopback only.');
 
-/** A box on loopback, with the files a setup request and a switch of the box's own Wi-Fi leave for the box's setup
- *  service, and where that service would keep the own Wi-Fi's name and password. */
+/** A box on loopback. */
 export async function startBox(t: TestContext, command: string[]) {
   const root = tempDir(t, 'zirbel-box-');
   const account = join(root, 'account');
   mkdirSync(account, { mode: 0o700 });
-  mkdirSync(join(root, 'run'));
-  mkdirSync(join(root, 'tv'));
-  const wake = join(root, 'run', 'request');
-  const own = join(root, 'own-network.json');
-  const tv = join(root, 'tv', 'wake');
-  const pads = join(root, 'host.sock');
-  // Its LAN player listener, which a box runs from start-up, on any free port, and the local socket for its controller
-  // service.
+  // Its LAN player listener, which a box runs from start-up, on any free port.
   const { ready } = launch(
     t,
     command,
-    ['--data', join(root, 'data'), '--port', '0', '--player-port', '0', '--box', '--pads-socket', pads],
+    ['--data', join(root, 'data'), '--port', '0', '--player-port', '0', '--box'],
     (line) => (typeof line.editor === 'string' ? line.editor : undefined),
-    { ZIRBEL_ACCOUNT_DIR: account, ZIRBEL_SETUP_REQUEST: wake, ZIRBEL_OWN_NETWORK: own, ZIRBEL_TV_WAKE: tv },
+    { ZIRBEL_ACCOUNT_DIR: account },
   );
-  return { editor: await ready, wake, own, network: join(root, 'run', 'network'), account, tv, pads };
+  return { editor: await ready, account };
 }
 export type Started = Awaited<ReturnType<typeof startBox>>;
 

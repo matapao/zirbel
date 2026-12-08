@@ -11,7 +11,6 @@ import type { Rooms } from '../core/rooms.ts';
 import type { HostedListener } from './app-host.ts';
 import { lanAddresses, roomLink } from './http.ts';
 import type { LobbyContext } from './lobby-routes.ts';
-import { padsService } from './pads-socket.ts';
 import { playerListener, type PlayerReach } from './player-listener.ts';
 import type { PublicFront } from './public-url.ts';
 import { lobbyFiles, threeAddons, type Addons } from './runtime-files.ts';
@@ -111,10 +110,9 @@ export class Players {
   private lan?: Listener;
   private startingLan: Promise<Listener> | undefined;
   readonly lobby: Lobby;
-  /** The screens and controllers of both listeners, and the box's own gamepads (core/pads.ts). */
+  /** The screens and controllers of both listeners (core/pads.ts). */
   readonly pads = new Pads();
   private readonly padsSweep = setInterval(() => this.pads.sweep(), 1000).unref();
-  private padsLocal?: Promise<{ close(): void } | undefined>;
   /** The spaces kernel, which games with their own netcode play over: the listeners pass /.skalet/* to it. */
   readonly spaces: Spaces;
   private readonly sweep = setInterval(() => void this.listSpaces(), SWEEP).unref();
@@ -281,26 +279,10 @@ export class Players {
     return this.describe(await this.rooms.withSpace(this.rooms.create(release, false, share ? 'lan' : 'local')), host);
   }
 
-  /** Listens for the box's controller service at path (--pads-socket). A box comes up without its gamepads rather than
-   *  not at all, so a socket it can't open is said and passed over. */
-  async listenForPads(path: string) {
-    this.padsLocal ??= padsService(this.pads, path).catch((error: unknown) => {
-      console.error(
-        "Zirbel can't listen for the box's controllers at " +
-          path +
-          ': ' +
-          (error instanceof Error ? error.message : String(error)),
-      );
-      return undefined;
-    });
-    await this.padsLocal;
-  }
-
   async close() {
     await Promise.allSettled([this.startingLan]);
     clearInterval(this.padsSweep);
     clearInterval(this.sweep);
-    (await this.padsLocal)?.close();
     this.rooms.dispose();
     this.local?.close();
     this.lan?.close();

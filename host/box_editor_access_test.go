@@ -132,7 +132,7 @@ func TestAnEditorWorksOnItsGameAndNothingElse(t *testing.T) {
 		{"POST", "/api/projects/" + garden.ID + "/edit-code"}, {"POST", "/api/projects/" + garden.ID + "/edit-code/stop"},
 		{"GET", "/api/projects/" + garden.ID + "/editors"}, {"GET", "/api/releases"}, {"POST", "/api/releases/import"},
 		{"POST", "/api/rooms"}, {"POST", "/api/lobby/offer"}, {"GET", "/api/box/settings"}, {"PUT", "/api/box/settings"},
-		{"GET", "/api/box/status"}, {"GET", "/api/box/network"}, {"POST", "/api/pairing"}, {"GET", "/api/pairing/devices"},
+		{"POST", "/api/pairing"}, {"GET", "/api/pairing/devices"},
 		{"GET", "/api/processors"}, {"POST", "/api/chat"}, {"GET", "/api/projects/" + garden.ID + "/thread"}} {
 		if got := as(refused[0], refused[1], "{}"); got.status != http.StatusForbidden || got.body != `{"error":"This device edits one game only."}`+"\n" {
 			t.Errorf("%s %s: %+v", refused[0], refused[1], got)

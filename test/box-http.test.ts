@@ -54,8 +54,8 @@ test('the built editor in box mode answers its .local name, pairs, and puts its 
   const code = JSON.parse((await send(port, '127.0.0.1:' + port, 'POST', '/api/pairing', {})).text);
   assert.equal(code.url, 'http://' + name + '/pair?code=' + code.code);
   assert.match((await send(port, name, 'GET', '/pair')).text, /Claim this box/);
-  const status = JSON.parse((await send(port, name, 'GET', '/api/box/status')).text);
-  assert.deepEqual([status.paired, status.claimable, status.settings.externalMcp], [0, true, false]);
+  assert.deepEqual(JSON.parse((await send(port, name, 'GET', '/api/pairing/devices')).text), { devices: [] });
+  assert.equal(JSON.parse((await send(port, name, 'GET', '/api/box/settings')).text).externalMcp, false);
   // The workspace frames the player on the host name it was opened by, and the player answers that name.
   const page = await send(port, name, 'GET', '/');
   const frame = /frame-src (http:\/\/[^ ;]+)/.exec(String(page.headers['content-security-policy']))?.[1] ?? '';

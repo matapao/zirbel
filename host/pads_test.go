@@ -131,36 +131,26 @@ func TestPadsKeepAScreenFifteenSecondsAndAPhonesPlaceAMinute(t *testing.T) {
 func TestPadsClaimsLastThirtySeconds(t *testing.T) {
 	now, clock := padClock()
 	pads := NewPads(clock)
-	service := &fakePadLink{}
-	pads.AttachService(service)
-	pads.ServiceMessage(service, padsServiceMessage{Type: "device", Device: 3, Name: "Pad", Standard: true}, nil)
 	laptop := &fakePadLink{}
 	screen := opened(t, pads.OpenScreen(laptop, "lan", false, ""))
-	pads.ScreenMessage(screen, laptop, padsScreenMessage{Type: "claim"})
+	phone := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.20", screen.code, nil, "", ""))
+	pads.ScreenMessage(screen, laptop, padsScreenMessage{Type: "claim", Place: 4})
 	*now = now.Add(padsClaimTime)
 	pads.Sweep()
-	pads.ServiceInput(service, 3, padFrame(1))
-	if len(laptop.listed()) != 0 {
-		t.Fatal("an old claim took a gamepad")
+	pads.PadFrame(phone, padFrame(1))
+	if phone.place != 0 {
+		t.Fatal("an old claim took a phone")
 	}
-	place := 2
-	pads.ScreenMessage(screen, laptop, padsScreenMessage{Type: "claim", Place: &place})
-	pads.ServiceInput(service, 3, padFrame(0))
-	pads.ServiceInput(service, 3, padFrame(2))
-	if len(laptop.listed()) != 0 {
+	pads.ScreenMessage(screen, laptop, padsScreenMessage{Type: "claim", Place: 2})
+	pads.PadFrame(phone, padFrame(0))
+	pads.PadFrame(phone, padFrame(2))
+	if phone.place != 0 {
 		t.Fatal("a claim of a place taken without A")
 	}
-	pads.ServiceInput(service, 3, padFrame(3))
+	pads.PadFrame(phone, padFrame(3))
 	listed := laptop.listed()
 	if item, _ := listed[0].(map[string]any); len(listed) != 1 || item["place"] != 2.0 || laptop.frames[len(laptop.frames)-1][0] != 2 {
 		t.Fatalf("the claimed place: %v", listed)
-	}
-	if !pads.ToService(map[string]any{"type": "scan", "on": true}) || service.last("scan") == nil {
-		t.Fatal("the service hears the host")
-	}
-	pads.ServiceGone(service)
-	if pads.ToService(map[string]any{"type": "scan"}) || len(laptop.listed()) != 0 {
-		t.Fatal("its gamepads go with the service")
 	}
 }
 

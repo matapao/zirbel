@@ -1,5 +1,5 @@
 // The player page as a screen (pads-client's openScreen): its controllers at their places, P1 to P8. The host's phones
-// and box gamepads come with their state, which goes on to the game's frame (zirbel.pads, zirbel.pad); the device's own
+// come with their state, which goes on to the game's frame (zirbel.pads, zirbel.pad); the device's own
 // gamepads, which this page reads too, take a place when first pressed (the first free one, or the one on offer), which
 // the frame hears (zirbel.local) and the host too, so it gives those places no one else. The game's frame says what
 // each place drives (zirbel.place), which the host passes to the place's phone, and rumbles a controller through here.
@@ -23,7 +23,7 @@ const unit = (input: unknown) =>
 const milliseconds = (input: unknown) =>
   typeof input === 'number' && Number.isFinite(input) ? Math.min(5000, Math.max(0, input)) : 0;
 
-export type Occupant = { kind: 'phone' | 'box' | 'own'; name: string };
+export type Occupant = { kind: 'phone' | 'own'; name: string };
 export type Controllers = ReturnType<typeof screenControllers>;
 
 /** The device's own gamepads, as the page reads them; none where the browser has none. */
@@ -51,7 +51,7 @@ export function screenControllers(options: {
   /** The input states of the phones that draw the game's layout, by place. */
   const inputs = new Map<number, InputState>();
   const labels = new Map<number, PlaceLabel>();
-  let claim: { place?: number | undefined; until: number; timer: number } | undefined;
+  let claim: { place: number; until: number; timer: number } | undefined;
   let port: MessagePort | undefined;
   const post = (type: string, value: unknown) => port?.postMessage({ type, value });
   const forFrame = () => pads.map(({ slot, kind, name, connected }) => ({ slot, kind, name, connected }));
@@ -79,7 +79,7 @@ export function screenControllers(options: {
           const held = inputs.size;
           for (const slot of inputs.keys()) if (!pads.some((pad) => pad.slot === slot)) inputs.delete(slot);
           if (inputs.size !== held) postInput();
-          if (claim?.place !== undefined && occupant(claim.place)) endClaim();
+          if (claim && occupant(claim.place)) endClaim();
           post('zirbel.pads', forFrame());
           options.onChange();
         },
@@ -100,7 +100,7 @@ export function screenControllers(options: {
         onRefused(what) {
           console.warn('The host refused the game’s ' + what + ' for its phones: it is past the limits for one.');
         },
-        // This page is the box's own screen (the TV), and someone showed their game on it: it goes there, as that seat.
+        // This page is the host's own screen (the TV), and someone showed their game on it: it goes there, as that seat.
         onOpen(link) {
           const target = new URL(link, location.href);
           try {
@@ -123,7 +123,7 @@ export function screenControllers(options: {
       })
     : undefined;
 
-  /** Who holds a place: a phone or box gamepad on the host, or one of the device's own. */
+  /** Who holds a place: a phone on the host, or one of the device's own gamepads. */
   function occupant(place: number): Occupant | undefined {
     const pad = pads.find((item) => item.slot === place && item.connected);
     if (pad) return { kind: pad.kind, name: pad.name };
@@ -135,7 +135,7 @@ export function screenControllers(options: {
     local = next;
     post('zirbel.local', local);
     screen?.local(local.map(({ place }) => place));
-    if (claim?.place !== undefined && occupant(claim.place)) endClaim();
+    if (claim && occupant(claim.place)) endClaim();
     options.onChange();
   }
   function endClaim() {
@@ -261,8 +261,8 @@ export function screenControllers(options: {
         options.onChange();
       }
     },
-    /** "Press A to take Pk": for 30 s the next controller whose A goes down takes it (or, without a place, the first free). */
-    claim(place?: number) {
+    /** "Press A to take Pk": for 30 s the next controller whose A goes down takes it. */
+    claim(place: number) {
       endClaim();
       screen?.claim(place);
       claim = { place, until: Date.now() + CLAIM_MS, timer: window.setTimeout(endClaim, CLAIM_MS) };
@@ -278,12 +278,12 @@ export function screenControllers(options: {
       placed(moved);
       if (pads.some((pad) => pad.slot === from || pad.slot === to)) screen?.move(from, to);
     },
-    /** Lets the controller at a place go: a phone or box gamepad from the host, the device's own until its next press. */
+    /** Lets the controller at a place go: a phone from the host, the device's own until its next press. */
     release(place: number) {
       if (local.some((item) => item.place === place)) placed(local.filter((item) => item.place !== place));
       else screen?.release(place);
     },
-    /** Show on TV: the box's screen opens this seat's link, and this page controls it there by its code. */
+    /** Show on TV: the host's own screen opens this seat's link, and this page controls it there by its code. */
     show(link: string) {
       void screen?.show(link).then(
         (code) => options.onShown(code),

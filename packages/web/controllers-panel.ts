@@ -1,12 +1,12 @@
 // The player page's Controllers panel, which the phone card's More… opens (player-card.ts): how phones join this screen
 // (its code in large letters; the card holds the one QR code), P1 and every other place a controller holds, each with
 // its controller and what it drives there, in its colour, "Press A to take Pk", swapping two places, letting a
-// controller go, a gamepad on the box, and Show on TV while the box shows its own screen.
+// controller go, and Show on TV while the host shows a screen of its own (its TV page).
 import { MAX_PLACES } from '../sdk/controls.ts';
 import type { Controllers } from './controllers.ts';
 import { slotColour } from './pad-state.ts';
 
-const KINDS = { phone: 'Phone', box: 'Gamepad on the box', own: 'Gamepad on this device' } as const;
+const KINDS = { phone: 'Phone', own: 'Gamepad on this device' } as const;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') {
   const node = document.createElement(tag);
@@ -27,13 +27,7 @@ export function controllersPanel(
     const claim = controllers.claiming;
     if (!claim) return '';
     const left = Math.max(0, Math.ceil((claim.until - Date.now()) / 1000));
-    return (
-      'Press A on the controller that takes ' +
-      (claim.place === undefined ? 'the next free place' : 'P' + (claim.place + 1)) +
-      ' (' +
-      left +
-      ' s).'
-    );
+    return 'Press A on the controller that takes P' + (claim.place + 1) + ' (' + left + ' s).';
   }
 
   function draw() {
@@ -99,12 +93,6 @@ export function controllersPanel(
     parts.push(list);
 
     const footer = element('div', '', 'controllers-actions');
-    if (info && !info.box) {
-      const box = element('button', 'Use a controller on the box');
-      box.type = 'button';
-      box.addEventListener('click', () => controllers.claim());
-      footer.append(box);
-    }
     if (info?.tv && !info.box && actions.showOnTv) {
       const tv = element('button', 'Show on TV', 'primary');
       tv.type = 'button';
