@@ -141,8 +141,9 @@ for (const host of hosts) {
         box: true,
         tv: true,
       });
+      // The page calls it by its place, whatever the host names it (Phone 1, on the wire above).
       assert.deepEqual(await next.lists.next(), [
-        { slot: 0, place: 0, kind: 'phone', name: 'Phone 1', connected: true, label: null },
+        { slot: 0, place: 0, kind: 'phone', name: 'P1', connected: true, label: null },
       ]);
       phone.send(state([1]));
       assert.deepEqual([...(await next.frames.next())], slotted(state([1]), 0));
@@ -208,7 +209,7 @@ for (const host of hosts) {
         slot: 0,
         place: 0,
         kind: 'phone',
-        name: 'Phone 1',
+        name: 'P1',
         connected: true,
         label: null,
       });
