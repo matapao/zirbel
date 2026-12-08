@@ -61,7 +61,6 @@ export async function playGame(view: HTMLElement, context: Context) {
   frame.allow = 'gamepad; fullscreen';
   frame.referrerPolicy = 'no-referrer';
   let port: MessagePort | undefined;
-  let closed = false;
   let themed = false;
   const post = (type: string, value: unknown, transfer: Transferable[] = []) =>
     port?.postMessage({ type, value }, transfer);
@@ -75,6 +74,19 @@ export async function playGame(view: HTMLElement, context: Context) {
     }
   };
 
+  // The game's document first, then its space: a game that can't be read opens none, and leaves nothing behind.
+  const net = new Map<string, string>();
+  if (game.net)
+    await Promise.all(
+      ['/.skalet/net.js', '/.skalet/spaces.js'].map(async (path) => {
+        try {
+          net.set(place.origin + path, new TextDecoder().decode(await place.read(place.origin + path)));
+        } catch {
+          // no host modules here: the game plays alone, as its import fails
+        }
+      }),
+    );
+  const built = await loadGame(game, place, context.sdk, key, net);
   const session =
     game.net || game.shared
       ? await gameSession(game, { name: 'TV', room: (room) => post('zirbel.room', room) }).catch(() => undefined)
@@ -181,23 +193,9 @@ export async function playGame(view: HTMLElement, context: Context) {
   };
   window.addEventListener('message', ready);
 
-  const net = new Map<string, string>();
-  if (game.net)
-    await Promise.all(
-      ['/.skalet/net.js', '/.skalet/spaces.js'].map(async (path) => {
-        try {
-          net.set(place.origin + path, new TextDecoder().decode(await place.read(place.origin + path)));
-        } catch {
-          // no host modules here: the game plays alone, as its import fails
-        }
-      }),
-    );
-  const built = await loadGame(game, place, context.sdk, key, net);
-  if (!closed) {
-    frame.srcdoc = built.html;
-    view.prepend(frame);
-    session?.bridge(frame);
-  }
+  frame.srcdoc = built.html;
+  view.prepend(frame);
+  session?.bridge(frame);
 
   return {
     frame,
@@ -215,7 +213,6 @@ export async function playGame(view: HTMLElement, context: Context) {
     },
     /** Ends the game: its port, its space, its frame, and the layouts it set on the controllers. */
     close(layout: object) {
-      closed = true;
       window.removeEventListener('message', ready);
       port?.close();
       port = undefined;

@@ -339,3 +339,19 @@ for (const { game, together } of [
     await status(second, together, 15_000);
     assert.doesNotMatch(second.url(), /skalet\.invite/, 'the invitation leaves the address');
   });
+
+// A guest's address opens 3 spaces at most: the controls' session and two games' would be all.
+test('with Skalet: a game for several screens that could not start holds no space', withSkalet, async (t) => {
+  const { served, browser } = await start(t, SKALET);
+  const page = await screen(browser, served.url + '/');
+  await page.waitForFunction(() => document.getElementById('pair-qr')?.dataset.link);
+  const broken = '**/games/net-dots/index.html';
+  await page.route(broken, (route) => route.fulfill({ status: 404, body: 'Not found' }));
+  for (let tries = 0; tries < 2; tries++) {
+    await page.locator('[data-key="game:net-dots"]').click();
+    await page.waitForFunction(() => document.getElementById('error')?.textContent?.startsWith('The game could not'));
+  }
+  await page.unroute(broken);
+  await page.locator('[data-key="game:net-dots"]').click();
+  await page.waitForFunction(() => document.getElementById('invite')?.dataset.link, null, { timeout: 10_000 });
+});
