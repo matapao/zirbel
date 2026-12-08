@@ -62,7 +62,7 @@ function sunset() {
   return art;
 }
 
-/** The cartridge's face: its grip, the zirbel on its shell, and the label with the picture and the stage. */
+/** The cartridge's face: its grip, and the label with the picture and the stage. */
 function face(game: CardGame) {
   const shell = el('span', 'cart-face');
   shell.setAttribute('aria-hidden', 'true');
@@ -78,15 +78,15 @@ function face(game: CardGame) {
     picture.src = game.picture;
     label.append(picture);
   } else label.append(sunset());
-  // The shell's words are drawn by the style sheet, so the card's visible text stays inside its name, Play and the
-  // title; the stage is told on the back.
+  // The stage's word is drawn by the style sheet, so the card's visible text stays inside its name, Play and the title;
+  // the stage is told on the back.
   const stage = game.stage && STAGE_NAMES[game.stage];
   if (stage) {
     const badge = el('span', 'cart-stage');
     badge.dataset.name = stage;
     label.append(badge);
   }
-  shell.append(el('span', 'cart-grip'), el('span', 'cart-brand'), label);
+  shell.append(el('span', 'cart-grip'), label);
   return shell;
 }
 
