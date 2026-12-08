@@ -241,7 +241,9 @@ async function connect() {
     pairing = next;
     void renderPairing(pairing, seats.length === 0);
   });
-  call((controls) => controls.layout(playing ? { ...STANDARD_LAYOUT } : REMOTE_LAYOUT));
+  // In a game (or one starting), the standard pad and the layouts the game set, which went before the display was here.
+  call((controls) => controls.layout(playing || starting ? { ...STANDARD_LAYOUT } : REMOTE_LAYOUT));
+  playing?.again();
 }
 
 async function boot() {
