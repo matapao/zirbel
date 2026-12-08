@@ -4,7 +4,9 @@
 // there as its own frame and instance, a game for one too: its seat's phone is its place 0 and gets its layouts, Home
 // brings the pane back to its library while the others play on, and only the focused pane is heard. The address keeps
 // the panes' games for a reload, Back leaves every pane in one step, and a game whose zirbel.json says screen.split
-// false is in no pane's library. With Skalet's binary (SKALET=): a net game in two panes is two sessions of its own, and
+// false is in no pane's library, and one whose screen.split is a number plays in that many panes at once at most. The
+// screen's remote goes on past the edge of a pane's games into the next pane, into a playing pane by its menu, and a
+// speaker marks the pane heard. With Skalet's binary (SKALET=): a net game in two panes is two sessions of its own, and
 // a pane that picks a game for several another pane plays asks whether to join that pane's session or start a new one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -22,6 +24,11 @@ const heard = async (page, k) =>
     return /** @type {GainNode} */ (/** @type {unknown} */ (scope.heard.destination)).gain.value;
   });
 const focusedPane = (page) => page.locator('.pane.focused').getAttribute('data-place');
+/** Waits until pane k's game is heard (1) or not (0), as the page switches it. */
+async function hearing(page, k, value) {
+  for (let step = 0; step < 50 && (await heard(page, k)) !== value; step++) await page.waitForTimeout(100);
+  assert.equal(await heard(page, k), value, 'P' + k + ' heard');
+}
 
 test("the library's Split screen: a library in each pane, whose player picks its game, played as its own", async (t) => {
   const { served, browser } = await start(t);
@@ -209,6 +216,109 @@ test("a phone's d-pad opens the split screen too; an address's games that can't 
   await page.goto(served.url + '/?split=9');
   await page.locator('.picker').waitFor();
   await frames(page);
+  assert.deepEqual(errors, []);
+});
+
+test("the screen's remote goes from pane to pane, into a playing one by its menu, and a speaker marks the pane heard", async (t) => {
+  const { served, browser } = await start(t);
+  const errors = [];
+  const page = await screen(browser, served.url + '/?split=4', errors);
+  await pane(page, 4).locator('.pane-library').waitFor();
+  /** Presses key until pane k has the screen's focus (past the edge of the games of the pane it is in). */
+  const toward = async (key, k) => {
+    for (let step = 0; step < 12 && (await focusedPane(page)) !== String(k); step++) await page.keyboard.press(key);
+    assert.equal(await focusedPane(page), String(k), key);
+  };
+  // Four panes, two by two: the arrows go through a pane's games, and past their edge on into the next pane that way,
+  // its library with the page's focus.
+  assert.equal(await focused(page), 'p1:controller-check');
+  await toward('ArrowRight', 2);
+  assert.match(await focused(page), /^p2:/);
+  await toward('ArrowDown', 4);
+  assert.match(await focused(page), /^p4:/);
+  await toward('ArrowLeft', 3);
+  await toward('ArrowUp', 1);
+  assert.match(await focused(page), /^p1:/);
+
+  // P1 plays, picked by pointer: its game has the keys, and a speaker marks it as the pane heard.
+  await pane(page, 1).locator('[data-key="p1:keyboard-dash"]').click();
+  await status(page, () => true, 10_000, paneFrame(page, 1));
+  const speakers = () => page.locator('.pane-heard:visible').evaluateAll((all) => all.map((one) => one.ariaLabel));
+  assert.deepEqual(await speakers(), ['P1: heard']);
+  // A click in P2's library gives it the focus, and the speaker goes: P2 plays nothing, and P1 isn't heard.
+  await pane(page, 2).locator('.pane-head').click();
+  assert.equal(await focusedPane(page), '2');
+  assert.deepEqual(await speakers(), []);
+  await hearing(page, 1, 0);
+  // From nowhere, an arrow goes into the focused pane; left past its games goes into P1, which plays: its menu, Play
+  // first, and P1 heard again.
+  await page.keyboard.press('ArrowLeft');
+  assert.match(await focused(page), /^p2:/);
+  await toward('ArrowLeft', 1);
+  assert.equal(await focused(page), 'p1:play');
+  const menu = pane(page, 1).locator('.pane-menu');
+  assert.equal(await menu.evaluate((node) => node.matches(':focus-within')), true);
+  assert.deepEqual(await menu.locator('button:visible').allTextContents(), ['Play', '‹ Games', 'Phone']);
+  assert.deepEqual(await speakers(), ['P1: heard']);
+  await hearing(page, 1, 1);
+  // Its phone card comes over the game and goes again.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await focused(page), 'p1:phone');
+  await page.keyboard.press('Enter');
+  await pane(page, 1).locator('.pane-cover.shown').waitFor();
+  assert.equal(await menu.locator('[data-key="p1:phone"]').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Enter');
+  await pane(page, 1).locator('.pane-cover.shown').waitFor({ state: 'detached' });
+  // Past the menu's edge, on into the next pane; back into P1's menu, and Play gives the game the keys.
+  await page.keyboard.press('ArrowRight');
+  assert.match(await focused(page), /^p2:/);
+  await toward('ArrowLeft', 1);
+  assert.equal(await focused(page), 'p1:play');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('game-frame')), true);
+  assert.equal(await menu.evaluate((node) => node.matches(':focus-within')), false);
+  await page.keyboard.press('Space');
+  await status(page, (value) => value.jumps === 1, 10_000, paneFrame(page, 1));
+
+  // Down from P1's menu into P3, up again, and ‹ Games brings P1 back to its library.
+  await pane(page, 2).locator('.pane-head').click();
+  await page.keyboard.press('ArrowLeft');
+  await toward('ArrowLeft', 1);
+  await page.keyboard.press('ArrowDown');
+  assert.match(await focused(page), /^p3:/);
+  await toward('ArrowUp', 1);
+  assert.equal(await focused(page), 'p1:play');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await focused(page), 'p1:games');
+  await page.keyboard.press('Enter');
+  await pane(page, 1).locator('.pane-library').waitFor();
+  assert.equal(await focused(page), 'p1:keyboard-dash');
+  assert.equal(search(page), '?split=4');
+  assert.deepEqual(await speakers(), []);
+  assert.deepEqual(errors, []);
+});
+
+test("a game's screen.split number is the most panes that play it at once", async (t) => {
+  const { served, browser } = await start(t);
+  const errors = [];
+  // Controller check plays in one pane at a time (its zirbel.json's screen.split 1): the address's second goes.
+  const page = await screen(browser, served.url + '/?split=3&p1=controller-check&p2=controller-check', errors);
+  await status(page, () => true, 10_000, paneFrame(page, 1));
+  assert.equal(search(page), '?split=3&p1=controller-check');
+  const only = 'Only one pane at a time plays Controller check.';
+  assert.equal(await pane(page, 2).locator('.pane-said').textContent(), only);
+  assert.equal(await pane(page, 2).locator('.game-frame').count(), 0);
+  // Another pane that picks it is told so, and plays nothing, until P1 goes back to its games.
+  await pane(page, 3).locator('[data-key="p3:controller-check"]').click();
+  assert.equal(await pane(page, 3).locator('.pane-said').textContent(), only);
+  assert.equal(await pane(page, 3).locator('.game-frame').count(), 0);
+  await pane(page, 1).getByRole('button', { name: 'P1: back to the games' }).click();
+  await pane(page, 1).locator('.pane-library').waitFor();
+  await pane(page, 3).locator('[data-key="p3:controller-check"]').click();
+  await status(page, () => true, 10_000, paneFrame(page, 3));
+  assert.equal(await pane(page, 3).locator('.pane-said').textContent(), '');
+  assert.equal(search(page), '?split=3&p3=controller-check');
   assert.deepEqual(errors, []);
 });
 

@@ -98,10 +98,11 @@ export function catalogGame(id: string, dir: string): CatalogGame {
   const maxPlayers = described.net ? described.maxPlayers : (own.maxPlayers ?? 1);
   if (!net && maxPlayers > SHARED_PLAYERS)
     throw new Error(where + ': a game sharing state has up to ' + SHARED_PLAYERS + ' players.');
-  // How many may play it on one screen, each in a pane, and whether it plays in a split screen's pane beside other
-  // games (sdk/screen.ts): gameLooks read zirbel.json as JSON already.
+  // How many may play it on one screen, each in a pane, and in how many of a split screen's panes beside other games
+  // it plays (sdk/screen.ts): gameLooks read zirbel.json as JSON already.
   const json: unknown = paths.includes('zirbel.json') ? JSON.parse(read('zirbel.json').toString('utf8')) : undefined;
   const screen = json === undefined ? undefined : screenOf(json, maxPlayers);
+  const split = splitOf(json);
   // Without netcode of its own, a game for several shares state.
   let over: { net?: true; shared?: true } = {};
   if (net) over = { net: true };
@@ -118,7 +119,7 @@ export function catalogGame(id: string, dir: string): CatalogGame {
     ...(described.adapter ? { adapter: described.adapter } : {}),
     ...(controls ? { controls } : {}),
     ...(screen ? { screen } : {}),
-    ...(splitOf(json) ? {} : { split: false as const }),
+    ...(split === undefined ? {} : { split }),
     files,
   };
 }

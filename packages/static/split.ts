@@ -10,9 +10,13 @@
 // controller, or the pane's own back button. The screen's keyboard and mouse act on the focused pane, P1's at first,
 // which a click or a key in a pane makes it; only that pane is heard (game-mute.ts, zirbel.sound). A pane nobody holds
 // plays under its phone card until the screen plays in it (a game the screen picked, it plays in already); the pane's
-// phone button shows the card again. The address keeps the arrangement (?split=4&p1=derby&p2=derby@1, through changed,
-// split-address.ts), and the tab keeps each pane's session, which the pane joins again as the page loads again, rather
-// than open another (the host lets a guest have only a few open).
+// phone button shows the card again. The screen's remote (its arrows, OK and Back) moves through the focused pane's
+// library, and past its edge into the next pane that way: into its library, or where it plays, into its menu
+// (pane-menu.ts: Play, its games, its phone card), since a game's keys are the game's once Play gives them to it; a
+// speaker marks the pane that is heard. A game's screen.split may say in how many panes it plays at once (a heavy game). The address keeps the
+// arrangement (?split=4&p1=derby&p2=derby@1, through changed, split-address.ts), and the tab keeps each pane's session,
+// which the pane joins again as the page loads again, rather than open another (the host lets a guest have only a few
+// open).
 import { STANDARD_LAYOUT } from '../web/standard-pad.ts';
 import { phoneCard, phoneOutline, type Shown } from '../web/phone-card.ts';
 import type { PlaceInput } from '../web/game-controls.ts';
@@ -23,6 +27,7 @@ import { paneGrid, placeCells } from './pane-grid.ts';
 import { hasSpaces, together } from './multiplayer.ts';
 import { OWN } from './own-pads.ts';
 import { paneLibrary } from './pane-library.ts';
+import { paneMenu, paneToward } from './pane-menu.ts';
 import type { PanePick } from './split-address.ts';
 import { seatContext } from './panes.ts';
 import { playGame, type Context } from './play.ts';
@@ -123,9 +128,25 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
       pane.asked = !pane.asked;
       draw();
     });
+    // The pane's menu for the screen's remote, and its speaker.
+    const menu = paneMenu(seat, {
+      play() {
+        if (!pane.playing) return;
+        pane.playing.frame.focus();
+        used(pane);
+      },
+      games: () => stop(pane),
+      // The card over the game goes, or comes, as the phone button's does.
+      phone() {
+        const shown = pane.cover.classList.contains('shown');
+        pane.ours = true;
+        pane.asked = !shown;
+        draw();
+      },
+    });
     const said = el('p', 'pane-error');
     said.setAttribute('role', 'alert');
-    element.append(cover, back, phone, said);
+    element.append(cover, back, phone, ...menu.elements, said);
     // A press in the pane's library gives the pane the screen's focus (a press in its game comes as zirbel.used).
     element.addEventListener('pointerdown', () => focus(at, false), true);
     const pane = {
@@ -137,6 +158,7 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
       cover,
       back,
       phone,
+      menu,
       said,
       game: undefined as CatalogGame | undefined,
       playing: undefined as Playing | undefined,
@@ -190,6 +212,13 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
       if (carded && link) void pane.card.show({ link: link.link });
       else pane.card.hide();
       pane.element.classList.toggle('focused', pane.at === focused);
+      pane.menu.draw({
+        game: Boolean(pane.game),
+        playing: Boolean(pane.playing),
+        link: Boolean(link),
+        carded,
+        heard: Boolean(pane.playing) && pane.at === focused,
+      });
     }
   }
 
@@ -202,6 +231,37 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
     if (!dom || !pane) return;
     if (pane.playing) pane.playing.frame.focus();
     else if (!pane.game) pane.library.focus();
+  }
+
+  /** The screen's remote comes into pane: the pane has the screen's focus, and the page's goes to its library, or where
+   *  it plays (or starts), to its menu. */
+  function enter(pane: Pane | undefined) {
+    if (!pane) return;
+    focus(pane.at, false);
+    if (pane.game) pane.menu.focus();
+    else pane.library.focus();
+  }
+  /** The screen's remote past the edge of pane's library or menu, from element there: on into the next pane that way. */
+  function onward(pane: Pane, from: Element, what: Command) {
+    const next = paneToward(
+      panes.map((other) => other.element),
+      pane.at,
+      from,
+      what,
+    );
+    if (next !== undefined) enter(panes[next]);
+  }
+
+  /** The most panes that play game at once: its screen.split's number, or every pane. */
+  const most = (game: CatalogGame) => (typeof game.split === 'number' ? game.split : count);
+  /** Whether as many other panes as may play game play it already: then pane says so, and plays nothing. */
+  function full(pane: Pane, game: CatalogGame) {
+    const cap = most(game);
+    if (panes.filter((other) => other !== pane && other.game === game).length < cap) return false;
+    pane.library.say(
+      (cap === 1 ? 'Only one pane at a time plays ' : 'Only ' + cap + ' panes at a time play ') + game.title + '.',
+    );
+    return true;
   }
 
   /** The screen's own key, click or tap in a pane's game: the pane has its focus, and its card goes. */
@@ -227,7 +287,7 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
    *  where the host has Spaces, as it will have a link), the pane asks whether to join one (the first, focused) or start
    *  a new one; otherwise it starts. */
   async function pick(pane: Pane, game: CatalogGame, own: boolean) {
-    if (pane.game) return;
+    if (pane.game || full(pane, game)) return;
     const playing = () =>
       together(game)
         ? [...new Set(panes.flatMap((other) => (other.game === game && other.session ? [other.session] : [])))]
@@ -256,7 +316,7 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
   /** Plays game in pane: its own frame and instance, in session (another pane's) or a session of its own (again: the
    *  space it had before the page loaded again). own: the screen picked it, so it plays in it already. */
   async function start(pane: Pane, game: CatalogGame, own: boolean, session?: Session, again?: string) {
-    if (pane.game) return;
+    if (pane.game || full(pane, game)) return;
     const turn = ++pane.turn;
     pane.game = game;
     const opening = !session && together(game) ? newSession() : undefined;
@@ -372,8 +432,8 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
       const pane = seatPane(seat);
       if (pane) stop(pane);
     },
-    /** A key the page heard (its focus in a pane's library, or nowhere): whether the split screen took it. Back is the
-     *  page's: it leaves the split screen. */
+    /** A key the page heard (its focus in a pane's library or menu, or nowhere): whether the split screen took it.
+     *  Back is the page's: it leaves the split screen. */
     key(event: KeyboardEvent) {
       const what = keyCommand(event);
       const active = document.activeElement;
@@ -384,15 +444,22 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
         return true;
       }
       if (!what || what === 'back') return false;
+      const menu = panes.find((item) => item.menu.has(active));
+      if (menu && active) {
+        // A focused item takes Enter as a click of its own.
+        if (what === 'choose') return false;
+        if (!menu.menu.move(active, what)) onward(menu, active, what);
+        return true;
+      }
       if (!pane) {
         if (active !== document.body) return false;
-        focus(focused, true);
+        enter(panes[focused]);
         return true;
       }
       if (pane.at !== focused) focus(pane.at, false);
       // A focused tile takes Enter as a click of its own.
       if (what === 'choose') return false;
-      pane.library.command(what);
+      if (!pane.library.command(what) && active) onward(pane, active, what);
       return true;
     },
     /** Each pane's game, P1's first (none where a pane shows its library). */
