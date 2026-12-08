@@ -200,4 +200,12 @@ await Promise.all([
     bundle: true,
     charset: 'utf8',
   }),
+  // The player page's stylesheet, with the phone card's bundled in: a release's runtime has the one player.css.
+  build({
+    entryPoints: ['public/player.css'],
+    outfile: 'dist/web/player.css',
+    bundle: true,
+    charset: 'utf8',
+    allowOverwrite: true,
+  }),
 ]);
