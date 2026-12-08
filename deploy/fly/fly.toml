@@ -1,42 +1,44 @@
-# zirbel-next: Zirbel's players on the internet, from the image deploy/fly/Dockerfile builds. From the repository's root,
-# with its submodule checked out (the owner's to run):
+# zirbel-next: Zirbel's player on the internet, served by Skalet from the image deploy/fly/Dockerfile builds. From the
+# repository's root, with its submodule checked out (the owner's to run):
 #   fly apps create zirbel-next
 #   fly deploy . --config deploy/fly/fly.toml --dockerfile deploy/fly/Dockerfile \
 #     --ignorefile deploy/fly/Dockerfile.dockerignore --ha=false
-# One machine alone (--ha=false): the lobby's sessions, the screens' codes and the phones' places are in its memory,
-# so a second machine would be a second lobby that a phone could land on.
+# One machine alone (--ha=false): the controls' sessions and the spaces of games played from several screens are in
+# its memory, so a second machine would be a second Skalet that a phone could land on.
 app = "zirbel-next"
 primary_region = "arn"
 kill_signal = "SIGTERM"
 kill_timeout = "10s"
 
 # The proxy ends TLS at this origin and passes requests on over plain HTTP, the browser's address in Fly-Client-IP:
-# the host's links, game pages and QR codes are on it, and its lobby's limits count each address apart.
+# Skalet takes a request naming its host as sent there (its links and QR codes on it, a browser's Origin checked
+# against it) and counts each address apart in its limits. Any other host name is refused.
 [env]
-  ZIRBEL_PUBLIC_URL = "https://zirbel-next.fly.dev"
-  ZIRBEL_CLIENT_ADDRESS_HEADER = "Fly-Client-IP"
+  SKALET_PUBLIC = "zirbel/play=https://zirbel-next.fly.dev"
+  SKALET_CLIENT_ADDRESS_HEADER = "Fly-Client-IP"
 
-# No volume: the library is in the image, and rooms live in memory.
+# No volume: the app is installed in the image, and the spaces live in memory.
 [http_service]
-  internal_port = 8080
+  # The app's lan listener, play: the only port the proxy reaches.
+  internal_port = 4111
   force_https = true
   auto_stop_machines = "off"
   auto_start_machines = true
   min_machines_running = 1
   processes = ["app"]
 
-  # The host serves up to 256 connections at once; each player holds a socket or two.
+  # Each player holds a socket or two.
   [http_service.concurrency]
     type = "connections"
     soft_limit = 200
     hard_limit = 240
 
-  # The player listener's health, asked by the public host name it answers.
+  # The listener's health, Skalet's own path on every front, asked by the public host name it answers.
   [[http_service.checks]]
     grace_period = "10s"
     interval = "30s"
     method = "GET"
-    path = "/health"
+    path = "/.well-known/skalet"
     timeout = "5s"
     [http_service.checks.headers]
       Host = "zirbel-next.fly.dev"

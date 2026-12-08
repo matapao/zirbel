@@ -20,8 +20,7 @@
       "observers": 4,
       "jsonBytes": 65536,
       "binaryBytes": 1048576,
-      "messagesPerSecond": 120,
-      "openSpaces": 32
+      "messagesPerSecond": 120
     }
   }
 }

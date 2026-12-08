@@ -1,14 +1,17 @@
 # check=error=true
-# Zirbel's players on the internet, for fly.io (fly.toml beside this): the native Go host with --host-only, which has
-# no editor, MCP, git remote, harnesses or box, on distroless as nonroot, with the spaces kernel's binary beside it and
-# a library seeded from the built games in games/. Built from the repository's root with its submodule checked out:
+# Zirbel's player on the internet, for fly.io (fly.toml beside this): Skalet's Shared build, from deps/skalet, serving
+# Zirbel's static app (pnpm package:skalet, the games in games/ its library) headless, as Skalet's own user on
+# distroless. Fly's proxy ends TLS and passes requests on to the app's lan listener, play, which Skalet takes as sent to
+# the public origin (skalet serve --public, from SKALET_PUBLIC in fly.toml). Skalet's launcher, the app's owner
+# listener, skalet mcp and inference stay on loopback; the image has no runtime, and with no bubblewrap Skalet runs
+# none. Built from the repository's root with its submodule checked out:
 #   git submodule update --init && docker build --file deploy/fly/Dockerfile --tag zirbel-next .
-# Nothing is kept between starts: each machine starts from the seeded library, its rooms in memory.
+# Nothing is kept between starts: each machine starts from the installed app, its spaces in memory.
 
 # The Node of .nvmrc, for the build alone.
 FROM node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS node
 
-# The build: Go of go.mod, with git (the seed's editor keeps each game as a repository), and that Node beside it.
+# The build: Go of deps/skalet's go.mod for Skalet, and that Node beside it for Zirbel's package.
 FROM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS build
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
@@ -16,22 +19,37 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
   && npm install --global --no-fund --no-audit pnpm@12.22.0
 WORKDIR /src
 COPY . .
-# As AGENTS.md has it: the submodule's SDK and kernel, Zirbel's packages, its build, and the Go host with it embedded.
-RUN pnpm run deps && pnpm install --frozen-lockfile && pnpm build && pnpm build:host
-# The library, through the editor's API on loopback here (seed.mjs), by the host this image runs: each game's release
-# and the lobby's offers. Only those go on: --host-only reads nothing else of the data folder.
-RUN node deploy/fly/seed.mjs host/bin/zirbel-host /seed games/kattene-hopper \
-  && mkdir /library && cp -R /seed/releases /seed/lobby.json /library/
+# Skalet as its skalet-build binaries makes it (static, trimmed), the Shared build; one that can't serve at a public
+# origin stops the build.
+RUN cd deps/skalet && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/skalet ./cmd/skalet \
+  && /out/skalet serve -help 2>&1 | grep -q -- '-public'
+# Zirbel's player as Skalet's app: dist-skalet/zirbel-<version>.tgz.
+RUN pnpm install --frozen-lockfile && pnpm package:skalet
+# Skalet's own user, skalet, as its Linux layout has it (home /var/lib/skalet, its folders data/ and account/ private
+# in it), with nonroot's ids, 65532, and no other group. The app goes in with skalet install while no Skalet runs, and
+# takes its ports as a first install does: main (the owner's) 4110, play (the guests') 4111, which fly.toml's
+# internal_port names. The owner's token is one nobody keeps, its hash alone in the account folder: no one manages
+# this Skalet, which a new image replaces.
+ENV SKALET_DATA=/var/lib/skalet/data SKALET_ACCOUNT_DIR=/var/lib/skalet/account
+RUN mkdir -p /image/etc \
+  && printf 'root:x:0:0:root:/root:/sbin/nologin\nskalet:x:65532:65532:Skalet:/var/lib/skalet:/sbin/nologin\n' >/image/etc/passwd \
+  && printf 'root:x:0:\nskalet:x:65532:\n' >/image/etc/group \
+  && install -d -m 0700 /var/lib/skalet "$SKALET_DATA" "$SKALET_ACCOUNT_DIR" \
+  && /out/skalet install dist-skalet/zirbel-*.tgz \
+  && node -e 'if (require(process.argv[1]).ports.zirbel.play !== 4111) throw new Error("play is not on 4111")' \
+    "$SKALET_DATA/state/ports.json" \
+  && head -c 32 /dev/urandom | sha256sum | cut -d ' ' -f 1 >"$SKALET_ACCOUNT_DIR/owner-token.sha256"
 
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
-# The kernel where the host finds it, beside its program; it runs as the host's child, on loopback.
-COPY --from=build --chmod=0555 /src/host/bin/zirbel-host /app/zirbel-host
-COPY --from=build --chmod=0555 /src/deps/skalet/bin/skalet /app/skalet
-# The data folder, nonroot's: the host claims it as it starts.
-COPY --from=build --chown=nonroot:nonroot /library /data
-# nonroot (65532), said here as well as in the base image: the kernel never runs as root.
+COPY --from=build /image/etc/passwd /image/etc/group /etc/
+COPY --from=build --chmod=0555 /out/skalet /usr/local/bin/skalet
+COPY --from=build --chown=65532:65532 /var/lib/skalet /var/lib/skalet
+ENV HOME=/var/lib/skalet SKALET_DATA=/var/lib/skalet/data SKALET_ACCOUNT_DIR=/var/lib/skalet/account
+WORKDIR /var/lib/skalet
+# skalet (65532), never root: Skalet serves only as its own user.
 USER 65532:65532
-EXPOSE 8080
-# The LAN player listener on every interface, for the proxy in front; its loopback twin and the kernel stay on
-# loopback. fly.toml sets ZIRBEL_PUBLIC_URL and ZIRBEL_CLIENT_ADDRESS_HEADER.
-ENTRYPOINT ["/app/zirbel-host", "--host-only", "--lan", "--player-port", "8080", "--data", "/data"]
+EXPOSE 4111
+# The network for guests on (--lan): the app's lan listener on every interface, for the proxy in front, and the door
+# on the machine's private network; the launcher and the owner's listener on loopback. fly.toml sets SKALET_PUBLIC and
+# SKALET_CLIENT_ADDRESS_HEADER.
+ENTRYPOINT ["/usr/local/bin/skalet", "serve", "--lan"]
