@@ -185,6 +185,19 @@
         "places"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "clear"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
     }
   ]
 }

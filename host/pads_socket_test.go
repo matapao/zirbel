@@ -53,7 +53,7 @@ func FuzzPadsMessage(f *testing.F) {
 		pads.AttachService(service)
 		pads.ServiceMessage(service, padsServiceMessage{Type: "device", Device: 2, Name: "Pad", Standard: true}, nil)
 		held := opened(t, pads.OpenScreen(tv, "lan", true, ""))
-		phone := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.20", held.code, nil, ""))
+		phone := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.20", held.code, nil, "", ""))
 		if screen {
 			message, ok := padMessage(c, contract, data, &padsScreenMessage{})
 			if code := closing(); ok == (code != 0) || code != want {

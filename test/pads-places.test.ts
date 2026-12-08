@@ -103,7 +103,7 @@ test('a phone takes the place it asks for, takes its old one back within 60 s, a
   assert.deepEqual(listed(tv), ['0 phone Phone 1', '1 phone Phone 2']);
   const back = join(5, third.held!.resume);
   assert.deepEqual(back.phone.texts, [
-    { type: 'pad', slot: 2, screen: screen.id, resume: third.held!.resume, label: null },
+    { type: 'pad', slot: 2, screen: screen.id, token: screen.token, resume: third.held!.resume, label: null },
   ]);
   pads.padGone(back.held!);
   assert.equal(placed(join().phone), 2, 'the place is free, not kept');
@@ -170,6 +170,7 @@ test('a screen swaps two places, labels each place, and its phones hear their ow
     type: 'pad',
     slot: 0,
     screen: screen.id,
+    token: screen.token,
     resume: held.resume,
     label: { name: 'Red car', color: '#ff0000' },
   });

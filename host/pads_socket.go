@@ -19,14 +19,20 @@ import (
 
 // /pads on every player listener, mirroring packages/server/pads-socket.ts:
 // the WebSocket screens and phones open. Text frames carry JSON control
-// messages, binary frames pad state; pads.go routes between them.
+// messages (a screen's game's layouts, theme and pictures among them, and a
+// phone's input state while it draws one), binary frames pad state; pads.go
+// routes between them.
 
 const (
-	padsMessageLimit = 1024             // one control message
-	padsPing         = 10 * time.Second // screens are pinged; one that misses its pong is dropped
-	padsSilence      = 10 * time.Second // a phone that sends nothing this long is dropped (it sends at 4 Hz while still)
-	padsFrameBacklog = 64 << 10         // pad frames to a reader this far behind are dropped
-	padsBacklog      = 256 << 10        // a reader of control messages this far behind is dropped
+	// The largest message: a screen's 132 KB (a picture for its phones, of up
+	// to 128 KB as the host sends it, with its key), a phone's 16 KB (an input
+	// state of 64 keys; a pad frame is far smaller).
+	padsScreenMessageLimit = 135_168
+	padsPadMessageLimit    = 16_384
+	padsPing               = 10 * time.Second // screens are pinged; one that misses its pong is dropped
+	padsSilence            = 10 * time.Second // a phone that sends nothing this long is dropped (it sends at 4 Hz while still)
+	padsFrameBacklog       = 64 << 10         // pad frames to a reader this far behind are dropped
+	padsBacklog            = 256 << 10        // a reader of control messages this far behind is dropped
 )
 
 var padPlaceQuery = regexp.MustCompile(`^[0-7]$`)
@@ -56,7 +62,7 @@ func newPadConn(ws *wsConn, drop context.CancelFunc) *padConn {
 }
 
 func (c *padConn) text(message any) {
-	data, err := json.Marshal(message)
+	data, err := jsJSON(message)
 	if err != nil {
 		return
 	}
@@ -146,7 +152,11 @@ func (l *Listener) servePads(w http.ResponseWriter, r *http.Request) error {
 	controller := http.NewResponseController(w)
 	_ = controller.SetReadDeadline(time.Time{})
 	_ = controller.SetWriteDeadline(time.Time{})
-	ws, err := acceptWebSocket(w, r, padsMessageLimit)
+	limit := int64(padsPadMessageLimit)
+	if role == "screen" {
+		limit = padsScreenMessageLimit
+	}
+	ws, err := acceptWebSocket(w, r, limit)
 	if err != nil {
 		if _, refused := errors.AsType[*HTTPError](err); refused {
 			return err // nothing was taken over yet, so answer with the status
@@ -186,6 +196,8 @@ func (l *Listener) runPads(parent context.Context, ws *wsConn, screen bool, quer
 			c.read(ctx, func(kind byte, data []byte) {
 				if kind == opBinary {
 					c.close(padsUnsupported) // a screen sends no pad frames
+				} else if control, ok := padControlOf(data); ok {
+					pads.ScreenControls(held, c, control)
 				} else if message, ok := padMessage(c, "pads-screen", data, &padsScreenMessage{}); ok {
 					pads.ScreenMessage(held, c, *message)
 				}
@@ -200,14 +212,18 @@ func (l *Listener) runPads(parent context.Context, ws *wsConn, screen bool, quer
 			number, _ := strconv.Atoi(place)
 			asked = &number
 		}
-		if phone := pads.OpenPad(c, l.access(), address, query("code"), asked, query("resume")); phone != nil {
+		if phone := pads.OpenPad(c, l.access(), address, query("code"), asked, query("resume"), query("token")); phone != nil {
 			go c.watch(ctx)
 			c.read(ctx, func(kind byte, data []byte) {
 				if kind == opBinary {
 					pads.PadFrame(phone, data)
 				} else if message, ok := padMessage(c, "pads-pad", data, &struct {
-					Place int `json:"place"`
-				}{}); ok {
+					Type  string             `json:"type"`
+					Place int                `json:"place"`
+					S     map[string]float64 `json:"s"`
+				}{}); ok && message.Type == "input" {
+					pads.PadInput(phone, message.S)
+				} else if ok {
 					pads.PadMessage(phone, message.Place)
 				}
 			})
@@ -262,6 +278,30 @@ func padMessage[T any](c *padConn, contract string, data []byte, out *T) (*T, bo
 		return nil, false
 	}
 	return out, true
+}
+
+// padControlOf reads a screen's layout, theme or picture for its phones, as
+// it came; refused when the contract refuses it. Not ok for anything else.
+func padControlOf(data []byte) (padsControl, bool) {
+	value, err := contracts.Decode(data)
+	fields, _ := value.(map[string]any)
+	what, _ := fields["type"].(string)
+	if err != nil || what != "layout" && what != "theme" && what != "asset" {
+		return padsControl{}, false
+	}
+	control := padsControl{what: what, refused: contracts.Validate("pads-controls", value) != nil}
+	if control.refused {
+		return control, true
+	}
+	control.layout, control.theme, control.texts = fields["layout"], fields["theme"], fields["texts"]
+	control.key, _ = fields["key"].(string)
+	control.url, _ = fields["url"].(string)
+	if place, ok := fields["place"].(json.Number); ok {
+		number, _ := place.Float64()
+		at := int(number)
+		control.place = &at
+	}
+	return control, true
 }
 
 // heartbeat drops a screen that misses a pong.

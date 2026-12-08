@@ -1,7 +1,9 @@
 // The pads' screens and the controllers in their places, P1 to P8: their shapes, limits and close codes, and what the
-// routing (pads.ts) does to them for every socket alike: a controller seated, a screen's labels, its list and its end.
+// routing (pads.ts) does to them for every socket alike: a controller seated, a screen's labels, its game's layouts for
+// its phones (pad-controls.ts), its list and its end.
 import { timingSafeEqual } from 'node:crypto';
 import { PAD_SLOTS } from '../sdk/pads.ts';
+import { forget, moved, owed, type ScreenControls, type Told } from './pad-controls.ts';
 
 export type Access = 'local' | 'lan';
 
@@ -13,6 +15,8 @@ export const KEPT = 32;
 export const RESUME = 15_000;
 export const PAD_RESUME = 60_000;
 export const CLAIM = 30_000;
+/** How long a screen's typed code lets phones join: then the screen gets another. Its link's token lasts as it does. */
+export const CODE_LIFETIME = 600_000;
 /** Pad frames and control messages a controller, and control messages a screen, may send in a second; more are dropped. */
 const PER_SECOND = 120;
 /** Button 0, A in the standard layout. */
@@ -50,16 +54,22 @@ export type Phone = {
   readonly link: PadsLink;
   readonly on: Screen;
   readonly resume: string;
+  /** Its place, or -1 until it is first seated. */
   place: number;
   pressed: number;
   rate: Rate;
   gone: boolean;
+  /** Its last input state (JSON, while it draws a layout) held something, which its place lets go of when it goes. */
+  holding: boolean;
 };
 type Controller = Phone | Device;
 type Claim = { screen: Screen; at: number; place?: number | undefined };
 export type Screen = {
   readonly id: string;
-  readonly code: string;
+  /** The code a person types, and since when the screen has it; the token its links carry, which phones rejoin by. */
+  code: string;
+  issued: number;
+  readonly token: string;
   readonly resume: string;
   readonly access: Access;
   readonly order: number;
@@ -73,6 +83,8 @@ export type Screen = {
   local: Set<number>;
   /** Dropped phones' places, by their resume tokens. */
   readonly kept: Map<string, { place: number; at: number }>;
+  /** What its game asks of its phones. */
+  readonly controls: ScreenControls;
 };
 
 export const same = (a: string, b: string) => {
@@ -129,12 +141,22 @@ export class PadPlaces {
     this.seat(held, screen, claim.place);
   }
 
-  /** Puts a controller in a place of a screen; a phone hears its place, and the screen its list unless more follows. */
+  /** Puts a controller in a place of a screen; a phone hears its place and what the game asks of it there (all of it
+   *  when it comes, its new place's layout when it moves), and the screen its list unless more follows. */
   protected seat(held: Controller, screen: Screen, place: number, tell = true) {
+    const from = held.place;
     screen.slots[place] = held;
     held.place = place;
     if (held.kind === 'box') held.on = screen;
-    else this.told(held);
+    else {
+      this.told(held);
+      if (from < 0) for (const message of owed(screen.controls, place)) held.link.text(message);
+      else if (from !== place) {
+        this.letGo(held, from);
+        const layout = moved(screen.controls, from, place);
+        if (layout) held.link.text(layout);
+      }
+    }
     if (tell) this.list(screen);
   }
 
@@ -143,9 +165,29 @@ export class PadPlaces {
       type: 'pad',
       slot: phone.place,
       screen: phone.on.id,
+      token: phone.on.token,
       resume: phone.resume,
       label: phone.on.labels[phone.place] ?? null,
     });
+  }
+
+  /** A phone that held something lets go of it at a place: the screen hears its state there is empty. */
+  protected letGo(phone: Phone, place = phone.place) {
+    if (!phone.holding) return;
+    phone.holding = false;
+    phone.on.link?.text({ type: 'input', place, s: {} });
+  }
+
+  /** What the screen's game asked goes to the phones it is for. */
+  protected tell(screen: Screen, told: Told[]) {
+    for (const { place, message } of told)
+      for (const held of screen.slots)
+        if (held?.kind === 'phone' && (place === undefined || held.place === place)) held.link.text(message);
+  }
+
+  /** The screen's game's layouts, theme and pictures go, and its phones draw the standard pad again. */
+  protected clear(screen: Screen) {
+    if (forget(screen.controls)) this.tell(screen, [{ message: { type: 'clear' } }]);
   }
 
   /** The screen's labels are these: each phone whose own changed hears it, and the screen its list (tell). */
@@ -199,6 +241,7 @@ export class PadPlaces {
       type: 'screen',
       id: screen.id,
       code: screen.code,
+      token: screen.token,
       resume: screen.resume,
       box: screen.box,
       tv: this.tv(screen.access),

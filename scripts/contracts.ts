@@ -34,6 +34,7 @@ import {
   spacesTicket,
 } from '../packages/sdk/contracts.ts';
 import { gameDocument } from '../packages/sdk/game.ts';
+import { padsControlsMessage } from '../packages/sdk/pad-controls.ts';
 import { grantSchema, toolDescriptors } from '../packages/server/mcp.ts';
 import { readFileInput, writeFilesInput } from '../packages/server/mcp-files.ts';
 import { guideResources, instructions } from '../packages/server/mcp-guides.ts';
@@ -84,6 +85,8 @@ const schemas = {
   'lobby-file': lobbyFile,
   // The pads socket's control messages: a screen's and a phone's on /pads, the box's controller service's on the local socket.
   'pads-screen': padsScreenMessage,
+  // A screen's layouts, theme and pictures for its phones, refused whole (the screen hears so) when one fails this.
+  'pads-controls': padsControlsMessage,
   'pads-pad': padsPadMessage,
   'pads-service': padsServiceMessage,
   // The arguments of the MCP tools for the game's files (packages/server/mcp-files.ts).

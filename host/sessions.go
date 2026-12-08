@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strings"
 	"time"
@@ -101,21 +102,36 @@ func (rs *Rooms) SessionLimits(starter string) error {
 	return rs.sessionLimits(starter)
 }
 
-// codeTries counts the wrong session codes per address in a minute.
+// clientOf is whose an address is: an IPv4 address its own, an IPv6 one its
+// /64's, which one home or phone gets whole and may pick any address from.
+func clientOf(address string) string {
+	ip, err := netip.ParseAddr(address)
+	if err != nil {
+		return address
+	}
+	if ip = ip.Unmap(); ip.Is4() {
+		return ip.String()
+	}
+	return netip.PrefixFrom(ip.WithZone(""), 64).Masked().String()
+}
+
+// codeTries counts the wrong codes per client in a minute: the lobby's session
+// codes, and a screen's on the pads socket (pads.go), each counted apart.
 type codeTries struct {
 	now   func() time.Time
 	tries map[string]wrongTries
 }
 
-// blocked: the address tried too many wrong codes this minute.
+// blocked: the address's client tried too many wrong codes this minute.
 func (c *codeTries) blocked(address string) bool {
-	tries, tried := c.tries[address]
+	tries, tried := c.tries[clientOf(address)]
 	return tried && c.now().Sub(tries.since) < time.Minute && tries.count >= wrongSessionCodes
 }
 
 // wrong counts a wrong code from address; the minute starts at its first.
 // At most countedAddresses are counted at once; the oldest make way.
 func (c *codeTries) wrong(address string) {
+	address = clientOf(address)
 	at := c.now()
 	for other, tries := range c.tries {
 		if at.Sub(tries.since) >= time.Minute {

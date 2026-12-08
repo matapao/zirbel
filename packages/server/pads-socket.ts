@@ -1,6 +1,7 @@
 // /pads on a player listener: the WebSocket screens and phones open (packages/core/pads.ts routes between them), and the
 // local socket the box's controller service brings the box's own gamepads over. Text frames carry JSON control
-// messages, binary frames pad state (packages/sdk/pads.ts).
+// messages (a screen's game's layouts, theme and pictures among them, and a phone's input state while it draws one),
+// binary frames pad state (packages/sdk/pads.ts).
 import { chmodSync, lstatSync, unlinkSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { createServer, type Socket } from 'node:net';
@@ -9,12 +10,16 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { loopback } from '../core/lobby.ts';
 import { PADS_CLOSE, type Access, type Pads, type PadsLink } from '../core/pads.ts';
 import { padsPadMessage, padsScreenMessage, padsServiceMessage } from '../sdk/contracts.ts';
+import { padsControlsMessage, type PadsControlsMessage } from '../sdk/pad-controls.ts';
 import { MAX_PAD_FRAME } from '../sdk/pads.ts';
 import { clientAddress } from './app-host.ts';
 import { refuseUpgrade, upgradeOrigin } from './http.ts';
 
-/** The largest message on /pads: a control message's 1 KB (a pad frame is far smaller). */
-const MESSAGE = 1024;
+/** The largest message on /pads: a screen's 132 KB (a picture for its phones, of up to 128 KB as the host sends it, with
+ *  its key), and a phone's 16 KB (an input state of 64 keys; a pad frame is far smaller). */
+const SCREEN_MESSAGE = 135_168;
+const PAD_MESSAGE = 16_384;
+const CONTROLS = new Set(['layout', 'theme', 'asset']);
 /** Screens are pinged this often, and one that missed its pong is dropped; a phone that sent nothing this long is (it
  *  sends its state at 4 Hz while still). */
 const PING = 10_000;
@@ -25,20 +30,32 @@ const BACKLOG = 262_144;
 /** On the local socket: a control message's 4 KB, and the kind byte before it. */
 const SERVICE_MESSAGE = 4096;
 
-/** A text frame's JSON message as the contract reads it, or the code that closes the socket: 1007 for one that isn't
- *  JSON, 1008 for one that isn't a message. */
-function read<T>(
-  data: Buffer,
-  contract: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
-) {
+type Contract<T> = { safeParse(value: unknown): { success: true; data: T } | { success: false } };
+/** A text frame's JSON message as the contract reads it (the JSON as it came, which the contract holds to its shape), or
+ *  the code that closes the socket: 1007 for one that isn't JSON, 1008 for one that isn't a message. */
+function read<T>(data: Buffer, contract: Contract<T>) {
   let value: unknown;
   try {
     value = JSON.parse(data.toString('utf8'));
   } catch {
     return 1007;
   }
-  const message = contract.safeParse(value);
-  return message.success ? message : 1008;
+  return contract.safeParse(value).success ? { data: value as T } : 1008;
+}
+/** A screen's layout, theme or picture for its phones: its type and the message, none when the contract refuses it. */
+function controls(data: Buffer) {
+  let value: unknown;
+  try {
+    value = JSON.parse(data.toString('utf8'));
+  } catch {
+    return undefined;
+  }
+  const type = typeof value === 'object' && value !== null ? (value as { type?: unknown }).type : undefined;
+  if (typeof type !== 'string' || !CONTROLS.has(type)) return undefined;
+  return {
+    what: type as PadsControlsMessage['type'],
+    message: padsControlsMessage.safeParse(value).success ? (value as PadsControlsMessage) : undefined,
+  };
 }
 
 const linkOf = (socket: WebSocket): PadsLink => ({
@@ -60,7 +77,8 @@ const linkOf = (socket: WebSocket): PadsLink => ({
 
 /** The pads sockets of one player listener, for the screens and phones of its own access. */
 export function padsSockets(pads: Pads, access: Access) {
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: MESSAGE, perMessageDeflate: false });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: SCREEN_MESSAGE, perMessageDeflate: false });
+  const padSockets = new WebSocketServer({ noServer: true, maxPayload: PAD_MESSAGE, perMessageDeflate: false });
   const screens = new Map<WebSocket, { alive: boolean }>();
   const phones = new Map<WebSocket, { lastRx: number }>();
   let pinged = performance.now();
@@ -95,6 +113,11 @@ export function padsSockets(pads: Pads, access: Access) {
         socket.close(PADS_CLOSE.unsupported);
         return;
       }
+      const asked = controls(data);
+      if (asked) {
+        pads.screenControls(held, link, asked.what, asked.message);
+        return;
+      }
       const message = read(data, padsScreenMessage);
       if (typeof message === 'number') socket.close(message);
       else pads.screenMessage(held, link, message.data);
@@ -115,6 +138,7 @@ export function padsSockets(pads: Pads, access: Access) {
       query.get('code') ?? '',
       /^[0-7]$/.test(place) ? Number(place) : undefined,
       query.get('resume') ?? '',
+      query.get('token') ?? '',
     );
     if (!phone) return;
     const watch = { lastRx: performance.now() };
@@ -148,7 +172,7 @@ export function padsSockets(pads: Pads, access: Access) {
         refuseUpgrade(stream, 400, 'Open the pads socket as a screen or a pad.');
         return;
       }
-      sockets.handleUpgrade(request, stream, head, (socket) => {
+      (role === 'screen' ? sockets : padSockets).handleUpgrade(request, stream, head, (socket) => {
         // A message over maxPayload closes the socket with 1009 by itself; the error only reports it.
         socket.on('error', () => {});
         if (role === 'screen') screen(socket, request, url.searchParams.get('resume') ?? '');
@@ -157,8 +181,10 @@ export function padsSockets(pads: Pads, access: Access) {
     },
     close() {
       clearInterval(sweep);
-      for (const socket of sockets.clients) socket.terminate();
-      sockets.close();
+      for (const server of [sockets, padSockets]) {
+        for (const socket of server.clients) socket.terminate();
+        server.close();
+      }
     },
   };
 }

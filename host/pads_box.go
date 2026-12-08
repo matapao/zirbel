@@ -79,6 +79,7 @@ func (p *Pads) ScreenMessage(screen *padScreen, link padsLink, message padsScree
 			held.on = nil
 		} else {
 			held.gone = true
+			p.letGo(held, held.place)
 			held.link.close(padsReleased)
 		}
 		p.list(screen)
@@ -137,6 +138,8 @@ func (p *Pads) ScreenMessage(screen *padScreen, link padsLink, message padsScree
 			}
 		}
 		p.claims = claims
+	case "clear":
+		p.clearControls(screen)
 	}
 }
 

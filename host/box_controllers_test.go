@@ -224,7 +224,7 @@ func TestABoxGamepadThatGoesAndComesBackByItsUIDKeepsItsPlace(t *testing.T) {
 	}
 	// Its place taken meanwhile, gone longer than a minute, or without a uid: it waits for a button.
 	say(again, `{"type":"gone","device":0}`)
-	phone := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.30", screen.code, &place, ""))
+	phone := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.30", screen.code, &place, "", ""))
 	say(again, device("0", uid))
 	if at(0) != -1 {
 		t.Fatal("it took a phone's place")

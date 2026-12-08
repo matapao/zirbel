@@ -18,9 +18,10 @@ for (const host of hosts) {
     const { lan } = await startHost(t, host.command);
     const tv = raw(t, lan, 'role=screen');
     const about = await tv.messages.next();
-    assert.deepEqual(Object.keys(about), ['type', 'id', 'code', 'resume', 'box', 'tv']);
+    assert.deepEqual(Object.keys(about), ['type', 'id', 'code', 'token', 'resume', 'box', 'tv']);
     assert.match(String(about.id), /^[a-f0-9]{12}$/);
     assert.match(String(about.code), CODE);
+    assert.match(String(about.token), /^[\w-]{32}$/);
     assert.match(String(about.resume), /^[\w-]{32}$/);
     // From loopback: the box's own screen, so a TV is open.
     assert.deepEqual([about.type, about.box, about.tv], ['screen', true, true]);
@@ -29,7 +30,14 @@ for (const host of hosts) {
     // A phone joins by the code as a person types it, and its frames reach the screen with its slot.
     const phone = raw(t, lan, 'role=pad&code=' + encodeURIComponent(' ' + String(about.code).toLowerCase()));
     const answer = await phone.messages.next();
-    assert.deepEqual(answer, { type: 'pad', slot: 0, screen: about.id, resume: answer.resume, label: null });
+    assert.deepEqual(answer, {
+      type: 'pad',
+      slot: 0,
+      screen: about.id,
+      token: about.token,
+      resume: answer.resume,
+      label: null,
+    });
     assert.match(String(answer.resume), /^[\w-]{32}$/);
     assert.deepEqual(await tv.messages.next(), {
       type: 'pads',
@@ -68,7 +76,7 @@ for (const host of hosts) {
     more[0]!.send({ type: 'claim' });
     more[1]!.send(new Uint8Array([0, 0, 1, 0, 0, 0, 0, 0]));
     more[2]!.send(new Uint8Array(57));
-    more[3]!.send(new Uint8Array(1025));
+    more[3]!.send(new Uint8Array(16_385));
     assert.deepEqual(await Promise.all(more.slice(0, 4).map((item) => item.closed)), [1008, 1003, 1003, 1009]);
     await tv.messages.next(
       (message) => message.type === 'pads' && (message.pads as unknown[]).length === 3,
@@ -93,7 +101,7 @@ for (const host of hosts) {
       ],
       [(s: ReturnType<typeof raw>) => s.send({ type: 'local', places: [0, 1, 2, 3, 4, 5, 6, 7, 0] }), 1008],
       [(s: ReturnType<typeof raw>) => s.send({ type: 'move', from: 0 }), 1008],
-      [(s: ReturnType<typeof raw>) => s.ws.send(JSON.stringify({ type: 'claim', pad: 'x'.repeat(1024) })), 1009],
+      [(s: ReturnType<typeof raw>) => s.ws.send(JSON.stringify({ type: 'claim', pad: 'x'.repeat(135_168) })), 1009],
     ] as const) {
       const other = raw(t, lan, 'role=screen');
       await other.messages.next(ofType('pads'));
@@ -128,6 +136,7 @@ for (const host of hosts) {
       assert.deepEqual(await next.screens.next(), {
         id: about.id,
         code: about.code,
+        token: about.token,
         resume: about.resume,
         box: true,
         tv: true,

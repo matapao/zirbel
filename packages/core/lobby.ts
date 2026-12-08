@@ -40,9 +40,28 @@ export function newCode(taken: (code: string) => boolean) {
 
 /** An address as the limits count it: an IPv4 address mapped into IPv6 as itself. */
 const plainAddress = (address: string) => address.replace(/^::ffff:(?=\d+\.)/, '');
+/** The client an address is, as the wrong codes count it: an IPv4 address (one mapped into IPv6 as itself), or an IPv6
+ *  address's /64, which one client holds whole. */
+function client(address: string) {
+  const plain = plainAddress(address);
+  if (!plain.includes(':')) return plain;
+  const [head = '', tail] = plain.replace(/%.*$/, '').toLowerCase().split('::');
+  const left = head ? head.split(':') : [],
+    right = tail ? tail.split(':') : [];
+  const groups =
+    tail === undefined
+      ? left
+      : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return (
+    groups
+      .slice(0, 4)
+      .map((group) => group.replace(/^0+(?=.)/, ''))
+      .join(':') + '::/64'
+  );
+}
 export const loopback = (address: string) => address === '::1' || address.startsWith('127.');
 
-/** The wrong codes each address tried, which stop it for the rest of the minute that began with its first: the lobby's
+/** The wrong codes each client tried, which stop it for the rest of the minute that began with its first: the lobby's
  *  session codes, and a screen's on the pads socket (pads.ts), each counted apart. */
 export class CodeTries {
   private readonly wrong = new Map<string, { since: number; count: number }>();
@@ -54,13 +73,13 @@ export class CodeTries {
 
   /** The address tried too many wrong codes this minute. */
   blocked(address: string) {
-    const tries = this.wrong.get(plainAddress(address));
+    const tries = this.wrong.get(client(address));
     return Boolean(tries && this.now() - tries.since < MINUTE && tries.count >= WRONG_CODES);
   }
 
   /** Counts a wrong code from the address. */
   miss(input: string) {
-    const address = plainAddress(input),
+    const address = client(input),
       at = this.now();
     for (const [counted, tries] of this.wrong) if (at - tries.since >= MINUTE) this.wrong.delete(counted);
     const tries = this.wrong.get(address);

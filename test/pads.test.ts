@@ -77,6 +77,7 @@ test('a screen has a code phones join it by, its controllers in the lowest free 
     type: 'screen',
     id: screen.id,
     code: screen.code,
+    token: screen.token,
     resume: screen.resume,
     box: false,
     tv: false,
@@ -91,7 +92,7 @@ test('a screen has a code phones join it by, its controllers in the lowest free 
   assert.equal(pads.openPad(link(), 'local', '127.0.0.1', screen.code), undefined);
   const held = phones.map((phone) => pads.openPad(phone, 'lan', '192.168.1.20', typed)!);
   assert.deepEqual(phones[2]!.texts, [
-    { type: 'pad', slot: 2, screen: screen.id, resume: held[2]!.resume, label: null },
+    { type: 'pad', slot: 2, screen: screen.id, token: screen.token, resume: held[2]!.resume, label: null },
   ]);
   assert.match(held[2]!.resume, /^[\w-]{32}$/);
   assert.deepEqual(listed(tv), [
@@ -211,7 +212,15 @@ test('a screen is kept 15 s for its resume, with its code and controllers, and t
   const next = link();
   assert.equal(pads.openScreen(next, 'lan', false, screen.resume), screen);
   assert.deepEqual(next.texts, [
-    { type: 'screen', id: screen.id, code: screen.code, resume: screen.resume, box: false, tv: false },
+    {
+      type: 'screen',
+      id: screen.id,
+      code: screen.code,
+      token: screen.token,
+      resume: screen.resume,
+      box: false,
+      tv: false,
+    },
     { type: 'pads', pads: [{ slot: 0, place: 0, kind: 'phone', name: 'Phone 1', connected: true, label: null }] },
   ]);
   // A page that resumes it while its socket is still open takes it over.
@@ -261,6 +270,7 @@ test('Show on TV opens the link on the box’s own screen, which tells the other
     type: 'screen',
     id: screen.id,
     code: screen.code,
+    token: screen.token,
     resume: screen.resume,
     box: false,
     tv: true,
@@ -287,6 +297,7 @@ test('Show on TV opens the link on the box’s own screen, which tells the other
     type: 'screen',
     id: screen.id,
     code: screen.code,
+    token: screen.token,
     resume: screen.resume,
     box: false,
     tv: false,

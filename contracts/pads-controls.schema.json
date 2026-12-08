@@ -1,0 +1,451 @@
+{
+  "$id": "https://zirbel.app/contracts/pads-controls.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "layout"
+        },
+        "layout": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "button",
+                      "dpad",
+                      "slider",
+                      "stick"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 38
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "right",
+                      "up",
+                      "down",
+                      "pause",
+                      "play",
+                      "home"
+                    ]
+                  },
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "s",
+                      "m",
+                      "l"
+                    ]
+                  },
+                  "color": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([0-9A-Za-z.,%/ +-]{1,32}\\))$"
+                  },
+                  "axes": {
+                    "type": "string",
+                    "enum": [
+                      "x",
+                      "y",
+                      "xy"
+                    ]
+                  },
+                  "axis": {
+                    "type": "string",
+                    "enum": [
+                      "x",
+                      "y"
+                    ]
+                  },
+                  "start": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "end": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "knob": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(?:\\/[^/\\\\:]|[^/\\\\:])[^\\\\:]*$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "left": {
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "button",
+                      "dpad",
+                      "slider",
+                      "stick"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 38
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "right",
+                      "up",
+                      "down",
+                      "pause",
+                      "play",
+                      "home"
+                    ]
+                  },
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "s",
+                      "m",
+                      "l"
+                    ]
+                  },
+                  "color": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([0-9A-Za-z.,%/ +-]{1,32}\\))$"
+                  },
+                  "axes": {
+                    "type": "string",
+                    "enum": [
+                      "x",
+                      "y",
+                      "xy"
+                    ]
+                  },
+                  "axis": {
+                    "type": "string",
+                    "enum": [
+                      "x",
+                      "y"
+                    ]
+                  },
+                  "start": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "end": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "knob": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(?:\\/[^/\\\\:]|[^/\\\\:])[^\\\\:]*$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "center": {
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "button",
+                      "dpad",
+                      "slider",
+                      "stick"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 38
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "right",
+                      "up",
+                      "down",
+                      "pause",
+                      "play",
+                      "home"
+                    ]
+                  },
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "s",
+                      "m",
+                      "l"
+                    ]
+                  },
+                  "color": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([0-9A-Za-z.,%/ +-]{1,32}\\))$"
+                  },
+                  "axes": {
+                    "type": "string",
+                    "enum": [
+                      "x",
+                      "y",
+                      "xy"
+                    ]
+                  },
+                  "axis": {
+                    "type": "string",
+                    "enum": [
+                      "x",
+                      "y"
+                    ]
+                  },
+                  "start": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "end": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "knob": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(?:\\/[^/\\\\:]|[^/\\\\:])[^\\\\:]*$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "right": {
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "button",
+                      "dpad",
+                      "slider",
+                      "stick"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 38
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "right",
+                      "up",
+                      "down",
+                      "pause",
+                      "play",
+                      "home"
+                    ]
+                  },
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "s",
+                      "m",
+                      "l"
+                    ]
+                  },
+                  "color": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([0-9A-Za-z.,%/ +-]{1,32}\\))$"
+                  },
+                  "axes": {
+                    "type": "string",
+                    "enum": [
+                      "x",
+                      "y",
+                      "xy"
+                    ]
+                  },
+                  "axis": {
+                    "type": "string",
+                    "enum": [
+                      "x",
+                      "y"
+                    ]
+                  },
+                  "start": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "end": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "knob": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(?:\\/[^/\\\\:]|[^/\\\\:])[^\\\\:]*$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "titleColor": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([0-9A-Za-z.,%/ +-]{1,32}\\))$"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "image": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^(?:\\/[^/\\\\:]|[^/\\\\:])[^\\\\:]*$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "place": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        }
+      },
+      "required": [
+        "type",
+        "layout"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "theme"
+        },
+        "theme": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9]{0,31}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([0-9A-Za-z.,%/ +-]{1,32}\\))$"
+          },
+          "maxProperties": 16
+        },
+        "texts": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9]{0,31}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "maxProperties": 32
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "asset"
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,40}$"
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 65536,
+          "pattern": "^data:image\\/[a-z0-9.+-]{1,40}[;,]"
+        }
+      },
+      "required": [
+        "type",
+        "key",
+        "url"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

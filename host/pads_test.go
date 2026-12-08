@@ -96,19 +96,19 @@ func TestPadsKeepAScreenFifteenSecondsAndAPhonesPlaceAMinute(t *testing.T) {
 	tv := &fakePadLink{}
 	screen := opened(t, pads.OpenScreen(tv, "lan", false, ""))
 	phone, other := &fakePadLink{}, &fakePadLink{}
-	pads.OpenPad(phone, "lan", "192.168.1.20", screen.code, nil, "")
-	dropped := opened(t, pads.OpenPad(other, "lan", "192.168.1.20", screen.code, nil, ""))
+	pads.OpenPad(phone, "lan", "192.168.1.20", screen.code, nil, "", "")
+	dropped := opened(t, pads.OpenPad(other, "lan", "192.168.1.20", screen.code, nil, "", ""))
 	pads.PadGone(dropped)
 	*now = now.Add(padResume - time.Second)
 	pads.Sweep()
-	if back := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.20", screen.code, nil, dropped.resume)); back.place != 1 {
+	if back := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.20", screen.code, nil, dropped.resume, "")); back.place != 1 {
 		t.Fatalf("its place back within the minute: %d", back.place)
 	}
-	late := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.20", screen.code, nil, ""))
+	late := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.20", screen.code, nil, "", ""))
 	pads.PadGone(late)
 	*now = now.Add(padResume)
 	pads.Sweep()
-	if again := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.20", screen.code, nil, late.resume)); again.resume == late.resume {
+	if again := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.20", screen.code, nil, late.resume, "")); again.resume == late.resume {
 		t.Fatal("a place kept past its minute")
 	}
 	// The screen's socket drops; 15 s later it ends, and its phones hear it.
@@ -178,7 +178,7 @@ func TestPadsLimits(t *testing.T) {
 	}
 	tv := &fakePadLink{}
 	screen := opened(t, pads.OpenScreen(tv, "local", false, ""))
-	phone := opened(t, pads.OpenPad(&fakePadLink{}, "local", "127.0.0.1", screen.code, nil, ""))
+	phone := opened(t, pads.OpenPad(&fakePadLink{}, "local", "127.0.0.1", screen.code, nil, "", ""))
 	for range 130 {
 		pads.PadFrame(phone, padFrame(0))
 	}
@@ -191,16 +191,16 @@ func TestPadsLimits(t *testing.T) {
 	}
 	for i := range wrongSessionCodes {
 		link := &fakePadLink{}
-		if pads.OpenPad(link, "local", "::ffff:192.168.1.30", []string{"nope", wrong}[i%2], nil, "") != nil || link.closed != padsUnknown {
+		if pads.OpenPad(link, "local", "::ffff:192.168.1.30", []string{"nope", wrong}[i%2], nil, "", "") != nil || link.closed != padsUnknown {
 			t.Fatal("a wrong code")
 		}
 	}
 	blocked := &fakePadLink{}
-	if pads.OpenPad(blocked, "local", "192.168.1.30", screen.code, nil, ""); blocked.closed != padsTries {
+	if pads.OpenPad(blocked, "local", "192.168.1.30", screen.code, nil, "", ""); blocked.closed != padsTries {
 		t.Fatalf("too many wrong codes: %d", blocked.closed)
 	}
 	*now = now.Add(time.Minute)
-	if pads.OpenPad(&fakePadLink{}, "local", "192.168.1.30", screen.code, nil, "") == nil {
+	if pads.OpenPad(&fakePadLink{}, "local", "192.168.1.30", screen.code, nil, "", "") == nil {
 		t.Fatal("after the minute")
 	}
 }
@@ -240,7 +240,7 @@ func FuzzPadFrame(f *testing.F) {
 		tv, link := &fakePadLink{}, &fakePadLink{}
 		screen := opened(t, pads.OpenScreen(tv, "lan", false, ""))
 		asked := int(place % padPlaces)
-		phone := opened(t, pads.OpenPad(link, "lan", "192.168.1.20", screen.code, &asked, ""))
+		phone := opened(t, pads.OpenPad(link, "lan", "192.168.1.20", screen.code, &asked, "", ""))
 		sent := append([]byte(nil), frame...)
 		pads.PadFrame(phone, sent)
 		clear(sent) // what the screen has is its own copy

@@ -8,7 +8,7 @@ import type { TestContext } from 'node:test';
 import WebSocket from 'ws';
 import { Projects } from '../packages/core/projects.ts';
 import { Releases } from '../packages/core/releases.ts';
-import { encodePad, openScreen, type PadInfo, type ScreenInfo } from '../packages/web/pads-client.ts';
+import { encodePad, openScreen, type InputState, type PadInfo, type ScreenInfo } from '../packages/web/pads-client.ts';
 import { launch, rights, tempDir } from './helpers.ts';
 
 // The Unix socket's path, short enough for macOS's limit.
@@ -115,18 +115,20 @@ export function screen(t: TestContext, origin: string, resume?: string) {
     lists = inbox<PadInfo[]>(),
     frames = inbox<Uint8Array>(),
     opens = inbox<string>(),
-    closes = inbox<number>();
+    closes = inbox<number>(),
+    inputs = inbox<{ place: number; state: InputState }>();
   const held = openScreen({
     origin,
     resume,
     onScreen: (info) => screens.push(info),
     onPads: (pads) => lists.push(pads),
     onFrame: (_pad, frame) => frames.push(frame.slice()),
+    onInput: (place, state) => inputs.push({ place, state }),
     onOpen: (link) => opens.push(link),
     onClosed: (code) => closes.push(code),
   });
   t.after(() => held.close());
-  return { held, screens, lists, frames, opens, closes };
+  return { held, screens, lists, frames, opens, closes, inputs };
 }
 
 export const state = (pressed: number[] = [], slot = 0) =>

@@ -12,12 +12,15 @@ import (
 
 // The pads socket's routing, mirroring packages/core/pads.ts: screens (any
 // page that shows a game) and the controllers in their places, P1 to P8 (0 to
-// 7): phones, which join a screen by its code, and the box's own gamepads,
-// which its controller service reads (pads_box.go). The host never reads
-// input: it checks a pad frame's shape, writes the controller's place into it
-// and passes it to the screen, and only looks for a button going down, which
-// may take a controller to a screen or a place. pads_socket.go carries it over
-// WebSocket at /pads, pads_local.go over the box's local socket.
+// 7): phones, which join a screen by its link's token or the code a person
+// types (which lasts 10 minutes, then the screen gets another), and the box's
+// own gamepads, which its controller service reads (pads_box.go). The host
+// never keeps input: it checks a pad frame's shape or a phone's input state's,
+// writes the controller's place into it and passes it to the screen, and only
+// looks for a button going down, which may take a controller to a screen or a
+// place. A screen's game may give its phones a layout (pads_controls.go).
+// pads_socket.go carries it over WebSocket at /pads, pads_local.go over the
+// box's local socket.
 
 const (
 	padPlaces      = 8
@@ -27,7 +30,9 @@ const (
 	padsResume     = 15 * time.Second
 	padResume      = 60 * time.Second
 	padsClaimTime  = 30 * time.Second
-	padsPerSecond  = 120 // frames and control messages from one controller or screen
+	padCodeTime    = 10 * time.Minute // a typed code's; then the screen gets another
+	padsAllWrong   = 100              // wrong typed codes from everyone but the host itself in an hour
+	padsPerSecond  = 120              // frames and control messages from one controller or screen
 	padButtonA     = 1
 	padMaxFrame    = 8 + 32 + 2*8
 	padAxisLimit   = 32767
@@ -69,10 +74,12 @@ type padController struct {
 	place   int
 	pressed uint32
 	rate    padRate
-	// A phone's.
-	link   padsLink
-	resume string
-	gone   bool
+	// A phone's: holding, its last input state held something, which its
+	// place lets go of when it goes.
+	link    padsLink
+	resume  string
+	gone    bool
+	holding bool
 	// A box gamepad's.
 	device   int
 	name     string
@@ -94,17 +101,19 @@ type padKept struct {
 }
 
 type padScreen struct {
-	id, code, resume, access string
-	order                    int
-	box                      bool
-	link                     padsLink // nil while its socket is dropped
-	lost                     time.Time
-	open                     *string // a Show on TV link waiting for the page that resumes it
-	rate                     padRate
-	slots                    [padPlaces]*padController
-	labels                   [padPlaces]*padLabel
-	local                    [padPlaces]bool
-	kept                     []padKept // dropped phones' places, oldest first
+	id, code, token, resume, access string
+	issued                          time.Time // when it got its code
+	order                           int
+	box                             bool
+	link                            padsLink // nil while its socket is dropped
+	lost                            time.Time
+	open                            *string // a Show on TV link waiting for the page that resumes it
+	rate                            padRate
+	slots                           [padPlaces]*padController
+	labels                          [padPlaces]*padLabel
+	local                           [padPlaces]bool
+	kept                            []padKept // dropped phones' places, oldest first
+	controls                        padControls
 }
 
 type padClaim struct {
@@ -123,6 +132,11 @@ type Pads struct {
 	claims  []*padClaim
 	service padsLink
 	tries   codeTries
+	// wrong counts the wrong typed codes since the first of this hour.
+	wrong struct {
+		since time.Time
+		count int
+	}
 	// controllers is the controller service's last view of the box's
 	// controllers and Bluetooth, while it is connected; viewed is called with
 	// each (Box settings' controllers wait on it).
@@ -214,6 +228,7 @@ func (p *Pads) OpenScreen(link padsLink, access string, box bool, resume string)
 		}
 		screen.link, screen.lost, screen.box, screen.local = link, time.Time{}, box, [padPlaces]bool{}
 		p.label(screen, [padPlaces]*padLabel{}, false)
+		p.clearControls(screen)
 	} else {
 		count := 0
 		for _, item := range p.screens {
@@ -226,8 +241,8 @@ func (p *Pads) OpenScreen(link padsLink, access string, box bool, resume string)
 			return nil
 		}
 		p.order++
-		screen = &padScreen{id: hex.EncodeToString(randomBytes(6)), code: p.freeCode(), resume: secret(), access: access, order: p.order,
-			box: box, link: link}
+		screen = &padScreen{id: hex.EncodeToString(randomBytes(6)), code: p.freeCode(), issued: p.now(), token: secret(),
+			resume: secret(), access: access, order: p.order, box: box, link: link}
 		p.screens[screen.id] = screen
 		// The box's own screen takes every box gamepad that is on no screen.
 		if box {
@@ -276,7 +291,8 @@ func (p *Pads) ScreenGone(screen *padScreen, link padsLink, code int) {
 }
 
 // Sweep ends the screens whose sockets dropped longer ago than their resume
-// keeps them, and forgets old claims and phones' places.
+// keeps them, gives the others whose code is 10 minutes old another (which
+// they hear), and forgets old claims and phones' places.
 func (p *Pads) Sweep() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -284,6 +300,11 @@ func (p *Pads) Sweep() {
 	for _, screen := range p.screensInOrder() {
 		if screen.link == nil && at.Sub(screen.lost) >= padsResume {
 			p.end(screen)
+		} else if at.Sub(screen.issued) >= padCodeTime {
+			screen.code, screen.issued = p.freeCode(), at
+			if screen.link != nil {
+				screen.link.text(p.about(screen))
+			}
 		}
 		kept := screen.kept[:0]
 		for _, item := range screen.kept {
@@ -381,10 +402,11 @@ func (p *Pads) about(screen *padScreen) any {
 		Type   string `json:"type"`
 		ID     string `json:"id"`
 		Code   string `json:"code"`
+		Token  string `json:"token"`
 		Resume string `json:"resume"`
 		Box    bool   `json:"box"`
 		TV     bool   `json:"tv"`
-	}{"screen", screen.id, screen.code, screen.resume, screen.box, p.tv(screen.access)}
+	}{"screen", screen.id, screen.code, screen.token, screen.resume, screen.box, p.tv(screen.access)}
 }
 
 // retell: every other connected screen on the listener hears that tv changed.

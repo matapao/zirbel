@@ -1,13 +1,23 @@
 // The pads socket from a page (packages/core/pads.ts has the host's side): a screen, which shows a game and takes its
-// controllers' pad frames, and a pad, a phone's controller of a screen whose code it has. Each controller holds a place
-// on its screen, P1 to P8 (0 to 7; the frames' slot). Both reconnect by themselves: a screen resumes with its code and
-// controllers from this tab's sessionStorage, across pages (15 s), and a pad takes its place back (60 s).
+// controllers' pad frames, and a pad, a phone's controller of a screen whose link's token (or the code a person typed)
+// it has. Each controller holds a place on its screen, P1 to P8 (0 to 7; the frames' slot). A screen's game may give
+// its phones a layout, a theme and pictures, which a phone draws and sends its input state for instead of pad frames.
+// Both reconnect by themselves: a screen resumes with its code and controllers from this tab's sessionStorage, across
+// pages (15 s), and says its game's layouts again; a pad takes its place back (60 s) by its screen's token.
 import { decodePad, encodePad, type PadState } from '../sdk/pads.ts';
 
 export { decodePad, encodePad } from '../sdk/pads.ts';
 
-/** A screen as the host gave it: box, it is the box's own; tv, the box's own screen is open (Show on TV). */
-export type ScreenInfo = { id: string; code: string; resume: string; box: boolean; tv: boolean };
+/** A screen as the host gave it: code, what a person types to join it (another every 10 minutes); token, what its
+ *  links carry; box, it is the box's own; tv, the box's own screen is open (Show on TV). */
+export type ScreenInfo = { id: string; code: string; token: string; resume: string; box: boolean; tv: boolean };
+/** A game's layout, theme or picture for its phones (packages/sdk/pad-controls.ts has their shapes and limits). */
+export type PadsControl =
+  | { type: 'layout'; layout: object; place?: number }
+  | { type: 'theme'; theme?: Record<string, string>; texts?: Record<string, string> }
+  | { type: 'asset'; key: string; url: string };
+/** An input state: control values by id (and id.x, id.y for d-pads and sticks). */
+export type InputState = Record<string, number>;
 /** What a place drives, as the game names it: at most 24 characters, and a #rrggbb colour. */
 export type PlaceLabel = { name: string; color: string };
 /** A controller on a screen: slot and place are the same, its place. */
@@ -22,7 +32,7 @@ export type PadInfo = {
 /** A rumble: ms at most 5000, and the strong and weak motors' magnitudes, 0 to 1. */
 export type Rumble = { duration: number; strong: number; weak: number };
 
-/** The sessionStorage keys a tab's screen keeps its resume token under, and its pad its code's. */
+/** The sessionStorage keys a tab's screen keeps its resume token under, and its pad its screen's. */
 const SCREEN_KEY = 'zirbel.screen';
 const PAD_KEY = 'zirbel.pad';
 /** Close codes after which a socket is not opened again: a screen's own close, taken over by another page, released by
@@ -31,6 +41,7 @@ const FINAL = new Set([1000, 4000, 4001, 4404, 4409, 4429]);
 /** A pad repeats its state this often while it is still; the host drops a pad that sends nothing for 10 s. */
 const STILL = 250;
 const PER_SECOND = 120;
+const CONTROLS = new Set(['layout', 'theme', 'asset', 'clear']);
 
 const stored = (key: string) => {
   try {
@@ -134,6 +145,10 @@ export type ScreenOptions = {
   onFrame?(pad: PadState, frame: Uint8Array): void;
   /** On the box's own screen: Show on TV asks it to open this player page. */
   onOpen?(link: string): void;
+  /** A phone's input state at a place, while it draws the game's layout; {} when it lets go (it went, or moved). */
+  onInput?(place: number, state: InputState): void;
+  /** The host refused a layout, theme or picture: past its limits. */
+  onRefused?(what: string): void;
   /** The screen ended: closed, or taken over by another page with its resume token. */
   onClosed?(code: number): void;
   /** The listener's address, by default this page's. */
@@ -147,6 +162,11 @@ export function openScreen(options: ScreenOptions = {}) {
   let resume = options.resume ?? stored(SCREEN_KEY);
   let labels: { place: number; name: string; color: string }[] = [],
     local: number[] = [];
+  // The game's layouts, theme and pictures as sent, said again after a reconnection (the host forgets a screen's when a
+  // page resumes it).
+  let everyone: string | undefined, theme: string | undefined;
+  const layouts = new Map<number, string>(),
+    pictures = new Map<string, string>();
   let showing: { resolve(code: string): void; reject(error: Error): void } | undefined;
   const settle = (code?: string) => {
     const waiting = showing;
@@ -162,12 +182,14 @@ export function openScreen(options: ScreenOptions = {}) {
       open() {
         if (labels.length) send({ type: 'labels', labels });
         if (local.length) send({ type: 'local', places: local });
+        for (const data of [theme, ...pictures.values(), everyone, ...layouts.values()]) if (data) socket.send(data);
       },
       text(message) {
         if (message.type === 'screen' && typeof message.code === 'string' && typeof message.resume === 'string') {
           info = {
             id: String(message.id),
             code: message.code,
+            token: String(message.token),
             resume: message.resume,
             box: message.box === true,
             tv: message.tv === true,
@@ -187,7 +209,13 @@ export function openScreen(options: ScreenOptions = {}) {
               label: labelOf(pad.label),
             })),
           );
-        } else if (message.type === 'open' && typeof message.link === 'string') options.onOpen?.(message.link);
+        } else if (message.type === 'input' && isPlace(message.place)) {
+          const state: InputState = {};
+          for (const [key, value] of Object.entries(record(message.s)))
+            if (typeof value === 'number') state[key] = value;
+          options.onInput?.(message.place, state);
+        } else if (message.type === 'refused') options.onRefused?.(String(message.what));
+        else if (message.type === 'open' && typeof message.link === 'string') options.onOpen?.(message.link);
         else if (message.type === 'shown' && typeof message.code === 'string') settle(message.code);
       },
       binary(frame) {
@@ -242,6 +270,35 @@ export function openScreen(options: ScreenOptions = {}) {
         .map(({ place, name, color }) => ({ place, name: cut(name), color }));
       send({ type: 'labels', labels });
     },
+    /** The game's layout (for every place, or one), theme or picture for its phones: each phone hears what is for it, now
+     *  and when it comes. One the same as the last of its kind isn't sent again. */
+    controls(message: PadsControl) {
+      const data = JSON.stringify(message);
+      if (message.type === 'layout' && message.place !== undefined) {
+        if (layouts.get(message.place) === data) return;
+        layouts.set(message.place, data);
+      } else if (message.type === 'layout') {
+        if (everyone === data && !layouts.size) return;
+        everyone = data;
+        layouts.clear();
+      } else if (message.type === 'theme') {
+        if (theme === data) return;
+        theme = data;
+      } else {
+        if (pictures.get(message.key) === data) return;
+        pictures.delete(message.key);
+        pictures.set(message.key, data);
+      }
+      socket.send(data);
+    },
+    /** The game's layouts, theme and pictures go: its phones draw the standard pad again. */
+    clear() {
+      if (everyone === undefined && theme === undefined && !layouts.size && !pictures.size) return;
+      everyone = theme = undefined;
+      layouts.clear();
+      pictures.clear();
+      send({ type: 'clear' });
+    },
     /** The places this device's own gamepads hold, which the host gives no phone or box gamepad. */
     local(places: readonly number[]) {
       local = [...new Set(places.filter(isPlace))];
@@ -267,16 +324,22 @@ export function openScreen(options: ScreenOptions = {}) {
 
 /** A pad's place on its screen, as the host gave it: slot is the place; resume takes it back within 60 s. */
 type PadPlace = { slot: number; screen: string; resume: string; label: PlaceLabel | null };
+/** What the screen's game asks of its phones: its layout, theme or a picture, as the host sent it, or clear: none of it
+ *  (it went, or the pad joined again, and hears what there is anew). */
+export type PadControlMessage = Record<string, unknown> & { type: 'layout' | 'theme' | 'asset' | 'clear' };
 
 export type PadOptions = {
   /** The place to ask for (one taken, or none, gives the first free one). */
   place?: number | undefined;
   /** The resume token of an earlier pad of this screen, by default (or undefined) the one this tab's last pad of the
-   *  code kept. */
+   *  screen kept. */
   resume?: string | undefined;
+  /** The screen's token, from its link: the pad joins by it, whatever the code. */
+  token?: string | undefined;
   /** Joined, or its place or label changed; again after each reconnection. */
   onPad?(pad: PadPlace): void;
   onRumble?(rumble: Rumble & { slot: number }): void;
+  onControls?(message: PadControlMessage): void;
   /** The pad won't connect again: 4404 no screen has the code, 4409 it is full, 4429 too many wrong codes, 4000 the
    *  screen let it go, 4001 another page took its place over, 1000 the screen ended (or close()). */
   onClosed?(code: number): void;
@@ -284,26 +347,27 @@ export type PadOptions = {
   origin?: string;
 };
 
-/** Opens a pad of the screen with code. send() it the pad's state on every change; it repeats the last at 4 Hz while
- *  the state stays the same, at most 120 a second. */
+/** Opens a pad of the screen with code, or with the token of its link. send() it the pad's state on every change, or
+ *  input() its input state while it draws the game's layout; it repeats the last at 4 Hz while it stays the same, at
+ *  most 120 a second. Once joined, it joins again by the screen's token (its code changes every 10 minutes). */
 export function openPad(code: string, options: PadOptions = {}) {
   let held: PadPlace | undefined;
   let asked = options.place;
-  let resume =
-    options.resume ??
+  let token = options.token ?? '';
+  const kept = record(
     (() => {
-      const kept = record(
-        (() => {
-          try {
-            return JSON.parse(stored(PAD_KEY)) as unknown;
-          } catch {
-            return undefined;
-          }
-        })(),
-      );
-      return kept.code === code && typeof kept.resume === 'string' ? kept.resume : '';
-    })();
-  let last: Uint8Array<ArrayBuffer> | undefined;
+      try {
+        return JSON.parse(stored(PAD_KEY)) as unknown;
+      } catch {
+        return undefined;
+      }
+    })(),
+  );
+  const same = token ? kept.token === token : kept.code === code && code !== '';
+  if (same && !token && typeof kept.token === 'string') token = kept.token;
+  let resume = options.resume ?? (same && typeof kept.resume === 'string' ? kept.resume : '');
+  let last: Uint8Array<ArrayBuffer> | string | undefined;
+  let fresh = true;
   let sentAt = 0,
     window = 0,
     count = 0;
@@ -315,15 +379,15 @@ export function openPad(code: string, options: PadOptions = {}) {
     }
     return ++count <= PER_SECOND;
   };
-  const push = (frame: Uint8Array<ArrayBuffer>) => {
+  const push = (frame: Uint8Array<ArrayBuffer> | string) => {
     if (!counts()) return;
     sentAt = Date.now();
     socket.send(frame);
   };
   let closedWith: number | undefined;
   const query = () =>
-    'role=pad&code=' +
-    encodeURIComponent(code) +
+    'role=pad&' +
+    (token ? 'token=' + encodeURIComponent(token) : 'code=' + encodeURIComponent(code)) +
     (asked === undefined ? '' : '&place=' + asked) +
     (resume ? '&resume=' + encodeURIComponent(resume) : '');
   const socket = connection(options.origin ?? location.origin, query, {
@@ -337,7 +401,11 @@ export function openPad(code: string, options: PadOptions = {}) {
           label: labelOf(message.label),
         };
         [asked, resume] = [held.slot, held.resume];
-        store(PAD_KEY, JSON.stringify({ code, resume }));
+        if (typeof message.token === 'string') token = message.token;
+        store(PAD_KEY, JSON.stringify({ code, token, resume }));
+        // A connection's first word: what the game asked of the pad before comes again after it.
+        if (fresh) options.onControls?.({ type: 'clear' });
+        fresh = false;
         options.onPad?.(held);
         if (first && last) push(last);
       } else if (message.type === 'rumble') {
@@ -348,9 +416,12 @@ export function openPad(code: string, options: PadOptions = {}) {
           weak: Number(message.weak),
         });
       } else if (message.type === 'closed') closedWith = 1000;
+      else if (typeof message.type === 'string' && CONTROLS.has(message.type))
+        options.onControls?.(message as PadControlMessage);
     },
     open() {
       held = undefined;
+      fresh = true;
     },
     final(code) {
       clearInterval(still);
@@ -371,6 +442,11 @@ export function openPad(code: string, options: PadOptions = {}) {
     /** Sends a state (its slot is the host's to write) or an encoded frame. */
     send(state: Parameters<typeof encodePad>[0] | Uint8Array<ArrayBuffer>) {
       last = state instanceof Uint8Array ? state : encodePad(state);
+      push(last);
+    },
+    /** Sends an input state, for the game's layout: the host lets go of it when the pad goes or moves. */
+    input(state: InputState) {
+      last = JSON.stringify({ type: 'input', s: state });
       push(last);
     },
     /** Moves to another place, when it is free. */

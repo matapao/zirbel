@@ -1,6 +1,7 @@
 import { editableGame, gameDocument, NET_PLAYERS, SHARED_PLAYERS } from './game.ts';
 import { ENTRY_LIMIT, STEP_ID_LIMIT, TITLE_LIMIT, TURN_LIMIT, TURN_STEPS, entryWeight } from './activity.ts';
 import { z } from 'zod';
+import { padInput } from './pad-controls.ts';
 
 export const SDK_VERSION = '1.0.0';
 export const PROTOCOL_VERSION = 1;
@@ -223,9 +224,10 @@ export const lobbyFile = z
   .strictObject({ version: z.literal(1), offered: z.array(id).max(256) })
   .refine((file) => new Set(file.offered).size === file.offered.length, 'A release is offered once.');
 
-// The pads socket (packages/core/pads.ts): what a screen and a phone send the host on /pads, each at most 1 KB, and what
-// the box's controller service sends it on the local socket, each at most 4 KB. Pad state itself is binary (sdk/pads.ts).
-// A place is a controller's on its screen, P1 to P8 (0 to 7 here).
+// The pads socket (packages/core/pads.ts): what a screen and a phone send the host on /pads (a screen's at most 132 KB, a
+// phone's 16 KB), and what the box's controller service sends it on the local socket, each at most 4 KB. Pad state itself
+// is binary (sdk/pads.ts), or a phone's input state as JSON while it draws a game's layout; the layouts, themes and
+// pictures a screen sends are pad-controls.ts's. A place is a controller's on its screen, P1 to P8 (0 to 7 here).
 const padPlace = z.number().int().min(0).max(7);
 const padDevice = z.number().int().min(0).max(15);
 export const padsScreenMessage = z.discriminatedUnion('type', [
@@ -263,8 +265,13 @@ export const padsScreenMessage = z.discriminatedUnion('type', [
   }),
   // The places the screen's own device gamepads hold, which the host gives no other controller.
   z.strictObject({ type: z.literal('local'), places: z.array(padPlace).max(8) }),
+  // The game's layouts, theme and pictures go: its game ended, or another came. The phones draw the standard pad.
+  z.strictObject({ type: z.literal('clear') }),
 ]);
-export const padsPadMessage = z.strictObject({ type: z.literal('place'), place: padPlace });
+export const padsPadMessage = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('place'), place: padPlace }),
+  z.strictObject({ type: z.literal('input'), s: padInput }),
+]);
 export const padsServiceMessage = z.discriminatedUnion('type', [
   // uid: who the gamepad is across a reconnect (its Bluetooth address, or the USB port it is in), so it keeps its place.
   z.strictObject({
