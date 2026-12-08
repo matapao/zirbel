@@ -146,8 +146,9 @@ test('Kattene Hopper’s layout on a phone starts the game', { timeout: 120_000 
   await layout.getByText('Bytt katt med pilene').waitFor();
   assert.equal(await layout.locator('[data-key="dpad:left"]').count(), 1);
   assert.match((await layout.locator('.ctl-image').getAttribute('src')) ?? '', /^data:image\//);
-  // Its theme has a gradient and a font, which the host refuses whole: the phone keeps its own colours.
-  assert.match(refused.join('\n'), /theme/);
+  // Its theme is CSS colours only, which the host takes: the phone wears the game's accent.
+  assert.deepEqual(refused, []);
+  assert.equal(await layout.evaluate((root) => root.style.getPropertyValue('--ctl-accent')), '#ff7a1a');
   const release = await touchAt(phone, '[aria-label="Spill!"]', 0.5, 0.5);
   await until(async () => (await play.count()) === 0, 'the game to leave its menu');
   await release();
