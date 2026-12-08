@@ -8,14 +8,14 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <title>Kattene Hopper</title>
-  <script type="module" crossorigin src="./assets/index-DhMVGLGX.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-qGsSpPSy.css">
+  <script type="module" crossorigin src="./assets/index-CKxKbdu-.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CeDS2wBT.css">
 </head>
 <body>
   <div id="app">
     <canvas id="scene" aria-label="Spillbrett"></canvas>
 
-    <!-- Spill-HUD -->
+    <!-- Game HUD -->
     <div id="hud" class="hud" hidden>
       <div class="hud-top">
         <div class="pill" id="fruitPill" aria-label="Frukt">
@@ -61,14 +61,14 @@
       <button id="btnSkip" class="skip" hidden>Hopp over ⏵</button>
     </div>
 
-    <!-- Tittelskjerm -->
+    <!-- Title screen -->
     <section id="title" class="screen title-screen" hidden>
       <div class="title-corner">
         <button class="icon-btn sound-btn" id="btnSoundTitle" aria-label="Lyd av eller på">
           <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 15h7l9-7v24l-9-7H7z" fill="#fff" stroke="#183059" stroke-width="2.5" stroke-linejoin="round"/><g class="waves" fill="none" stroke="#183059" stroke-width="3" stroke-linecap="round"><path d="M28 14c2 3 2 9 0 12"/><path d="M32 10c4 5 4 15 0 20"/></g><g class="cross" stroke="#e2231a" stroke-width="3.5" stroke-linecap="round"><path d="M28 15l8 10M36 15l-8 10"/></g></svg>
         </button>
       </div>
-      <h1 class="logo" id="logo" aria-label="Kattene Hopper"></h1>
+      <h1 class="logo" id="logo"></h1>
       <div class="title-bottom">
         <p class="pick-label">Velg katt</p>
         <div class="cat-picker" id="catPicker" role="radiogroup" aria-label="Velg katt"></div>
@@ -89,7 +89,7 @@
       </div>
     </section>
 
-    <!-- Resultat -->
+    <!-- Results -->
     <section id="results" class="screen results-screen" hidden>
       <div class="card">
         <h2 id="resTitle">Du fanget tyven!</h2>
@@ -105,10 +105,10 @@
       </div>
     </section>
 
-    <!-- Lasting -->
+    <!-- Loading -->
     <section id="loading" class="screen loading-screen">
       <div class="loader">
-        <p class="loader-title">Kattene Hopper</p>
+        <p class="loader-title" id="loadTitle">Kattene Hopper</p>
         <div class="bar"><div class="fill" id="loadFill"></div></div>
         <p class="loader-text" id="loadText">Henter kattene …</p>
       </div>
