@@ -37,6 +37,20 @@ export type CatalogGame = Pick<Looks, 'stage' | 'back' | 'madeBy' | 'credits'> &
  *  a file's bytes are read. */
 export type Place = { base: string; runtime: string; origin: string; read(url: string): Promise<Uint8Array> };
 
+/** A file of the app's, as bytes. */
+async function read(url: string) {
+  const response = await fetch(url, { credentials: 'same-origin' });
+  if (!response.ok) throw new Error('Could not read ' + url + ' (' + response.status + ').');
+  return new Uint8Array(await response.arrayBuffer());
+}
+/** Where a game of the app at root is: its folder, games/<id>/, and the runtime's beside it. */
+export const placeOf = (root: string, game: Pick<CatalogGame, 'id'>): Place => ({
+  base: root + 'games/' + encodeURIComponent(game.id) + '/',
+  runtime: root + 'runtime/',
+  origin: location.origin,
+  read,
+});
+
 const decoder = new TextDecoder();
 const text = (bytes: Uint8Array) => decoder.decode(bytes);
 

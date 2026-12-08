@@ -15,10 +15,11 @@ import { STANDARD_LAYOUT, standardPad } from '../web/standard-pad.ts';
 import { nextFocus } from '../web/tv-focus.ts';
 import { gamepadInput, keyCommand, PadNavigator, padInput, type Command } from '../web/tv-input.ts';
 import { checkedSeats, openControls, seatPairing, type Display, type Pairing, type Seat } from './controls.ts';
-import type { CatalogGame, Place } from './game-load.ts';
+import { placeOf, type CatalogGame } from './game-load.ts';
 import { ownPads } from './own-pads.ts';
 import { panePicker } from './pane-picker.ts';
 import { playScreen } from './panes.ts';
+import { splitAsked, splitSearch } from './split-address.ts';
 import { seatOfSource, splitScreen, type SplitScreen } from './split.ts';
 import { seatReader } from './seat-input.ts';
 import { byId, renderInvite, renderLibrary, renderPairing, renderPlayers, toast } from './view.ts';
@@ -36,12 +37,6 @@ const REMOTE_LAYOUT = {
 const HOME = 16;
 
 const root = new URL('.', location.href).href;
-const runtime = root + 'runtime/';
-async function read(url: string) {
-  const response = await fetch(url, { credentials: 'same-origin' });
-  if (!response.ok) throw new Error('Could not read ' + url + ' (' + response.status + ').');
-  return new Uint8Array(await response.arrayBuffer());
-}
 const say = (text: string) => {
   byId('error').textContent = text;
 };
@@ -64,7 +59,7 @@ let fromLibrary = false;
 /** The tile of the game shown, or being chosen, or of the split screen: it takes focus again as the library comes back. */
 let current = '';
 const inGame = () => !byId('game').hidden;
-const sdk = fetch(runtime + 'game-sdk.js').then((response) => response.text());
+const sdk = fetch(root + 'runtime/game-sdk.js').then((response) => response.text());
 const pads = ownPads(() => display);
 
 const call = (what: (shown: Display) => void) => {
@@ -164,11 +159,9 @@ async function run(game: CatalogGame, count: number) {
   const turn = ++entered;
   call((shown) => shown.layout({ ...STANDARD_LAYOUT, title: game.title.slice(0, 200) }));
   try {
-    const base = root + 'games/' + encodeURIComponent(game.id) + '/';
-    const place: Place = { base, runtime, origin: location.origin, read };
     const started = await playScreen(byId('game-view'), count, {
       game,
-      place,
+      place: placeOf(root, game),
       sdk: await sdk,
       call,
       seats: () => seats,
@@ -198,20 +191,6 @@ async function run(game: CatalogGame, count: number) {
   }
 }
 
-/** The split screen's address: its panes, and each pane's game. */
-const splitAddress = (count: number, picks: readonly (string | undefined)[]) =>
-  location.pathname +
-  '?split=' +
-  count +
-  picks.map((id, at) => (id ? '&p' + (at + 1) + '=' + encodeURIComponent(id) : '')).join('') +
-  location.hash;
-/** The split screen an address asks for: how many panes (none, the picker asks) and each one's game. */
-function splitAsked(search: URLSearchParams) {
-  const count = Number(search.get('split'));
-  if (!Number.isInteger(count) || count < 2 || count > 4) return { picks: [] };
-  return { count, picks: Array.from({ length: count }, (_, at) => search.get('p' + (at + 1)) ?? undefined) };
-}
-
 /** Opens the split screen: a new entry in the history (push), or the one the browser is at. Without a count, it asks
  *  how many panes first. */
 function openSplit(push: boolean, count?: number, picks: readonly (string | undefined)[] = []) {
@@ -234,7 +213,7 @@ function openSplit(push: boolean, count?: number, picks: readonly (string | unde
     pick(count) {
       picker?.remove();
       picker = undefined;
-      history.replaceState(null, '', splitAddress(count, []));
+      history.replaceState(null, '', location.pathname + splitSearch(count, []) + location.hash);
       void enterSplit(count, []);
     },
   });
@@ -259,19 +238,15 @@ async function enterSplit(count: number, picks: readonly (string | undefined)[])
         gamepadOf: (seat) => pads.gamepadOf(seat),
         learn: (layout) => reader?.learn(layout),
         games,
-        place: (game) => ({
-          base: root + 'games/' + encodeURIComponent(game.id) + '/',
-          runtime,
-          origin: location.origin,
-          read,
-        }),
+        place: (game) => placeOf(root, game),
         pairing: (seat) => {
           const shown = display && seatPairing(display, seat);
           return shown ? { link: shown.link, code: shown.code } : undefined;
         },
         remote: REMOTE_LAYOUT,
         changed: (games) => {
-          if (split || turn === entered) history.replaceState(null, '', splitAddress(count, games));
+          if (split || turn === entered)
+            history.replaceState(null, '', location.pathname + splitSearch(count, games) + location.hash);
         },
       },
       picks,
