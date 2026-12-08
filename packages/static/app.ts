@@ -25,6 +25,7 @@ const REMOTE_LAYOUT = {
     { type: 'button', id: 'a', label: 'OK', size: 'l', color: 'accent' },
   ],
 };
+/** The standard gamepad's centre button: on a gamepad of another layout, button 16 is any button, the game's. */
 const HOME = 16;
 
 const root = new URL('.', location.href).href;
@@ -171,7 +172,10 @@ function frame(now: number) {
   }
   const input = reader?.read(seats);
   let home = false;
-  for (const pad of gamepads) home = homePressed('device:' + pad.index, Boolean(pad.buttons[HOME]?.pressed)) || home;
+  for (const pad of gamepads) {
+    const down = pad.mapping === 'standard' && Boolean(pad.buttons[HOME]?.pressed);
+    home = homePressed('device:' + pad.index, down) || home;
+  }
   for (const item of input ?? [])
     home = homePressed('seat:' + item.place, (item.s.home ?? 0) > 0 || item.p?.home !== undefined) || home;
   if (playing) {

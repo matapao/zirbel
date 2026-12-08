@@ -242,7 +242,7 @@ const frames = (page, count = 10) =>
     count,
   );
 
-test("this device's gamepad: A held on after a game that can't start is no second choice", async (t) => {
+test("this device's gamepad: A held on after a game that can't start is no second choice, and only a standard Home leaves", async (t) => {
   const { served, browser } = await start(t);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   // The device's gamepads are the test's: window.__pads, as navigator.getGamepads() gives them.
@@ -287,6 +287,14 @@ test("this device's gamepad: A held on after a game that can't start is no secon
   await page.waitForURL(/\?game=controller-check/);
   await pad('standard');
   await status(page, (value) => value.files === 'read');
+  // A gamepad without the standard layout has no Home: its button 16 is any button, the game's.
+  await pad('', 16);
+  await frames(page);
+  assert.equal(await page.locator('#library-view').isHidden(), true, 'still in the game');
+  await pad('');
+  await frames(page);
+  await pad('standard', 16);
+  await page.locator('#library-view').waitFor();
   assert.deepEqual(errors, []);
 });
 
