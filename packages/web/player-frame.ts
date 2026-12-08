@@ -61,7 +61,8 @@ export function gameFrame({ room, error, info, seat: self, seats, controllers, s
 
   function receiveGameMessage(data: MessageEvent['data']) {
     const { type, value } = data ?? {};
-    if (type === 'zirbel.rumble' || type === 'zirbel.place') controllers()?.fromGame(type, value);
+    if (type === 'zirbel.rumble' || type === 'zirbel.place' || type === 'zirbel.controls')
+      controllers()?.fromGame(type, value);
     if (type === 'zirbel.error' && typeof value === 'string') error.textContent = value.slice(0, 500);
     if (
       type === 'zirbel.state' &&
@@ -121,6 +122,7 @@ export function gameFrame({ room, error, info, seat: self, seats, controllers, s
     close: () => {
       clearTimeout(stateTimer);
       stateTimer = undefined;
+      if (gamePort) controllers()?.detach();
       gamePort?.close();
       gamePort = undefined;
       endBridge?.();

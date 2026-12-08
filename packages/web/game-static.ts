@@ -3,9 +3,10 @@
 // zirbel.controls (game-controls.ts). Each phone at a place is a standard gamepad there too, for navigator.getGamepads
 // and the keys of a keyboard-only game (game-pads.ts, game-keys.ts); a device's own gamepad at a place is the browser's
 // own, as the hosts' player page places it. Escape that the game leaves alone (not defaultPrevented) goes back to the
-// library (zirbel.leave). Outside the static player none of these messages comes, and zirbel.controls has no places.
+// library (zirbel.leave). On a host's player page the places come from its pads instead (places), and its phones that
+// draw the game's layout send their input as zirbel.input too.
 import { filesConfig, serveFiles, type FileAnswer } from './frame-files.ts';
-import { checkedInput, checkedPlaces, gameControls } from './game-controls.ts';
+import { checkedInput, checkedPlaces, gameControls, type ControlPlace } from './game-controls.ts';
 import type { screenPads } from './game-pads.ts';
 import { samePad, type Pad } from './pad-state.ts';
 import { standardPad } from './standard-pad.ts';
@@ -58,8 +59,18 @@ export function staticFrame(send: (type: string, value: unknown) => void, pads: 
     else waiting.reject(new TypeError(typeof error === 'string' ? error.slice(0, 200) : 'The file could not be read.'));
   }
 
+  /** Forgets the pads shown at places no longer in a list. */
+  const prune = (list: readonly { place: number }[]) => {
+    for (const place of shown.keys()) if (!list.some((item) => item.place === place)) shown.delete(place);
+  };
+
   return {
     api: controls.api,
+    /** On a host's player page: the places of the screen's phones and box gamepads and the device's own. */
+    places(list: ControlPlace[]) {
+      prune(list);
+      controls.places(list);
+    },
     /** A message from the page: whether it was one of these. */
     receive(type: unknown, value: unknown) {
       if (type === 'zirbel.file') {
@@ -70,7 +81,7 @@ export function staticFrame(send: (type: string, value: unknown) => void, pads: 
         const list = checkedPlaces(value);
         if (!list) return true;
         const phones = list.filter((item) => item.kind === 'phone' && item.connected);
-        for (const place of shown.keys()) if (!phones.some((item) => item.place === place)) shown.delete(place);
+        prune(phones);
         pads.list(phones.map(({ place, name }) => ({ slot: place, kind: 'phone' as const, name, connected: true })));
         pads.local(
           list.flatMap(({ place, kind, index, id }) =>
@@ -83,6 +94,7 @@ export function staticFrame(send: (type: string, value: unknown) => void, pads: 
       if (type === 'zirbel.input') {
         const list = checkedInput(value);
         if (!list) return true;
+        prune(list);
         controls.input(list);
         for (const { place, s, p } of list) {
           const pad = standardPad(s, p);

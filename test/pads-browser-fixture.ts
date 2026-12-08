@@ -25,24 +25,21 @@ const game = `<!doctype html><pre id="log"></pre><p id="pads"></p><script>
 export const encoded = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([path, text]) => [path, Buffer.from(text).toString('base64')]));
 
-export async function startHost(t: TestContext, more: string[] = [], command = node) {
+const padsGame = encoded({
+  'index.html': game,
+  'zirbel.json': JSON.stringify({
+    players: { max: 2 },
+    controls: {
+      players: [{ keys: { a: 'KeyF' }, name: 'Red car', color: '#d03030' }, { keys: { a: 'Space', up: 'ArrowUp' } }],
+    },
+  }),
+});
+
+/** A host playing a game: by default the one above, else the files given (base64 by path). */
+export async function startHost(t: TestContext, more: string[] = [], command = node, files = padsGame) {
   const root = tempDir(t, 'zirbel-pads-browser-');
   const projects = new Projects(join(root, 'source'));
-  const project = importGameFolder(projects, {
-    title: 'Pads',
-    files: encoded({
-      'index.html': game,
-      'zirbel.json': JSON.stringify({
-        players: { max: 2 },
-        controls: {
-          players: [
-            { keys: { a: 'KeyF' }, name: 'Red car', color: '#d03030' },
-            { keys: { a: 'Space', up: 'ArrowUp' } },
-          ],
-        },
-      }),
-    }),
-  });
+  const project = importGameFolder(projects, { title: 'Pads', files });
   const release = new Releases(projects, 'dist/web').package(project.id, 'main', rights, false);
   const file = join(root, 'release.json');
   writeFileSync(file, JSON.stringify(release));

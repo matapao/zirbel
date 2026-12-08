@@ -1,17 +1,19 @@
-// zirbel.controls in a game's frame on the static player: the controllers of the host's controls (phones running its
-// controller page, and this device's own gamepads) at their places, read as their controls' values, and the layout,
-// pictures, theme and rumble the game asks of them. A place is a seat: place 0 is P1, the gamepad at index 0 (as
+// zirbel.controls in a game's frame: the controllers at their places, read as their controls' values, and the layout,
+// pictures, theme and rumble the game asks of them. On the static player they are the controllers of the host's
+// controls (phones running its controller page, and this device's own gamepads); on a host's player page the screen's
+// phones, the box's gamepads and the device's own. A place is a seat: place 0 is P1, the gamepad at index 0 (as
 // zirbel.place and controls.players count them). The page around the frame sends each place's input state as it changes
 // (zirbel.input, with the controls pressed since its last one, so a tap shorter than a frame still counts) and the
-// places (zirbel.seats); what the game asks goes back as zirbel.controls, which the page checks again. Reading follows
-// the host's display API: update() once a frame, then pressed, active, value, axis, pressValue; consume(id) ignores a
-// control until every controller lets go of it. A device's own gamepad at a place reports the standard layout's ids
+// places (zirbel.seats, or from the host's player its pads); what the game asks goes back as zirbel.controls, which the
+// page checks again. Reading follows the host's display API: update() once a frame, then pressed, active, value, axis,
+// pressValue; consume(id) ignores a control until every controller lets go of it. A place with no input state (a
+// device's own gamepad, a box's, or a phone that sends pad frames) reports the standard layout's ids from its gamepad
 // (standard-pad.ts). Zod-free and within the frame's oldest browsers.
 import { boundedJson, jsonCopy } from '../sdk/bounded.ts';
 import { MAX_PLACES } from '../sdk/controls.ts';
 import { stateOfPad, type InputState } from './standard-pad.ts';
 
-export type ControlPlace = { place: number; name: string; kind: 'phone' | 'local'; connected: boolean };
+export type ControlPlace = { place: number; name: string; kind: 'phone' | 'box' | 'local'; connected: boolean };
 /** One place's input as the page sends it: its state, and the controls pressed since its last message. */
 export type PlaceInput = { place: number; s: InputState; p?: InputState };
 
@@ -102,12 +104,13 @@ export function gameControls(
   let changes = 0;
   const consumed = new Set<string>();
 
-  /** Each place's state now: the page's for phones, this device's own gamepads read as they are. */
+  /** Each place's state now: the page's for phones that send one, the others' gamepads read as they are. */
   function current() {
     const states = new Map(sent);
     const pads = ownPads();
     for (const { place, kind } of places) {
-      const pad = kind === 'local' ? pads[place] : undefined;
+      if (kind !== 'local' && sent.has(place)) continue;
+      const pad = pads[place];
       if (pad) states.set(place, stateOfPad(pad));
     }
     return states;

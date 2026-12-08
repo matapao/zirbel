@@ -7,7 +7,7 @@ import { checkedControls, checkedLabel, MAX_PLACES, type Controls, type PlaceLab
 import { pressKeys } from './game-keys.ts';
 import { screenPads } from './game-pads.ts';
 import { staticFrame } from './game-static.ts';
-import { checkedFrame, checkedLocal, checkedPads } from './pad-state.ts';
+import { checkedFrame, checkedLocal, checkedPads, type PadEntry } from './pad-state.ts';
 
 type RoomState = { self: SeatInfo; seats: SeatInfo[]; states: Record<string, unknown> };
 const objects = new Map<string, RegisteredObject>();
@@ -38,6 +38,18 @@ const place = (index: number, label: PlaceLabel) => {
 // files and its controllers' controls (game-static.ts).
 const pads = screenPads((effect) => notify('zirbel.rumble', effect), !channel);
 const staticPage = staticFrame(notify, pads);
+// On a host's player page, zirbel.controls' places are its pads' and the device's own gamepads'.
+let hostPads: PadEntry[] = [],
+  ownPads: { place: number; id: string }[] = [];
+const hostPlaces = () =>
+  staticPage.places(
+    [
+      ...hostPads.map(({ slot, kind, name, connected }) => ({ place: slot, name, kind, connected })),
+      ...ownPads
+        .filter(({ place }) => !hostPads.some((pad) => pad.slot === place))
+        .map(({ place, id }) => ({ place, name: id.slice(0, 64), kind: 'local' as const, connected: true })),
+    ].sort((a, b) => a.place - b.place),
+  );
 const sdk = {
   assets: Object.freeze(JSON.parse(gameData.textContent) as Record<string, string>),
   register(id: string, properties: Record<string, unknown> = {}) {
@@ -84,7 +96,11 @@ if (channel) {
     if (staticPage.receive(type, value)) return;
     if (type === 'zirbel.pads') {
       const list = checkedPads(value);
-      if (list) pads.list(list);
+      if (list) {
+        pads.list(list);
+        hostPads = list;
+        hostPlaces();
+      }
       return;
     }
     if (type === 'zirbel.pad') {
@@ -94,7 +110,11 @@ if (channel) {
     }
     if (type === 'zirbel.local') {
       const placed = checkedLocal(value);
-      if (placed) pads.local(placed);
+      if (placed) {
+        pads.local(placed);
+        ownPads = placed;
+        hostPlaces();
+      }
       return;
     }
     if (type !== 'zirbel.room') return;
