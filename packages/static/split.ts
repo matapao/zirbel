@@ -21,6 +21,7 @@ import type { Seat } from './controls.ts';
 import type { CatalogGame, Place } from './game-load.ts';
 import { paneGrid, placeCells } from './pane-grid.ts';
 import { hasSpaces } from './multiplayer.ts';
+import { OWN } from './own-pads.ts';
 import { paneLibrary } from './pane-library.ts';
 import type { PanePick } from './split-address.ts';
 import { seatContext } from './panes.ts';
@@ -419,6 +420,6 @@ export type SplitScreen = ReturnType<typeof splitScreen>;
 export function seatOfSource(source: string, seats: readonly Seat[]) {
   const [kind, value] = source.split(':');
   if (kind === 'seat') return Number(value) + 1;
-  if (kind === 'device') return seats.find((seat) => seat.kind === 'local' && seat.local === 'pad-' + value)?.seat;
+  if (kind === 'device') return seats.find((seat) => seat.kind === 'local' && seat.local === OWN + value)?.seat;
   return undefined;
 }

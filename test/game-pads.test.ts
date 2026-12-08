@@ -58,7 +58,7 @@ test("every controller is a gamepad at its place: the screen's once each has sen
   const phone = navigator.getGamepads()[1] as unknown as PadLike;
   assert.deepEqual(
     [phone.id, phone.index, phone.mapping, phone.connected, phone.axes, phone.buttons.length],
-    ['Zirbel phone 2 (STANDARD GAMEPAD)', 1, 'standard', true, [0.5, -1, 0, 0], 17],
+    ['Zirbel P2 (STANDARD GAMEPAD)', 1, 'standard', true, [0.5, -1, 0, 0], 17],
   );
   assert.deepEqual(phone.buttons[0], { pressed: true, touched: true, value: 1 });
   assert.deepEqual(phone.buttons[1], { pressed: false, touched: false, value: 0 });
@@ -68,7 +68,7 @@ test("every controller is a gamepad at its place: the screen's once each has sen
   );
   assert.deepEqual(
     events.map(({ type, gamepad }) => [type, gamepad.index, gamepad.id]),
-    [['gamepadconnected', 1, 'Zirbel phone 2 (STANDARD GAMEPAD)']],
+    [['gamepadconnected', 1, 'Zirbel P2 (STANDARD GAMEPAD)']],
   );
   // The same state reads as the same snapshot until the next frame; a new frame is a new snapshot, with its time.
   assert.equal(navigator.getGamepads()[1], phone);
@@ -92,7 +92,7 @@ test("every controller is a gamepad at its place: the screen's once each has sen
   assert.deepEqual(
     [stick.id, stick.mapping, stick.buttons.map(({ pressed, value }) => [pressed, value]), stick.axes],
     [
-      'Zirbel phone 6 (Phone 6)',
+      'Zirbel P6 (gamepad)',
       '',
       [
         [false, 0],
@@ -138,7 +138,7 @@ test("every controller is a gamepad at its place: the screen's once each has sen
   );
   assert.deepEqual(
     navigator.getGamepads().map((pad) => pad?.id ?? null),
-    [null, 'Zirbel phone 2 (STANDARD GAMEPAD)', 'Own pad', null, null, 'Zirbel phone 6 (STANDARD GAMEPAD)'],
+    [null, 'Zirbel P2 (STANDARD GAMEPAD)', 'Own pad', null, null, 'Zirbel P6 (STANDARD GAMEPAD)'],
   );
 
   // Rumble goes back to its host, bounded, and resolves when it's done, or when another takes its place.

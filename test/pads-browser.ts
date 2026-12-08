@@ -136,7 +136,7 @@ test(
     );
     screen.socket.send(Buffer.from(encodePad({ slot: 1, ...standard([0]) })));
     await until(
-      async () => (await logged(frame)).includes('connected 1 Zirbel phone 2 (STANDARD GAMEPAD)'),
+      async () => (await logged(frame)).includes('connected 1 Zirbel P2 (STANDARD GAMEPAD)'),
       'the phone as a gamepad',
     );
     await until(async () => (await logged(frame)).includes('keydown Space " " 32'), "P2's key");
@@ -171,7 +171,7 @@ test(
         }),
       );
     phones({ slot: 0, place: 0 }, { slot: 1, place: 1 });
-    await page.locator('#toast.shown').filter({ hasText: 'Phone connected' }).waitFor();
+    await page.locator('#toast.shown').filter({ hasText: 'P1 connected' }).waitFor();
     await page.locator('#game .phone-card[data-state="hidden"]').waitFor();
     phones({ slot: 1, place: 1 });
     await page.locator('#game .phone-card[data-state="shown"]').waitFor();
@@ -183,6 +183,7 @@ test(
     await panel.getByRole('heading', { name: 'Controllers' }).waitFor();
 
     // The device's own gamepad takes the first free place when first pressed, P1, and presses P1's keys.
+    await page.locator('#toast.shown').waitFor({ state: 'hidden' });
     await frame.evaluate(pressOwn, { down: true, announce: false });
     await page.evaluate(pressOwn, { down: true, announce: true });
     await until(async () => (await logged(frame)).includes('connected 0 Test pad'), "the device's gamepad at P1");
@@ -191,7 +192,7 @@ test(
       screen.sent.findLast((message) => (message as { type?: string }).type === 'local'),
       { type: 'local', places: [0] },
     );
-    await page.locator('#toast.shown').filter({ hasText: 'Gamepad connected' }).waitFor();
+    await page.locator('#toast.shown').filter({ hasText: 'P1 connected' }).waitFor();
 
     // The panel: the code (the card holds the one QR code), and P1 and the places held, each with its controller and
     // what it drives.
@@ -199,9 +200,9 @@ test(
     assert.equal(await panel.locator('img').count(), 0);
     const rows = await panel.locator('.places li').allTextContents();
     assert.equal(rows.length, 2);
-    // Each place says what kind of controller holds it, never which: no gamepad's id, no phone's name.
-    assert.match(rows[0]!, /^P1Gamepad on this device · Red carSwap with…/);
-    assert.match(rows[1]!, /^P2PhoneSwap with…/);
+    // Each place says only that a controller holds it: never what it is, which one, or how it came.
+    assert.match(rows[0]!, /^P1Connected · Red carSwap with…/);
+    assert.match(rows[1]!, /^P2ConnectedSwap with…/);
     const accessibility = await new AxeBuilder({ page }).exclude('iframe').analyze();
     assert.deepEqual(
       accessibility.violations
