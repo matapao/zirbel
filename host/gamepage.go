@@ -70,10 +70,11 @@ func gamePage(release *Release, runtime, ancestors, base string) (policy, html s
 	}
 	// encoding/json sorts the keys, which puts them in game-page.ts's order: "three", then "three/addons/".
 	imports := map[string]string{"three": runtime + "three.module.js", threeAddons: addons}
-	// The keys its zirbel.json gives gamepad inputs, which game-sdk presses for a game that reads only the keyboard, and
-	// its places' names and colours.
+	// The keys its zirbel.json gives gamepad inputs, which game-sdk presses for a game that reads only the keyboard, its
+	// places' names and colours, and the layout game-sdk sends the phones as the game starts.
 	keys := ""
-	if controls := release.Game.Controls; controls != nil && (len(controls.Keys) > 0 || len(controls.Players) > 0) {
+	if controls := release.Game.Controls; controls != nil &&
+		(len(controls.Keys) > 0 || len(controls.Players) > 0 || controls.Layout != nil) {
 		keys = `<script type="application/json" id="zirbel-controls">` + scriptJSON(controls) + `</script>`
 	}
 	bootstrap := `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +

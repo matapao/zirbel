@@ -41,7 +41,7 @@ const control = z.strictObject({
 });
 const controls = z.array(control).max(16);
 /** What a phone draws: controls in four zones, a title, a text and a picture. */
-const padLayout = z.strictObject({
+export const padLayout = z.strictObject({
   top: controls.optional(),
   left: controls.optional(),
   center: controls.optional(),

@@ -2,7 +2,7 @@
 // stored by its content hash and listed in the document's files.
 import { z } from 'zod';
 import { PORTABLE_FILE_LIMIT } from '../sdk/contracts.ts';
-import { checkedControls } from '../sdk/controls.ts';
+import { checkedControls, type Controls } from '../sdk/controls.ts';
 import {
   adapterPath,
   gameDocument,
@@ -11,6 +11,7 @@ import {
   NET_PLAYERS,
   type GameDocument,
 } from '../sdk/game.ts';
+import { LAYOUT_BYTES, padLayout } from '../sdk/pad-controls.ts';
 import { ZirbelError } from './errors.ts';
 import type { Projects } from './projects.ts';
 import type { Ident } from './git.ts';
@@ -35,12 +36,24 @@ const hidden = (path: string) => path.split('/').some((segment) => segment.start
 // 16 players. A file that says otherwise, can't be read or is over 64 KB leaves a game for one. Such a
 // game's multiplayer.adapter names its adapter, one of the folder's .js or .mjs files (has): anything
 // else leaves it without one. Any game's controls (sdk/controls.ts) give gamepad inputs keyboard codes: controls.keys an
-// object of known inputs and their codes, at least one, and controls.players 1 to 8 places' keys, names and colours,
-// each where it is right and else left out.
+// object of known inputs and their codes, at least one, controls.players 1 to 8 places' keys, names and colours, and
+// controls.layout what its phones show while it hasn't sent a layout of its own, one a screen's game could send (as the
+// pads socket checks it, sdk/pad-controls.ts, in that schema's order), each where it is right and else left out.
 const MANIFEST_BASE64 = Math.ceil(65_536 / 3) * 4;
 /** What a game's index.html and files may hold in all, as an imported folder may: what 48 MB of base64 carries. */
 export const GAME_BYTES = Math.floor((PORTABLE_FILE_LIMIT * 3) / 4);
 type Described = { players?: { max?: unknown }; multiplayer?: { adapter?: unknown }; controls?: unknown } | null;
+
+/** The controls as the game document holds them: the layout only where a screen's game could send it. */
+function documentControls({ layout, ...rest }: Controls): Pick<GameDocument, 'controls'> {
+  const parsed = layout === undefined ? undefined : padLayout.safeParse(layout);
+  const kept =
+    parsed?.success && Buffer.byteLength(JSON.stringify(parsed.data)) <= LAYOUT_BYTES
+      ? { ...rest, layout: parsed.data }
+      : rest;
+  return Object.keys(kept).length ? { controls: kept } : {};
+}
+
 export function describedGame(
   manifest: string | undefined,
   has: (path: string) => boolean,
@@ -53,7 +66,7 @@ export function describedGame(
     return { maxPlayers: 1 };
   }
   const checked = checkedControls(described?.controls);
-  const controls = checked ? { controls: checked } : {};
+  const controls = checked ? documentControls(checked) : {};
   const max = described?.players?.max,
     adapter = described?.multiplayer?.adapter;
   if (typeof max !== 'number' || !Number.isInteger(max) || max <= 1) return { maxPlayers: 1, ...controls };

@@ -104,6 +104,65 @@ func TestAGameNamesItsKeysInZirbelJSON(t *testing.T) {
 	}
 }
 
+// As test/game-pads.test.ts checks it for the Node host: a game's zirbel.json
+// may give its phones a layout (controls.layout), kept only where a screen's
+// game could send it (contracts/pads-controls.schema.json, 256 values, 8 KB),
+// in the schema's order as Zod writes it; its page carries it.
+func TestAGameGivesItsPhonesALayout(t *testing.T) {
+	controls := func(layout string, keys ...string) *Controls {
+		t.Helper()
+		manifest := `{"controls":{"layout":` + layout + strings.Join(keys, "") + `}}`
+		return describedControls(base64.StdEncoding.EncodeToString([]byte(manifest)), true)
+	}
+	written := func(controls *Controls) string {
+		data, _ := jsJSON(controls)
+		return string(data)
+	}
+	given := `{"title":"GO","right":[{"label":"GAS","axis":"y","id":"rt","type":"slider","size":"m","color":"#ff5a1f"}],` +
+		`"left":[{"type":"stick","id":"ls","label":"STEER"}],"top":[]}`
+	if got := written(controls(given)); got != `{"layout":{"top":[],"left":[{"type":"stick","id":"ls","label":"STEER"}],`+
+		`"right":[{"type":"slider","id":"rt","label":"GAS","size":"m","color":"#ff5a1f","axis":"y"}],"title":"GO"}}` {
+		t.Errorf("a layout: %s", got)
+	}
+	if got := written(controls(`{"title":"GO"}`, `,"keys":{"a":"Space"}`)); got != `{"keys":{"a":"Space"},"layout":{"title":"GO"}}` {
+		t.Errorf("a layout beside keys: %s", got)
+	}
+	if got := written(controls(`{"left":[{"type":"wheel","id":"ls"}]}`, `,"keys":{"a":"Space"}`)); got != `{"keys":{"a":"Space"}}` {
+		t.Errorf("a wrong layout beside keys: %s", got)
+	}
+	control := func(n int, label string) string {
+		list := make([]string, n)
+		for i := range list {
+			list[i] = `{"type":"button","id":"b` + string(rune('a'+i%26)) + `","label":"` + label + `"}`
+		}
+		return "[" + strings.Join(list, ",") + "]"
+	}
+	ten := control(10, strings.Repeat("W", 190))
+	if got := controls(`{"top":` + control(10, strings.Repeat("W", 130)) + `,"left":` + control(10, strings.Repeat("W", 130)) +
+		`,"center":` + control(10, strings.Repeat("W", 130)) + `,"right":` + control(10, strings.Repeat("W", 130)) + `}`); got == nil {
+		t.Error("40 controls in 8 KB")
+	}
+	for _, wrong := range []string{
+		`{"left":[{"type":"wheel","id":"ls"}]}`, `{"lefty":[]}`, `{"left":[{"type":"button","id":"a","onPress":"go"}]}`,
+		`{"left":[{"type":"button","id":""}]}`, `{"left":[{"type":"button","id":"` + strings.Repeat("a", 39) + `"}]}`,
+		`{"left":` + control(17, "A") + `}`, `{"title":"` + strings.Repeat("T", 201) + `"}`, `{"titleColor":"url(x)"}`,
+		`{"image":"https://example.com/a.png"}`, `{"left":[{"type":"button","id":"a","size":"xl"}]}`, `[]`, `"GO"`, `null`,
+		// Past 8 KB, and past 256 values.
+		`{"top":` + ten + `,"left":` + ten + `,"center":` + ten + `,"right":` + ten + `}`,
+		`{"top":` + control(16, "A") + `,"left":` + control(16, "A") + `,"center":` + control(16, "A") + `,"right":` + control(16, "A") + `}`,
+	} {
+		if got := controls(wrong); got != nil {
+			t.Errorf("%.80s: %s", wrong, written(got))
+		}
+	}
+
+	release := &Release{Game: &Game{Controls: controls(`{"title":"GO"}`)}}
+	if _, page := gamePage(release, "http://h:8/runtime/r/", "'self'", "http://h:8/game/r/key/"); !strings.Contains(page,
+		`<script type="application/json" id="zirbel-controls">{"layout":{"title":"GO"}}</script>`) {
+		t.Errorf("the page has no layout:\n%s", page)
+	}
+}
+
 // A game's controls as checkedControls in packages/sdk/controls.ts reads
 // zirbel.json's: known inputs with key codes, 1 to 8 players whose keys, name
 // (1 to 24 UTF-16 code units) and colour are right where given, each part kept
@@ -132,7 +191,7 @@ func FuzzDescribedControls(f *testing.F) {
 			}
 			return
 		}
-		if !present || len(encoded) > manifestBase64 || got.Keys == nil && got.Players == nil {
+		if !present || len(encoded) > manifestBase64 || got.Keys == nil && got.Players == nil && got.Layout == nil {
 			t.Fatalf("%s: controls %+v", manifest, *got)
 		}
 		keys := func(keys map[string]string) bool {
@@ -212,7 +271,9 @@ func nodeControls(manifest []byte) *Controls {
 			checked.Players = append(checked.Players, ControlPlayer{Keys: checkedKeys(keys), Name: text, Color: colour})
 		}
 	}
-	if checked.Keys == nil && checked.Players == nil {
+	// A layout's checks are the contract's, which Zod's schema wrote (TestAGameGivesItsPhonesALayout).
+	checked.Layout = checkedLayout(controls["layout"])
+	if checked.Keys == nil && checked.Players == nil && checked.Layout == nil {
 		return nil
 	}
 	return &checked
