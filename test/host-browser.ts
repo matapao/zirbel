@@ -209,7 +209,8 @@ for (const host of hosts) {
     assert.equal(await card.locator('.cart-stage').getAttribute('data-name'), 'Alpha');
     await page.getByRole('button', { name: 'About Pictured' }).click();
     const back = page.getByRole('group', { name: 'About Pictured' });
-    assert.match(await back.innerText(), /Hop from cloud to cloud\.[\s\S]*Made by Ada/);
+    assert.match(await back.innerText(), /Hop from cloud to cloud\./);
+    assert.doesNotMatch(await back.innerText(), /Made by|Ada/);
     assert.deepEqual(await accessibility(page), []);
 
     await card.click();

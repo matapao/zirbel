@@ -369,12 +369,8 @@
   color: var(--z-mute);
   font-size: 0.85em;
 }
-.cart-lines,
-.cart-made {
+.cart-lines {
   margin: 0 0 0.6rem;
-}
-.cart-made {
-  color: var(--z-mute);
 }
 .cart-credits-title {
   margin: 0 0 0.2rem;
@@ -393,7 +389,6 @@
 .cart-credits li + li {
   margin-top: 0.2rem;
 }
-.cart-made a,
 .cart-credits a {
   color: var(--z-ink);
 }
