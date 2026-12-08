@@ -20,7 +20,7 @@ import { keyCommand, type Command } from '../web/tv-input.ts';
 import type { Seat } from './controls.ts';
 import type { CatalogGame, Place } from './game-load.ts';
 import { paneGrid, placeCells } from './pane-grid.ts';
-import { hasSpaces } from './multiplayer.ts';
+import { hasSpaces, together } from './multiplayer.ts';
 import { OWN } from './own-pads.ts';
 import { paneLibrary } from './pane-library.ts';
 import type { PanePick } from './split-address.ts';
@@ -42,8 +42,6 @@ export type SplitContext = Pick<Context, 'sdk' | 'call' | 'seats' | 'gamepadOf' 
 /** A session of a game for several, which the panes that play it in may share: its link, once the first pane has it,
  *  and whether that pane has it yet (settled; a session without a link plays alone). */
 type Session = { link: Promise<string | undefined>; known?: string | undefined; settled?: boolean };
-/** Whether a game is played by several in one session, which another pane may join. */
-const together = (game: CatalogGame) => Boolean(game.net || game.shared) && game.maxPlayers > 1;
 /** Each pane's session as this tab keeps it, for the page loaded again: its game, and its space's link. */
 const KEPT = 'zirbel.split.p';
 function kept(seat: number, id: string) {

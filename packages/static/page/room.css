@@ -1,0 +1,231 @@
+/* A game's room (game-room.ts, room-view.ts), drawn as the picker is: beside the question of how many play on this
+   screen, the door for other screens (its QR code on white, the link, Copy link and Share) and the places P1 to P8 as
+   the screens fill them, each in its colour; under them what the room waits for, and Start. Until the room is in, and
+   where there is none, the question alone. Over a game, the door shows beside the phone corner's card. */
+.picker-frame.with-side {
+  width: min(80rem, 100%);
+}
+.picker-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 1.4rem 2.4rem;
+  align-items: start;
+  width: 100%;
+}
+.picker-here {
+  display: grid;
+  gap: 1.2rem;
+  justify-items: center;
+}
+.picker-here:empty {
+  display: none;
+}
+.picker-body .picker-preview {
+  width: min(26rem, 100%);
+}
+.picker.joining .room-panel,
+.picker.joining .room-foot,
+.picker.alone .room-panel,
+.picker.alone .room-foot {
+  display: none;
+}
+.picker.joining .picker-body,
+.picker.alone .picker-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.picker-choice.chosen {
+  border-color: var(--z-acc, #efbc68);
+  color: var(--z-ink, #f2efe7);
+}
+.picker-choice.chosen .picker-count {
+  color: var(--z-acc, #efbc68);
+}
+.picker-choice:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.room-panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.room-places {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.room-place {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8em;
+  padding: 0.3em 0.7em;
+  border: 1px solid var(--z-line2, #f2efe730);
+  border-left-width: 3px;
+  color: var(--z-mute, #bab3cf);
+  font-size: 0.95rem;
+  opacity: 0.5;
+}
+.room-place b {
+  min-width: 1.8em;
+}
+.room-place.filled {
+  border-left-color: var(--seat);
+  opacity: 1;
+}
+.room-place.filled b {
+  color: var(--seat);
+}
+.room-place.ours span {
+  color: var(--z-ink, #f2efe7);
+}
+.room-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  width: 100%;
+  min-height: 3.2rem;
+}
+.room-said {
+  margin: 0;
+  color: var(--z-ink, #f2efe7);
+  font-size: 1.05rem;
+}
+.room-start {
+  flex: none;
+  padding: 0.7rem 2.4rem;
+  border: 1px solid var(--z-acc, #efbc68);
+  background: var(--z-acc, #efbc68);
+  color: var(--z-acc-ink, #1b1733);
+  font: 700 1.2rem var(--z-mono, monospace);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.room-start:focus,
+.room-start:hover {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--z-deep, #110e22),
+    0 0 0 4px var(--z-acc, #efbc68);
+}
+
+/* The door for another screen: its QR code, big enough to scan across a room, beside its words in the room, over them
+   in a game. */
+.screen-door {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  min-width: 0;
+  padding: 0.8em;
+  border: 1px solid var(--z-line2, #f2efe730);
+  border-radius: 16px;
+  background: rgba(17, 14, 34, 0.86);
+  color: var(--z-mute, #bab3cf);
+  font:
+    400 1rem / 1.35 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+.screen-door[hidden],
+.screen-door [hidden] {
+  display: none !important;
+}
+.screen-door-qr {
+  display: block;
+  flex: none;
+  width: min(24vh, 210px);
+  height: min(24vh, 210px);
+  padding: min(1.2vh, 11px);
+  border-radius: 10px;
+  background: #fff;
+}
+.screen-door-qr .qr {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.screen-door-text {
+  display: grid;
+  gap: 0.5em;
+  min-width: 0;
+}
+.screen-door-title {
+  color: var(--z-ink, #f2efe7);
+  font-size: 1.15em;
+}
+.screen-door-link {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.35em 0.55em;
+  border: 1px solid var(--z-line2, #f2efe730);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--z-mute, #bab3cf);
+  font: 0.78em var(--z-mono, monospace);
+  text-overflow: ellipsis;
+}
+.screen-door-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+.screen-door-button {
+  padding: 0.4em 1em;
+  border: 1px solid var(--z-line2, #f2efe730);
+  border-radius: 8px;
+  background: none;
+  color: var(--z-ink, #f2efe7);
+  font: inherit;
+  cursor: pointer;
+}
+.screen-door-button:focus,
+.screen-door-button:hover {
+  outline: none;
+  border-color: var(--z-acc, #efbc68);
+  color: var(--z-acc, #efbc68);
+}
+.screen-door-said {
+  color: var(--z-acc, #efbc68);
+  font-size: 0.85em;
+}
+.screen-door-said:empty {
+  display: none;
+}
+.screen-door.corner-door {
+  position: fixed;
+  z-index: 5;
+  left: var(--phone-corner);
+  bottom: calc(var(--phone-corner) + var(--phone-button) + 0.6rem);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55em;
+  width: calc(min(26vh, 240px) + 1.1em);
+  padding: 0.55em 0.55em 0.75em;
+  font-size: clamp(12px, 1.55vh, 16px);
+  cursor: pointer;
+}
+.screen-door.corner-door.beside {
+  left: calc(var(--phone-corner) + min(26vh, 240px) + 1.1em + 0.8rem);
+}
+.screen-door.corner-door .screen-door-qr {
+  width: min(26vh, 240px);
+  height: min(26vh, 240px);
+  padding: min(1.6vh, 14px);
+}
+.screen-door.corner-door .screen-door-text {
+  padding: 0 0.3em;
+}
+@media (max-width: 900px) {
+  .picker-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

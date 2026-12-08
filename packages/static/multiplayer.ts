@@ -10,15 +10,22 @@
 // a member of its own, P1's pane's space joined again by its link by every other pane, one at a time (asAnother); on
 // the library's split screen, a pane joins another pane's space so as it chose to (split.ts).
 import type { CatalogGame } from './game-load.ts';
-import { playLink } from './space-link.ts';
+import { linkKeys, playLink } from './space-link.ts';
 
 type Member = { id: string; n: number; name: string; role: 'participant' | 'observer'; connected: boolean };
 type Space = {
-  readonly member: { id: string; name: string; role: 'participant' | 'observer' };
+  /** The space's id: 12 hex digits. */
+  readonly id: string;
+  readonly member: { id: string; n: number; name: string; role: 'participant' | 'observer' };
   readonly members: readonly Member[];
   readonly state: unknown;
+  /** A space in the page, with nobody else. */
+  readonly local: boolean;
   on(event: 'state' | 'members' | 'closed', listener: () => void): () => void;
+  on(event: 'message', listener: (from: number | 'rules', channel: number, data: unknown) => void): () => void;
   act(action: unknown): void;
+  /** To the others, past the rules: to every other member, or one by its number. */
+  send(to: 'all' | number, channel: number, data: unknown): void;
   leave(): Promise<void>;
 };
 type Spaces = {
@@ -44,6 +51,9 @@ const spacesSdk = () =>
     (module) => module.spaces as Spaces,
     () => undefined,
   ));
+
+/** Whether a game is played by several in one session, which other panes and screens may join. */
+export const together = (game: CatalogGame) => Boolean(game.net || game.shared) && game.maxPlayers > 1;
 
 /** Whether the host has Spaces: where it has none, a game for several plays alone, in a space in the page. */
 export const hasSpaces = () => spacesSdk().then(Boolean);
@@ -88,37 +98,43 @@ function asAnother<T>(link: string, join: () => Promise<T>) {
   return done;
 }
 
-/** The session of a game for several screens: invite is the link for other screens (none for one joined by a link), and
- *  link the space's own, which another pane of this screen joins by (pane: its promise, from P1's pane); again, the
- *  space this page had before it was loaded again, whose member it resumes where it still can, rather than open
- *  another (the host lets a guest open only a few); room hears a game sharing state's room as it changes. */
-export async function gameSession(
+/** A member of the session of a game for several screens: its space; link, the space's own, by which another pane of
+ *  this screen joins it (pane: its promise, from the first pane's); invite, the link for other screens (none in a space
+ *  in the page). again: the space this tab was in before the page loaded again, which it joins again while it is open,
+ *  rather than open another (the host lets a guest open only a few). */
+export async function joinSession(
   game: CatalogGame,
-  options: { name: string; room(room: Room): void; pane?: Promise<string | undefined>; again?: string },
+  options: { name: string; pane?: Promise<string | undefined>; again?: string | undefined },
 ) {
   const spaces = await spacesSdk();
   if (!spaces) return undefined;
   const rules = game.shared ? 'shared-state-v1' : null;
   const binary = Boolean(game.net);
   let space: Space | undefined;
-  let invite: string | undefined;
   let link: string | undefined;
+  /** Whether the host refused to open a space: the game plays here alone, and nobody can join it. */
+  let refused = false;
   const join = (at: string) => spaces.join({ link: at, name: options.name, role: 'participant', binary });
   if (options.pane) {
     const first = await options.pane;
     if (first) space = await asAnother(first, () => join(first)).catch(() => undefined);
+    if (space) link = first;
   } else if (namesSpace(location.hash)) {
     const at = location.href;
     space = await join(at).catch(() => undefined);
     history.replaceState(null, '', location.pathname + location.search);
-    if (space) invite = link = at;
+    if (space) link = at;
   } else {
     const before = options.again;
-    space = before ? await join(before).catch(() => undefined) : undefined;
-    if (space && before) {
-      link = before;
-      invite = playLink(before, game.id, spaces);
-    } else {
+    // The member this tab had there, where it is still held (a page loaded again), or else a new one: a member that
+    // left can't be resumed.
+    space = before
+      ? await join(before)
+          .catch(() => asAnother(before, () => join(before)))
+          .catch(() => undefined)
+      : undefined;
+    if (space) link = before;
+    else
       try {
         const opened = await spaces.open({
           rules,
@@ -129,58 +145,80 @@ export async function gameSession(
         });
         space = await join(opened.link);
         link = opened.link;
-        invite = playLink(opened.link, game.id, spaces);
       } catch (reason) {
+        refused = true;
         console.warn('Zirbel: no space for others to join', reason);
       }
-    }
   }
   space ??= await spaces.join({ link: location.origin + location.pathname, rules, binary }).catch(() => undefined);
   if (!space) return undefined;
-  const joined = space;
+  const shared = !space.local && link !== undefined;
+  // A link to this page already (the one it came with: join. or skalet. keys) goes as it is.
+  const page = (at: string) => (linkKeys(at)?.keys ? at : playLink(at, game.id, spaces));
+  return {
+    space,
+    spaces,
+    refused,
+    link: shared ? link : undefined,
+    invite: shared && link ? page(link) : undefined,
+  };
+}
+export type Joined = NonNullable<Awaited<ReturnType<typeof joinSession>>>;
+
+/** What a game plays its session by: the frame's share of the space (a net game's), a game sharing state's state and
+ *  room (listen hears it as it changes), and the end, as the member leaves. */
+export function sessionOf(game: CatalogGame, joined: Joined) {
+  const { space, spaces } = joined;
   const ends: (() => void)[] = [];
+  let hear: ((room: Room) => void) | undefined;
   const room = () => {
-    const self = joined.members.find((member) => member.id === joined.member.id);
-    const state = joined.state;
-    options.room({
-      self: self ? seatOf(self) : { ...joined.member, role: 'player', connected: true },
-      seats: joined.members.map(seatOf),
+    if (!hear || !game.shared) return;
+    const self = space.members.find((member) => member.id === space.member.id);
+    const state = space.state;
+    hear({
+      self: self ? seatOf(self) : { ...space.member, role: 'player', connected: true },
+      seats: space.members.map(seatOf),
       states:
         typeof state === 'object' && state !== null && !Array.isArray(state) ? (state as Record<string, unknown>) : {},
     });
   };
-  if (game.shared) {
-    ends.push(joined.on('state', room), joined.on('members', room));
-    room();
-  }
+  if (game.shared) ends.push(space.on('state', room), space.on('members', room));
   // A game sharing state may send every frame: the latest goes, at most 20 times a second.
   let latest: unknown;
   let timer: ReturnType<typeof setTimeout> | undefined;
   return {
-    invite,
-    link,
-    /** Shares the space with the game's frame (a net game), until end. */
+    space,
+    invite: joined.invite,
+    link: joined.link,
+    /** Shares the space with the game's frame (a net game), until end: what comes before the frame's page is in waits
+     *  for it, so a frame may be shared before it is in the page. */
     bridge(frame: HTMLIFrameElement) {
-      if (game.net) ends.push(spaces.bridge(frame, joined, {}));
+      if (game.net) ends.push(spaces.bridge(frame, space, {}));
+    },
+    /** Hears a game sharing state's room as it changes, from now on. */
+    listen(listener: (room: Room) => void) {
+      hear = listener;
+      room();
     },
     /** This player's state, from a game sharing state. */
     send(state: unknown) {
-      if (!game.shared || joined.member.role !== 'participant') return;
+      if (!game.shared || space.member.role !== 'participant') return;
       latest = state;
       timer ??= setTimeout(() => {
         timer = undefined;
         try {
-          joined.act(latest);
+          space.act(latest);
         } catch {
           // over the space's limits: dropped, as the hosts drop it
         }
       }, 50);
     },
     room,
+    /** Ends this member's part: the frame's share, and the member, which leaves. */
     end() {
       clearTimeout(timer);
       for (const end of ends.splice(0)) end();
-      void joined.leave().catch(() => {});
+      void space.leave().catch(() => {});
     },
   };
 }

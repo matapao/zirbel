@@ -6,16 +6,21 @@
 // same things fold it again. Neither shows without the host's controls, or while no place is free for a phone; so a
 // phone can join at any time without leaving the game. The button is the page's own: a click, a tap or a TV's pointer
 // reaches it, and so does Tab out of the game or the page's d-pad focus (data-nav). A click on it leaves the focus in
-// the game, and Escape on it folds the card and goes back to the game.
+// the game, and Escape on it folds the card and goes back to the game. A game for several screens has its room's door
+// beside the card, open (room-view.ts): its QR code and link bring another screen in at any time, so the button shows
+// for it even while no place is free here.
 import { phoneCard, phoneOutline, type Shown } from '../web/phone-card.ts';
+import { screenDoor } from './room-view.ts';
 
 /** compact: shown small, as nobody has played yet; open: shown full size, as asked for; folded: the button alone. */
 export type Fold = 'compact' | 'open' | 'folded';
 /** A screen as small as a phone's, where even the compact card would cover much of the game. */
 const small = () => globalThis.matchMedia?.('(max-width: 600px), (max-height: 500px)').matches ?? false;
 
-export function phoneCorner(view: HTMLElement, options: { fold: Fold; held: number; game(): void }) {
+export function phoneCorner(view: HTMLElement, options: { fold: Fold; held: number; title: string; game(): void }) {
   const card = phoneCard({ size: 'corner' });
+  const door = screenDoor({ title: options.title, focusable: false });
+  door.element.classList.add('corner-door');
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'phone-button';
@@ -24,18 +29,22 @@ export function phoneCorner(view: HTMLElement, options: { fold: Fold; held: numb
   button.setAttribute('aria-label', 'Play with your phone');
   button.title = 'Play with your phone';
   button.append(phoneOutline());
-  view.append(card.element, button);
+  view.append(card.element, door.element, button);
 
   let fold = options.fold === 'compact' && small() ? 'folded' : options.fold;
   let held = options.held;
   let shown: Shown | undefined;
+  /** The link for another screen: the room's. */
+  let invite: string | undefined;
   function draw() {
     card.element.classList.toggle('compact', fold === 'compact');
     card.element.classList.toggle('open', fold === 'open');
-    button.hidden = !shown || fold === 'compact';
-    button.setAttribute('aria-expanded', String(Boolean(shown) && fold === 'open'));
+    button.hidden = !(shown || invite) || (fold === 'compact' && Boolean(shown));
+    button.setAttribute('aria-expanded', String(Boolean(shown || invite) && fold === 'open'));
     if (shown && fold !== 'folded') void card.show(shown);
     else card.hide();
+    door.element.classList.toggle('beside', Boolean(shown));
+    void door.show(fold === 'open' ? invite : undefined);
   }
   const folds = () => {
     if (fold === 'folded') return;
@@ -55,26 +64,34 @@ export function phoneCorner(view: HTMLElement, options: { fold: Fold; held: numb
     folds();
     options.game();
   });
-  card.element.addEventListener('click', folds);
+  // A click on the compact card folds it, or opens it where the room's door goes with it.
+  card.element.addEventListener('click', () => {
+    if (fold !== 'compact' || !invite) return folds();
+    fold = 'open';
+    draw();
+  });
+  door.element.addEventListener('click', (event) => {
+    if (!(event.target as HTMLElement).closest('button, input')) folds();
+  });
   draw();
 
   return {
-    /** The link for a phone now (none: no host's controls, or no place free), and how many places are held. A place
-     *  taken since folds the card: it did its work. */
-    draw(next: Shown | undefined, places: number) {
+    /** The link for a phone now (none: no host's controls, or no place free), how many places are held, and the link
+     *  for another screen (none for a game of one screen). A place taken since folds the card: it did its work. */
+    draw(next: Shown | undefined, places: number, screen?: string) {
       if (places > held) fold = 'folded';
       held = places;
       shown = next;
+      invite = screen;
       draw();
     },
     /** This screen's own key, click or tap in the game: the card folds. */
     used: folds,
-    /** Whether the card shows, compact or open. */
-    carded: () => Boolean(shown) && fold !== 'folded',
     /** The button, where it shows. */
     button: () => (button.hidden ? undefined : button),
     remove() {
       card.remove();
+      door.element.remove();
       button.remove();
     },
   };

@@ -252,22 +252,9 @@ button {
 .toast .what {
   color: var(--z-mute);
 }
-.invite {
-  position: fixed;
-  right: 1.2rem;
-  bottom: 1.2rem;
-  display: grid;
-  justify-items: center;
-  gap: 0.3rem;
-  padding: 0.6rem;
-  border-radius: 14px;
-  background: rgba(17, 14, 34, 0.85);
-  color: var(--z-mute);
-  font-size: 0.85rem;
-}
-.invite .qr {
-  width: 7rem;
-  height: 7rem;
+.toast .notice {
+  padding-left: 0.65em;
+  color: var(--z-ink);
 }
 /* The phone card in a game (phone-corner.ts): compact while nobody plays yet, its QR code beside its words as in the
    library; open, full size over the phone button that opened it; folded, the button alone, quiet in the corner. A
