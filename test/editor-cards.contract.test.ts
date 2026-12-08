@@ -23,7 +23,8 @@ for (const host of hosts) {
       });
       return { status: response.status, body: (await response.json()) as Record<string, unknown> };
     };
-    const described = { ...PICTURED_LOOKS, cover: { hue: 205, focus: [0.5, 0.62] }, madeBy: 'Ada' };
+    const madeBy = { name: 'Ada', url: 'https://example.com/ada' };
+    const described = { ...PICTURED_LOOKS, cover: { hue: 205, focus: [0.5, 0.62] }, madeBy };
     const pictured = await call('POST', '/api/projects/import-game', {
       title: 'Pictured',
       files: {
@@ -39,7 +40,7 @@ for (const host of hosts) {
     // The pictured game's hue and focus are its cover's; the plain game's hue is its id's.
     assert.deepEqual(await call('GET', '/api/projects/' + picturedId + '/looks'), {
       status: 200,
-      body: { hue: 205, cover: 'cover.png', focus: [0.5, 0.62], ...PICTURED_LOOKS, madeBy: 'Ada' },
+      body: { hue: 205, cover: 'cover.png', focus: [0.5, 0.62], ...PICTURED_LOOKS, madeBy },
     });
     assert.deepEqual(await call('GET', '/api/projects/' + plainId + '/looks'), {
       status: 200,

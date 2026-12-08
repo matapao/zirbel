@@ -400,6 +400,7 @@
 .cart-credits li + li {
   margin-top: 0.2rem;
 }
+.cart-made a,
 .cart-credits a {
   color: var(--z-ink);
 }

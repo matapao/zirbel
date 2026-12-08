@@ -327,8 +327,13 @@ test("a game's looks: its picture beside index.html, and zirbel.json's title, co
   const told = catalogGame('art', join(root, 'one/art'));
   assert.deepEqual(
     [told.title, told.stage, told.back, told.madeBy, told.credits],
-    ['Page title', 'alpha', ['One.', 'Two.'], 'Ada', credits],
+    ['Page title', 'alpha', ['One.', 'Two.'], { name: 'Ada' }, credits],
   );
+  const maker = { name: 'bestrand', url: 'https://github.com/bestrand' };
+  await write('one/art/zirbel.json', JSON.stringify({ madeBy: { ...maker, extra: true } }));
+  assert.deepEqual(catalogGame('art', join(root, 'one/art')).madeBy, maker);
+  await write('one/art/zirbel.json', JSON.stringify({ madeBy: { name: ' Ada ' } }));
+  assert.deepEqual(catalogGame('art', join(root, 'one/art')).madeBy, { name: 'Ada' });
   for (const [described, wrong] of [
     [{ title: '' }, /title is 1 to 80/],
     [{ title: 'x'.repeat(81) }, /title is 1 to 80/],
@@ -340,7 +345,9 @@ test("a game's looks: its picture beside index.html, and zirbel.json's title, co
     [{ back: [] }, /back is 1 to 6 lines/],
     [{ back: ['x'.repeat(301)] }, /back is 1 to 6 lines/],
     [{ back: 'One line' }, /back is 1 to 6 lines/],
-    [{ madeBy: ' ' }, /madeBy is 1 to 120/],
+    [{ madeBy: ' ' }, /madeBy is a name of 1 to 120/],
+    [{ madeBy: { url: 'https://example.com' } }, /madeBy is a name of 1 to 120/],
+    [{ madeBy: { name: 'Ada', url: 'http://example.com' } }, /madeBy is a name of 1 to 120/],
     [{ credits: [{ artist: 'Bo' }] }, /credits is 1 to 40 works/],
     [{ credits: [{ work: 'Song', url: 'http://example.com' }] }, /credits is 1 to 40 works/],
     [{ credits: [{ work: 'Song', license: 7 }] }, /credits is 1 to 40 works/],

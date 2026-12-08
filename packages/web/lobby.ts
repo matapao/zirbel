@@ -4,7 +4,7 @@
 // alone, and goes only to the player links that listener hands back, with its own ?net= on them (lobby-link.ts), as a
 // link goes, so the browser's Back comes back to it. Its QR codes hold its own address: the lobby's, to invite others,
 // and with ?code= a session's, which opens the lobby with that code filled in.
-import type { Credit, Stage } from '../sdk/looks.ts';
+import type { Credit, Maker, Stage } from '../sdk/looks.ts';
 import { renderCards } from './game-cards.ts';
 import { playerLink } from './lobby-link.ts';
 import { qrPicture } from './qr.ts';
@@ -21,7 +21,7 @@ type Game = {
   focus?: [number, number];
   stage?: Stage;
   back?: string[];
-  madeBy?: string;
+  madeBy?: Maker;
   credits?: Credit[];
 };
 type Session = { id: string; title: string; players: number; max: number; started: string };

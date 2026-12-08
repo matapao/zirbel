@@ -30,6 +30,9 @@ test('the library, the pairing and the places, and a game played with a phone an
   // A cover's picture where the game has one, and a sunset in its hue where it has none.
   await page.locator('[data-key="game:kattene-hopper"] img.cart-art.on').waitFor();
   assert.equal(await page.locator('[data-key="game:controller-check"] .cart-gen').count(), 1);
+  // Who made a game, on its back, links to them where its zirbel.json gives a url.
+  const maker = page.getByRole('group', { name: 'About Drifting', includeHidden: true }).locator('.cart-made a');
+  assert.equal(await maker.getAttribute('href'), 'https://github.com/bestrand');
   assert.equal(await page.locator('#pair .phone-card-code').innerText(), 'K7Q2');
   await page.locator('#pair .phone-card-qr img.qr').waitFor();
   assert.match(await page.locator('#pair .phone-card').getAttribute('data-link'), /\/\.skalet\/controller#/);

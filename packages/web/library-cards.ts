@@ -2,7 +2,7 @@
 // looks are its main branch's zirbel.json and cover picture, which both hosts give at /api/projects/<id>/looks and
 // /cover, read again when that branch moves. Choosing a card plays the game in a new window, as Open game in a new
 // window does; Edit opens it here.
-import { hueOf, type Credit, type Stage } from '../sdk/looks.ts';
+import { hueOf, type Credit, type Maker, type Stage } from '../sdk/looks.ts';
 import { api, inform } from './editor-ui.ts';
 import { renderCards, type CardGame } from './game-cards.ts';
 import type { ProjectCard } from './state.ts';
@@ -14,7 +14,7 @@ type Looks = {
   focus?: [number, number];
   stage?: Stage;
   back?: string[];
-  madeBy?: string;
+  madeBy?: Maker;
   credits?: Credit[];
 };
 type Card = CardGame & { id: string };

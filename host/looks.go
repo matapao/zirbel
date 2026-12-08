@@ -22,8 +22,14 @@ type gameLooks struct {
 	Focus   *[2]float64  `json:"focus,omitempty"`
 	Stage   string       `json:"stage,omitempty"`
 	Back    []string     `json:"back,omitempty"`
-	MadeBy  string       `json:"madeBy,omitempty"`
+	MadeBy  *maker       `json:"madeBy,omitempty"`
 	Credits []creditWork `json:"credits,omitempty"`
+}
+
+// maker is who made a game: their name, and a link to them where given.
+type maker struct {
+	Name string `json:"name"`
+	URL  string `json:"url,omitempty"`
 }
 
 // creditWork is one credited work: its work, and its artist, slot, licence and
@@ -62,9 +68,7 @@ func builtLooks(id string, files map[string]string, assets map[string]string) ga
 		looks.Stage = stage
 	}
 	looks.Back = backLines(described["back"])
-	if madeBy, ok := looksString(described["madeBy"], looksText); ok {
-		looks.MadeBy = madeBy
-	}
+	looks.MadeBy = makerOf(described["madeBy"])
 	looks.Credits = credits(described["credits"])
 	return looks
 }
@@ -204,14 +208,44 @@ func creditOf(value any) (creditWork, bool) {
 		}
 	}
 	if given, present := object["url"]; present {
-		url, ok := looksString(given, looksURL)
-		rest := strings.TrimPrefix(url, "https://")
-		first, _ := utf8.DecodeRuneInString(rest)
-		if !ok || !strings.HasPrefix(url, "https://") || rest == "" || first == '/' ||
-			contracts.Trim(string(first)) == "" {
+		if found.URL, ok = looksLink(given); !ok {
 			return creditWork{}, false
 		}
-		found.URL = url
 	}
 	return found, true
+}
+
+// makerOf mirrors maker in looks.ts: a name, or { name, url? }; nil where
+// it isn't right.
+func makerOf(value any) *maker {
+	object, isObject := value.(map[string]any)
+	if !isObject {
+		if name, ok := looksString(value, looksText); ok {
+			return &maker{Name: name}
+		}
+		return nil
+	}
+	var found maker
+	var ok bool
+	if found.Name, ok = looksString(object["name"], looksText); !ok {
+		return nil
+	}
+	if given, present := object["url"]; present {
+		if found.URL, ok = looksLink(given); !ok {
+			return nil
+		}
+	}
+	return &found
+}
+
+// looksLink mirrors link in looks.ts: an https url with a host.
+func looksLink(value any) (string, bool) {
+	url, ok := looksString(value, looksURL)
+	rest := strings.TrimPrefix(url, "https://")
+	first, _ := utf8.DecodeRuneInString(rest)
+	if !ok || !strings.HasPrefix(url, "https://") || rest == "" || first == '/' ||
+		contracts.Trim(string(first)) == "" {
+		return "", false
+	}
+	return url, true
 }

@@ -5,7 +5,7 @@
 // made it, the works it credits (sdk/looks.ts) and the page's own buttons. Choosing the card plays the game; a long
 // press turns it, as the flip does. With nav (the static app's library, the lobby) the card and its flip are tiles a
 // d-pad moves between (data-nav: the static app's own keys, tile-nav.ts the lobby's), the flip just under its card.
-import type { Credit, Stage } from '../sdk/looks.ts';
+import type { Credit, Maker, Stage } from '../sdk/looks.ts';
 
 export type CardGame = {
   /** The card's key, unique in its list: its play button's data-key, and its flip's with about: before it. */
@@ -17,7 +17,7 @@ export type CardGame = {
   focus?: readonly [number, number] | undefined;
   stage?: Stage | undefined;
   back?: readonly string[] | undefined;
-  madeBy?: string | undefined;
+  madeBy?: Maker | undefined;
   credits?: readonly Credit[] | undefined;
   /** How many may play it at once. */
   players?: number | undefined;
@@ -93,17 +93,27 @@ const players = (most: number | undefined) => {
   return most === 1 ? '1 player' : 'Up to ' + most + ' players';
 };
 
+/** Who made it, with a link to them where it has one. */
+function madeBy(maker: Maker) {
+  const line = el('p', 'cart-made', 'Made by ');
+  line.append(maker.url ? outLink(maker.name, maker.url) : maker.name);
+  return line;
+}
+
+/** A link out of the page, in a tab of its own. */
+function outLink(text: string, url: string) {
+  const link = el('a', '', text);
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
 /** A credited work as people read it: its slot, the work, its artist and licence, and a link to it where it has one. */
 function creditLine(credit: Credit) {
   const line = el('li');
   if (credit.slot) line.append(el('span', 'cart-slot', credit.slot), ' ');
-  if (credit.url) {
-    const link = el('a', '', credit.work);
-    link.href = credit.url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    line.append(link);
-  } else line.append(credit.work);
+  line.append(credit.url ? outLink(credit.work, credit.url) : credit.work);
   if (credit.artist) line.append(' by ' + credit.artist);
   if (credit.license) line.append(' (' + credit.license + ')');
   return line;
@@ -134,7 +144,7 @@ function backOf<T extends CardGame>(game: T, options: CardOptions<T>, id: string
   back.append(el('h3', 'cart-name', game.title));
   if (meta) back.append(el('p', 'cart-meta', meta));
   if (game.back?.length) back.append(el('p', 'cart-lines', game.back.join(' ')));
-  if (game.madeBy) back.append(el('p', 'cart-made', 'Made by ' + game.madeBy));
+  if (game.madeBy) back.append(madeBy(game.madeBy));
   if (game.credits?.length) {
     const list = el('ul', 'cart-credits');
     list.setAttribute('aria-label', 'Credits');

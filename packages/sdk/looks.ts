@@ -1,20 +1,22 @@
 // How a game looks in the library (packages/web/game-cards.ts), as its zirbel.json says: its title; its cover's hue
 // and the point of its picture a crop keeps (cover: { hue, focus: [x, y] }); its stage (alpha, beta or released); the
-// lines on its back; who made it (madeBy); and the works it credits (credits: [{ work, artist?, slot?, license?,
-// url? }]). The picture itself is the folder's cover.webp, .png or .jpg (COVERS). The static app's build fails on a
-// value that isn't right, with where it is (strict); the hosts leave such a value out and keep the rest, as the Go host
-// does (host/looks.go). No Zod: both the build and the hosts read it.
+// lines on its back; who made it (madeBy: a name, or { name, url? } with a link to them); and the works it credits
+// (credits: [{ work, artist?, slot?, license?, url? }]). The picture itself is the folder's cover.webp, .png or .jpg
+// (COVERS). The static app's build fails on a value that isn't right, with where it is (strict); the hosts leave such
+// a value out and keep the rest, as the Go host does (host/looks.go). No Zod: both the build and the hosts read it.
 
 const STAGES = ['alpha', 'beta', 'released'] as const;
 export type Stage = (typeof STAGES)[number];
 export type Credit = { work: string; artist?: string; slot?: string; license?: string; url?: string };
+/** Who made a game: a name, and an https link to them where given. */
+export type Maker = { name: string; url?: string };
 export type Looks = {
   title?: string;
   hue?: number;
   focus?: [number, number];
   stage?: Stage;
   back?: string[];
-  madeBy?: string;
+  madeBy?: Maker;
   credits?: Credit[];
 };
 
@@ -34,6 +36,24 @@ const fraction = (value: unknown): value is number => typeof value === 'number' 
 const text = (value: unknown, most: number) =>
   typeof value === 'string' && value.trim().length > 0 && value.trim().length <= most ? value.trim() : undefined;
 
+/** An https link of up to 300 characters; none where it is anything else. */
+function link(value: unknown) {
+  const url = text(value, URL_LENGTH);
+  return url && /^https:\/\/[^\s/]+/.test(url) ? url : undefined;
+}
+
+/** Who made it: a name of 1 to 120 characters, alone or as { name, url? } with an https url. */
+function maker(value: unknown): Maker | undefined {
+  if (!isObject(value)) {
+    const name = text(value, TEXT);
+    return name ? { name } : undefined;
+  }
+  const name = text(value.name, TEXT);
+  const url = value.url === undefined ? undefined : link(value.url);
+  if (!name || (value.url !== undefined && !url)) return undefined;
+  return url ? { name, url } : { name };
+}
+
 /** One credited work: its work, and its artist, slot, licence (each 1 to 120 characters) and https url where given. */
 function credit(value: unknown): Credit | undefined {
   if (!isObject(value)) return undefined;
@@ -47,8 +67,8 @@ function credit(value: unknown): Credit | undefined {
     found[key] = given;
   }
   if (value.url !== undefined) {
-    const url = text(value.url, URL_LENGTH);
-    if (!url || !/^https:\/\/[^\s/]+/.test(url)) return undefined;
+    const url = link(value.url);
+    if (!url) return undefined;
     found.url = url;
   }
   return found;
@@ -67,7 +87,7 @@ const FIELDS = {
     },
     'back is 1 to 6 lines, each 1 to 300 characters.',
   ],
-  madeBy: [(value: unknown) => text(value, TEXT), 'madeBy is 1 to 120 characters.'],
+  madeBy: [maker, 'madeBy is a name of 1 to 120 characters, or { name, url } with an https url.'],
   credits: [
     (value: unknown) => {
       const works = Array.isArray(value) ? value.map(credit) : [];
