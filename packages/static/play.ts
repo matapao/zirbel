@@ -7,7 +7,7 @@
 // frame (multiplayer.ts).
 import { MAX_PLACES } from '../sdk/controls.ts';
 import { isPlace, rumbleEffect, type PlaceInput } from '../web/game-controls.ts';
-import type { Display, Seat } from './controls.ts';
+import { forControls, type Display, type Seat } from './controls.ts';
 import { fileAnswer, loadGame, type CatalogGame, type Place } from './game-load.ts';
 import { gameSession } from './multiplayer.ts';
 
@@ -114,10 +114,12 @@ export async function playGame(view: HTMLElement, context: Context) {
     const message = record(value);
     if (!message) return;
     if (message.op === 'layout') {
-      const layout = record(message.layout);
-      if (!layout || JSON.stringify(layout).length > LAYOUT_BYTES) return;
+      const given = record(message.layout);
+      if (!given || JSON.stringify(given).length > LAYOUT_BYTES) return;
       const at = message.place;
       if (at !== undefined && !isPlace(at)) return;
+      // Without its tilts, which the host's controls don't know.
+      const layout = forControls(given);
       context.learn(layout);
       call((display) => display.layout(layout, at === undefined ? undefined : at + 1));
     } else if (message.op === 'assets') {

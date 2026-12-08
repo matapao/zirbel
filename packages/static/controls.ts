@@ -37,6 +37,8 @@ export type Display = {
 
 /** The places the static player shows and games read: P1 to P8. */
 export const SEATS = 8;
+/** A layout's zones of controls. */
+export const ZONES = ['top', 'left', 'center', 'right'] as const;
 /** The listener phones come by: the manifest's lan listener. */
 const LISTENER = 'play';
 
@@ -65,6 +67,19 @@ export function checkedSeats(value: unknown): Seat[] {
     });
   }
   return seats.sort((a, b) => a.seat - b.seat);
+}
+
+/** A game's layout as the host's controls take it. A tilt is Zirbel's own control (its pad page reads a phone's motion
+ *  for it), which the host's controls know nothing of: they refuse a layout that has one whole, so the tilts are left
+ *  out and the rest shows. The game, which can't tell which phones tilt, reads its other controls as it would. */
+export function forControls(layout: Record<string, unknown>) {
+  const kept = { ...layout };
+  for (const zone of ZONES) {
+    const controls = kept[zone];
+    if (Array.isArray(controls))
+      kept[zone] = (controls as unknown[]).filter((control) => (control as { type?: unknown } | null)?.type !== 'tilt');
+  }
+  return kept;
 }
 
 /** Opens a controls session as a display named name: 'none' where the host has no controls (a plain web server), and

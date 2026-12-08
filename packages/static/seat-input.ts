@@ -4,9 +4,7 @@
 // that holds nothing new gives none, except the one after a press, which lets it go.
 import { cleanState, type PlaceInput } from '../web/game-controls.ts';
 import { STANDARD_IDS, type InputState } from '../web/standard-pad.ts';
-import type { Display, Seat } from './controls.ts';
-
-const ZONES = ['top', 'left', 'center', 'right'] as const;
+import { ZONES, type Display, type Seat } from './controls.ts';
 
 /** The ids a layout's controls report: a button's and a slider's own, a d-pad's and a stick's .x and .y. */
 export function layoutIds(layout: unknown): string[] {
