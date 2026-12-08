@@ -1,7 +1,8 @@
 // What a game asks of its phones through zirbel.controls, as the pads socket carries it from a screen to the host and on
 // to the screen's phones (packages/core/pad-controls.ts), and the input a phone that draws a game's layout sends back:
 // the shapes and limits of the host's controls (controls-v1), so that one format serves the hosted player and the static
-// one. A layout or theme that fails these is refused whole; the pad page reads what comes defensively all the same.
+// one, with one control of Zirbel's own, a tilt. A layout or theme that fails these is refused whole; the pad page reads
+// what comes defensively all the same.
 import { z } from 'zod';
 
 /** A layout's compact JSON, a theme's message and the pictures' messages together, in bytes as the host sends them. */
@@ -25,8 +26,10 @@ const picture = z
   .string()
   .max(200)
   .regex(/^(?:\/[^/\\:]|[^/\\:])[^\\:]*$/);
+// A tilt is Zirbel's own: a phone's motion, on its pad page alone (Skalet's controls know none, and the static player
+// leaves it out of what it gives them: packages/static/controls.ts). It takes a label, a size and a colour.
 const control = z.strictObject({
-  type: z.enum(['button', 'dpad', 'slider', 'stick']),
+  type: z.enum(['button', 'dpad', 'slider', 'stick', 'tilt']),
   // With an axis's .x or .y, an input's key.
   id: z.string().min(1).max(38),
   label: text.optional(),
