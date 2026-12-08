@@ -122,15 +122,19 @@
   height: 5.6em;
 }
 
-/* In a game: bottom left, the QR code as big as a sofa needs. */
+/* In a game: bottom left, the QR code as big as a sofa needs, with the words under it, in a column no wider than the
+   code, so the card covers little of the game. */
 .phone-card.card-corner {
   position: fixed;
   z-index: 5;
   left: max(1.2rem, 2vh);
   bottom: max(1.2rem, 2vh);
-  align-items: flex-end;
-  max-width: calc(100vw - 2.4rem);
-  font-size: clamp(14px, 2.1vh, 26px);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55em;
+  width: calc(min(26vh, 240px) + 1.1em);
+  padding: 0.55em 0.55em 0.75em;
+  font-size: clamp(12px, 1.55vh, 16px);
 }
 .phone-card.card-corner .phone-card-qr {
   width: min(26vh, 240px);
@@ -138,10 +142,22 @@
   padding: min(1.6vh, 14px);
 }
 .phone-card.card-corner .phone-card-text {
-  padding-bottom: 0.3em;
+  padding: 0 0.3em;
 }
 .phone-card.card-corner .phone-card-title {
-  font-size: 1.2em;
+  flex-wrap: wrap;
+  row-gap: 0.15em;
+  font-size: 1.1em;
+  white-space: normal;
+}
+.phone-card.card-corner .phone-card-at {
+  flex-basis: 100%;
+}
+.phone-card.card-corner .phone-card-dot {
+  display: none;
+}
+.phone-card.card-corner .phone-card-hint {
+  max-width: none;
 }
 
 /* In a pane of a split screen: centred, with the pane's place. */

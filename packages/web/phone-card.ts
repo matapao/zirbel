@@ -52,8 +52,8 @@ export function phoneCard(options: CardOptions) {
   const qr = el('span', 'phone-card-qr');
   const text = el('span', 'phone-card-text');
   const code = el('b', 'phone-card-code');
-  const codeLine = el('span', 'phone-card-at', ' · ');
-  codeLine.append(code);
+  const codeLine = el('span', 'phone-card-at');
+  codeLine.append(el('span', 'phone-card-dot', ' · '), code);
   const title = el('span', 'phone-card-title');
   title.append(phone(), el('span', '', 'Play with your phone'), codeLine);
   const hint = el('span', 'phone-card-hint', HINT);
