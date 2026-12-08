@@ -157,13 +157,14 @@ test("the frame's document: its policy first, a <base> at the game's folder, the
   assert.equal(dataUrl('image/png', new Uint8Array([0, 255])), 'data:image/png;base64,AP8=');
 });
 
-/** A game's folder as the page reads it: files by address. */
+/** A game's folder as the page reads it: files by address, whose query and fragment a server leaves aside. */
 function folder(files: Record<string, string>): Place {
   return {
     base: BASE,
     runtime: RUNTIME,
     origin: 'http://tv.test',
-    read: async (url) => {
+    read: async (address) => {
+      const url = address.replace(/[?#][\s\S]*$/, '');
       const path = url.startsWith(RUNTIME) ? 'runtime:' + url.slice(RUNTIME.length) : url.slice(BASE.length);
       const text = url.startsWith(BASE) || url.startsWith(RUNTIME) ? files[path] : undefined;
       if (text === undefined) throw new Error('No ' + url);
@@ -218,6 +219,42 @@ test('a game gathered from its folder: every module it may import, its page inli
   await assert.rejects(fileAnswer(game, place, 'game', '../secret.txt'));
   await assert.rejects(fileAnswer(game, place, 'runtime', '../package.json'));
   assert.equal((await fileAnswer(game, place, 'runtime', 'three/addons/x.js')).type, 'text/javascript; charset=utf-8');
+});
+
+test("a game's files named with a query or a fragment are its files, as a server reads them", async () => {
+  const files = {
+    'index.html': [
+      '<link rel="stylesheet" href="app.css?v=2">',
+      '<script src="old.js?v=2"></script>',
+      '<script type="module" src="main.js?v=3"></script>',
+      '<img src="pic.png?v=1#top" alt="">',
+    ].join(''),
+    'app.css': 'body { background: url(bg.png?v=4) }',
+    'bg.png': 'BG',
+    'pic.png': 'PIC',
+    'old.js': 'window.old = 1;',
+    'main.js': "import './b.js?x=1'; export const main = 1;",
+    'b.js': 'export const b = 1;',
+  };
+  const game: CatalogGame = {
+    id: 'demo',
+    title: 'Demo',
+    hue: 200,
+    maxPlayers: 1,
+    files: { 'app.css': 1, 'bg.png': 1, 'pic.png': 1, 'old.js': 1, 'main.js': 1, 'b.js': 1 },
+  };
+  const { html } = await loadGame(game, folder(files), 'window.zirbel={};', 'key');
+  assert.match(html, new RegExp('<script src="data:text/javascript;charset=utf-8;base64,' + btoa('window.old = 1;')));
+  assert.match(html, new RegExp('<img src="data:image/png;base64,' + btoa('PIC')));
+  assert.match(
+    html,
+    new RegExp('<style data-href="app\\.css\\?v=2">body \\{ background: url\\("data:image/png;base64,' + btoa('BG')),
+  );
+  assert.match(html, /<script type="module">import "http:\/\/tv\.test\/games\/demo\/main\.js\?v=3";<\/script>/);
+  const map = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(html)?.[1] ?? '{}') as {
+    imports: Record<string, string>;
+  };
+  assert.ok(map.imports[BASE + 'main.js?v=3'] && map.imports[BASE + 'b.js?x=1'], Object.keys(map.imports).join(' '));
 });
 
 test('the catalog reads each game from its folder: title, players, keys and files, and fails on a file it could not serve', async (t) => {

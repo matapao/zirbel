@@ -33,9 +33,14 @@ export type FrameInput = {
   adapter?: string | undefined;
 };
 
-/** The type a path's extension gives, as the hosts serve it. */
-export const typeOf = (path: string) =>
-  GAME_FILE_TYPES[path.slice(path.lastIndexOf('.') + 1).toLowerCase()] ?? 'application/octet-stream';
+/** An address or a path without its query and fragment, as a server reads it. */
+export const withoutQuery = (address: string) => address.replace(/[?#][\s\S]*$/, '');
+
+/** The type a path's extension gives, as the hosts serve it (a query or a fragment after it aside). */
+export const typeOf = (path: string) => {
+  const file = withoutQuery(path);
+  return GAME_FILE_TYPES[file.slice(file.lastIndexOf('.') + 1).toLowerCase()] ?? 'application/octet-stream';
+};
 
 /** Bytes as base64, a piece at a time (a large file as one call's arguments would be too many). */
 function base64(bytes: Uint8Array) {

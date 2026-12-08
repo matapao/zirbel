@@ -4,7 +4,7 @@
 // made absolute (rewrite-js.ts), and the files its page and stylesheets name as they are parsed (rewrite-html.ts,
 // rewrite-css.ts). The rest of the game's files wait for the frame to ask (fileAnswer), as its game reads them.
 import type { Controls } from '../sdk/controls.ts';
-import { dataUrl, frameDocument, typeOf } from './frame-document.ts';
+import { dataUrl, frameDocument, typeOf, withoutQuery } from './frame-document.ts';
 import { cssReferences, rewriteCss } from './rewrite-css.ts';
 import { htmlReferences } from './rewrite-html.ts';
 import { rewriteModule, runtimeResolver } from './rewrite-js.ts';
@@ -35,10 +35,11 @@ const RUNTIME_FILE =
 const decoder = new TextDecoder();
 const text = (bytes: Uint8Array) => decoder.decode(bytes);
 
-/** The game's path at url, where it is one of its files; none otherwise. */
+/** The game's path at url, where it is one of its files (its query and fragment aside, as a server reads them, so a
+ *  page's main.js?v=2 is main.js); none otherwise. */
 const gamePath = (game: CatalogGame, place: Place, url: string) => {
   if (!url.startsWith(place.base)) return undefined;
-  const path = url.slice(place.base.length);
+  const path = withoutQuery(url.slice(place.base.length));
   return Object.prototype.hasOwnProperty.call(game.files, path) ? path : undefined;
 };
 const isRuntime = (place: Place, url: string) =>
@@ -98,8 +99,8 @@ export async function loadGame(
   const resolve = runtimeResolver(place.runtime);
   const loadable = (url: string) => known(url) || isRuntime(place, url) || net.has(url);
 
-  // Every module: the game's scripts, then what they import, as far as the page can read it, a wave at a time (modules
-  // may import each other in a cycle).
+  // Every module: the game's scripts, the page's module scripts by the address it names them (main.js?v=2 too), then
+  // what they import, as far as the page can read it, a wave at a time (modules may import each other in a cycle).
   const modules = new Map<string, string>();
   const references = htmlReferences(html, place.base);
   const inline = references.inline.map((source) => rewriteModule(source, place.base, resolve));
@@ -107,6 +108,7 @@ export async function loadGame(
     ...Object.keys(game.files)
       .filter((path) => /\.m?js$/.test(path))
       .map((path) => place.base + path),
+    ...references.modules.filter(loadable),
     ...inline.flatMap(({ deps }) => deps.filter(loadable)),
   ];
   while (wave.length) {
