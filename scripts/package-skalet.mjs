@@ -1,10 +1,12 @@
 // Zirbel's player as a static app of a host running apps (packages/static/skalet.json): its pages, the game runtime
 // and the library of games, under package/ as npm pack lays one out, beside a .tgz of it. Nothing of the editor's or
 // the server's goes in, and nothing the other builds write (dist/, dist-package/) changes.
-//   node scripts/package-skalet.mjs [--out DIR] [--games DIR]…
+//   node scripts/package-skalet.mjs [--out DIR] [--games DIR]… [--controller PATH]
 // DIR is dist-skalet/ by default, the games games/ (each game a folder games/<id>/, packages/static/catalog.ts; --games
 // again adds a folder, as the browser test adds test/games/ in dist-skalet-test/); the file is zirbel-<version>.tgz, for
-// every platform.
+// every platform. --controller gives Skalet's controller page a path of the app's own on its listeners (the manifest's
+// spaces.controller, e.g. /pad), which the links and QR codes to it then name; only a Skalet that knows the key installs
+// such a package, so the default leaves it out.
 //   package/skalet.json                the manifest
 //   package/web/index.html, zirbel.js, zirbel.css, favicon.svg     the player (packages/static/app.ts)
 //   package/web/library.css, zirbel-address.woff2 (with its licence)   the library's look, as every page of Zirbel's has it
@@ -26,6 +28,7 @@ const { values } = parseArgs({
   options: {
     out: { type: 'string', default: path.join(REPO, 'dist-skalet') },
     games: { type: 'string', multiple: true, default: [path.join(REPO, 'games')] },
+    controller: { type: 'string' },
   },
 });
 const out = path.resolve(values.out);
@@ -37,6 +40,11 @@ const manifest = JSON.parse(fs.readFileSync(path.join(REPO, 'packages/static/ska
 const { version } = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
 if (manifest.version !== version)
   throw new Error(`packages/static/skalet.json is version ${manifest.version}, package.json ${version}.`);
+if (values.controller !== undefined) {
+  if (!/^(?:\/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+$/.test(values.controller))
+    throw new Error(`--controller ${values.controller} is no path such as /pad.`);
+  manifest.spaces.controller = values.controller;
+}
 
 fs.rmSync(root, { recursive: true, force: true });
 fs.mkdirSync(runtime, { recursive: true });
@@ -44,7 +52,7 @@ fs.cpSync(path.join(REPO, 'packages/static/page'), web, { recursive: true });
 // The library's look and the phone card's stylesheet, as the hosts' pages have them.
 for (const file of ['library.css', 'zirbel-address.woff2', 'zirbel-address-OFL.txt', 'phone-card.css'])
   fs.copyFileSync(path.join(REPO, 'public', file), path.join(web, file));
-fs.copyFileSync(path.join(REPO, 'packages/static/skalet.json'), path.join(root, 'skalet.json'));
+fs.writeFileSync(path.join(root, 'skalet.json'), JSON.stringify(manifest, null, 2) + '\n');
 fs.copyFileSync(path.join(REPO, 'LICENSE'), path.join(root, 'LICENSE'));
 fs.copyFileSync(path.join(REPO, 'node_modules/three/LICENSE'), path.join(runtime, 'three-license.txt'));
 // Every addon, with the decoders and the libraries the addons load at run time; the upstream docs stay out.

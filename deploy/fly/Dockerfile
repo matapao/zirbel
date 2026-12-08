@@ -4,8 +4,10 @@
 # distroless. Fly's proxy ends TLS and passes requests on to the app's lan listener, play, which Skalet takes as sent to
 # the public origin (skalet serve --public, from SKALET_PUBLIC in fly.toml). Skalet's launcher, the app's owner
 # listener, skalet mcp and inference stay on loopback; the image has no runtime, and with no bubblewrap Skalet runs
-# none. Built from the repository's root with deps/skalet checked out at a Skalet whose serve takes --public, newer than
-# the submodule's own commit, which the editor's SDK still needs:
+# none. No page a visitor sees names Skalet: the controller page is at /pad (the package's spaces.controller), its links
+# #space=…&invite=…, and fly's health check asks /.well-known/health. Built from the repository's root with deps/skalet
+# checked out at a Skalet whose serve takes --public and whose manifest takes spaces.controller, newer than the
+# submodule's own commit, which the editor's SDK still needs:
 #   git -C deps/skalet checkout <a Skalet with serve --public> && docker build --file deploy/fly/Dockerfile --tag zirbel-next .
 # Nothing is kept between starts: each machine starts from the installed app, its spaces in memory. Every stage is
 # Debian 13 (trixie), the Debian that Raspberry Pi OS, Skalet's box, is made from.
@@ -26,8 +28,8 @@ COPY . .
 RUN cd deps/skalet && { CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/skalet ./cmd/skalet \
   && /out/skalet serve -help 2>&1 | grep -q -- '-public'; } \
   || { echo 'deps/skalet is no Skalet whose serve takes --public: check out a newer one there' >&2; exit 1; }
-# Zirbel's player as Skalet's app: dist-skalet/zirbel-<version>.tgz.
-RUN pnpm install --frozen-lockfile && pnpm package:skalet
+# Zirbel's player as Skalet's app: dist-skalet/zirbel-<version>.tgz, its controller page at /pad.
+RUN pnpm install --frozen-lockfile && pnpm package:skalet --controller /pad
 # Skalet's own user, skalet, as its Linux layout has it (home /var/lib/skalet, its folders data/ and account/ private
 # in it), with nonroot's ids, 65532, and no other group. The app goes in with skalet install while no Skalet runs, and
 # takes its ports as a first install does: main (the owner's) 4110, play (the guests') 4111, which fly.toml's

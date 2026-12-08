@@ -33,12 +33,13 @@ kill_timeout = "10s"
     soft_limit = 200
     hard_limit = 240
 
-  # The listener's health, Skalet's own path on every front, asked by the public host name it answers.
+  # The listener's health, a path every front answers with {"ok":true} and no name, asked by the public host name it
+  # answers.
   [[http_service.checks]]
     grace_period = "10s"
     interval = "30s"
     method = "GET"
-    path = "/.well-known/skalet"
+    path = "/.well-known/health"
     timeout = "5s"
     [http_service.checks.headers]
       Host = "zirbel-next.fly.dev"

@@ -39,7 +39,7 @@ kill_timeout = "10s"
     grace_period = "10s"
     interval = "30s"
     method = "GET"
-    path = "/.well-known/skalet"
+    path = "/.well-known/health"
     timeout = "5s"
     [http_service.checks.headers]
       Host = "zirbel.app"

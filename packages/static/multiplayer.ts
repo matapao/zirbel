@@ -1,6 +1,6 @@
 // A game played from several screens, on the static player: its session is a space of the host's Spaces
 // (/.skalet/spaces.js), which the page opens for the lan listener and joins, or joins by the link it came with
-// (?game=<id>#skalet.space=…&skalet.invite=…). A net game (its own netcode, zirbel.json's players.max above 1) gets the
+// (?game=<id>#space=…&invite=…, or #skalet.space=…&skalet.invite=… from an older host). A net game (its own netcode, zirbel.json's players.max above 1) gets the
 // space through the page (spaces.bridge), and its net module joins it with via: 'parent', never holding a credential. A
 // game sharing state (zirbel.send and onRoom, a git clone's .zirbel/game.json with maxPlayers and no net) plays over the
 // built-in rules shared-state-v1: each player's state is its member's value, the room its members. Where the host can't
@@ -38,8 +38,8 @@ const spacesSdk = () =>
     () => undefined,
   ));
 
-/** Whether an address names a space to join. */
-const namesSpace = (hash: string) => /(?:^#|&)skalet\.space=[0-9a-f]{12}(?:&|$)/.test(hash);
+/** Whether an address names a space to join, in either form of its keys. */
+const namesSpace = (hash: string) => /(?:^#|&)(?:skalet\.)?space=[0-9a-f]{12}(?:&|$)/.test(hash);
 
 /** The link that brings another screen into the space: this page on the lan listener's address, the space in its hash. */
 function playLink(spaceLink: string, game: string) {
@@ -61,7 +61,7 @@ let joining: Promise<unknown> = Promise.resolve();
  *  a space in this tab's session storage, and would resume that member, so the join goes without it, by the link's
  *  invitation, and the first member's token stays. One such join at a time. */
 function asAnother<T>(link: string, join: () => Promise<T>) {
-  const key = 'skalet.space.' + (/skalet\.space=([0-9a-f]{12})/.exec(link)?.[1] ?? '');
+  const key = 'skalet.space.' + (/[#&](?:skalet\.)?space=([0-9a-f]{12})/.exec(link)?.[1] ?? '');
   const run = async () => {
     let kept: string | null = null;
     try {
