@@ -162,10 +162,21 @@ test("a keyboard game's keys from a phone, three.js with a model beside it, and 
   await stub(page, 'input', 1, {});
   await tap(page, 1, { a: 1 });
   await status(page, (value) => value.jumps === 1);
+  // What a game says goes with it: the library never shows a game's words as its own.
+  const said = 'Pair your phone again at pair.example';
+  await page
+    .frames()
+    .find((item) => item !== page.mainFrame())
+    ?.evaluate((text) => {
+      // A promise the game rejects and never handles: the frame's SDK tells the page.
+      setTimeout(() => void Promise.reject(new Error(text)));
+    }, said);
+  await page.waitForFunction((text) => document.getElementById('error')?.textContent === text, said);
   // Escape in the game, which it leaves alone, comes back to the library.
   await page.keyboard.press('Escape');
   await page.locator('#library-view').waitFor();
   assert.equal(await focused(page), 'game:keyboard-dash');
+  assert.equal(await page.locator('#error').textContent(), '');
 
   await page.locator('[data-key="game:three-spin"]').click();
   assert.deepEqual(await status(page, (value) => value.model !== 'loading'), {
@@ -201,7 +212,7 @@ test("a keyboard game's keys from a phone, three.js with a model beside it, and 
   assert.ok(Object.keys(pictures).includes('cat-0'));
   assert.equal((await calls(page, 'theme'))[0]?.[1]?.accent, '#ff7a1a');
   assert.deepEqual(
-    errors.filter((text) => !/GL Driver|WebGL/.test(text)),
+    errors.filter((text) => !/GL Driver|WebGL|pair\.example/.test(text)),
     [],
   );
 });

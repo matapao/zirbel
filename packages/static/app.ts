@@ -124,17 +124,19 @@ async function start(game: CatalogGame) {
     void renderInvite(playing.invite);
     playing.frame.focus();
   } catch (reason) {
-    say('The game could not start: ' + String((reason as Error)?.message ?? reason));
     leave();
+    say('The game could not start: ' + String((reason as Error)?.message ?? reason));
   } finally {
     starting = false;
   }
 }
 
+/** Back to the library. What the game said goes with it: the library never shows a game's words as its own. */
 function leave() {
   const game = new URLSearchParams(location.search).get('game');
   playing?.close(REMOTE_LAYOUT);
   playing = undefined;
+  say('');
   void renderInvite(undefined);
   history.replaceState(null, '', location.pathname);
   byId('game').hidden = true;
