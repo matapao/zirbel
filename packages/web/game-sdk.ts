@@ -80,7 +80,8 @@ const sdk = {
 };
 Object.defineProperty(window, 'zirbel', { value: Object.freeze(sdk) });
 // A game that reads only the keyboard gets each place's keys from its zirbel.json, and the screen the names and colours
-// it gives its places.
+// it gives its places. The layout it declares there goes to its phones as the game starts, as the game's own would: they
+// show it until the game sends one of its own.
 let controls: Controls | undefined;
 try {
   controls = checkedControls(JSON.parse(document.getElementById('zirbel-controls')?.textContent ?? 'null'));
@@ -88,6 +89,7 @@ try {
   controls = undefined;
 }
 if (controls) {
+  if (controls.layout) staticPage.api.layout(controls.layout);
   pressKeys(controls);
   controls.players?.forEach(({ name, color }, index) => {
     if (name || color) place(index, { name, color });

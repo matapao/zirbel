@@ -3,16 +3,48 @@ package main
 import (
 	"regexp"
 	"unicode/utf16"
+
+	"zirbel/contracts"
 )
 
 // Controls mirrors gameControls in packages/sdk/game.ts (and
 // packages/sdk/controls.ts): the keyboard codes a game's zirbel.json gives the
 // inputs of the standard gamepad layout, which the game frame presses as a
 // keyboard would. Keys are P1's; Players gives each place (P1 to P8) its own
-// keys, and the name and colour of what it drives.
+// keys, and the name and colour of what it drives. Layout is what the phones
+// show while the game runs and hasn't sent a layout of its own.
 type Controls struct {
 	Keys    map[string]string `json:"keys,omitempty"`
 	Players []ControlPlayer   `json:"players,omitempty"`
+	Layout  *PadLayout        `json:"layout,omitempty"`
+}
+
+// PadLayout mirrors padLayout in packages/sdk/pad-controls.ts, its fields in
+// the schema's order, as Zod writes them: what a phone draws.
+type PadLayout struct {
+	Top        *[]PadControl `json:"top,omitempty"`
+	Left       *[]PadControl `json:"left,omitempty"`
+	Center     *[]PadControl `json:"center,omitempty"`
+	Right      *[]PadControl `json:"right,omitempty"`
+	Title      *string       `json:"title,omitempty"`
+	TitleColor *string       `json:"titleColor,omitempty"`
+	Text       *string       `json:"text,omitempty"`
+	Image      *string       `json:"image,omitempty"`
+}
+
+// PadControl is one of a layout's controls, in the schema's order.
+type PadControl struct {
+	Type  string  `json:"type"`
+	ID    string  `json:"id"`
+	Label *string `json:"label,omitempty"`
+	Icon  *string `json:"icon,omitempty"`
+	Size  *string `json:"size,omitempty"`
+	Color *string `json:"color,omitempty"`
+	Axes  *string `json:"axes,omitempty"`
+	Axis  *string `json:"axis,omitempty"`
+	Start *string `json:"start,omitempty"`
+	End   *string `json:"end,omitempty"`
+	Knob  *string `json:"knob,omitempty"`
 }
 
 // ControlPlayer is one place's keys, name and colour, each where given.
@@ -40,8 +72,9 @@ const (
 // (checkedControls in controls.ts): any game's controls.keys, an object of
 // known inputs and their codes, at least one; and its controls.players, 1 to
 // 8 objects whose keys, name and color are right where given (other fields
-// aside). Each part is kept only where it is right; neither leaves the game
-// without controls.
+// aside); and its controls.layout, one a game could send its phones
+// (contracts/pads-controls.schema.json, up to 8 KB). Each part is kept only
+// where it is right; none leaves the game without controls.
 func describedControls(encoded string, present bool) *Controls {
 	controls, ok := manifestOf(encoded, present)["controls"].(map[string]any)
 	if !ok {
@@ -49,10 +82,30 @@ func describedControls(encoded string, present bool) *Controls {
 	}
 	keys, _ := checkedKeys(controls["keys"])
 	players, _ := checkedPlayers(controls["players"])
-	if keys == nil && players == nil {
+	layout := checkedLayout(controls["layout"])
+	if keys == nil && players == nil && layout == nil {
 		return nil
 	}
-	return &Controls{Keys: keys, Players: players}
+	return &Controls{Keys: keys, Players: players, Layout: layout}
+}
+
+// checkedLayout mirrors checkedLayout in controls.ts and documentControls in
+// game-files.ts: a layout the pads socket would take from a screen's game.
+func checkedLayout(value any) *PadLayout {
+	fields, ok := value.(map[string]any)
+	remaining := 256
+	if !ok || !boundedJSON(fields, 0, &remaining) ||
+		contracts.Validate("pads-controls", map[string]any{"type": "layout", "layout": fields}) != nil {
+		return nil
+	}
+	var layout PadLayout
+	if contracts.Unmarshal(fields, &layout) != nil {
+		return nil
+	}
+	if data, err := jsJSON(layout); err != nil || len(data) > padLayoutBytes {
+		return nil
+	}
+	return &layout
 }
 
 // checkedKeys mirrors checkedKeys in controls.ts.
