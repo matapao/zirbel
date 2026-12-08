@@ -19,7 +19,7 @@ import { placeOf, type CatalogGame } from './game-load.ts';
 import { ownPads } from './own-pads.ts';
 import { panePicker } from './pane-picker.ts';
 import { playScreen } from './panes.ts';
-import { splitAsked, splitSearch } from './split-address.ts';
+import { splitAsked, splitSearch, type PanePick } from './split-address.ts';
 import { seatOfSource, splitScreen, type SplitScreen } from './split.ts';
 import { seatReader } from './seat-input.ts';
 import { byId, renderInvite, renderLibrary, renderPairing, renderPlayers, toast } from './view.ts';
@@ -193,7 +193,7 @@ async function run(game: CatalogGame, count: number) {
 
 /** Opens the split screen: a new entry in the history (push), or the one the browser is at. Without a count, it asks
  *  how many panes first. */
-function openSplit(push: boolean, count?: number, picks: readonly (string | undefined)[] = []) {
+function openSplit(push: boolean, count?: number, picks: readonly PanePick[] = []) {
   if (playing || starting || picker || split) return;
   say('');
   if (push) history.pushState(null, '', location.pathname + '?split' + location.hash);
@@ -221,7 +221,7 @@ function openSplit(push: boolean, count?: number, picks: readonly (string | unde
 }
 
 /** Splits the screen into count panes, which play picks. */
-async function enterSplit(count: number, picks: readonly (string | undefined)[]) {
+async function enterSplit(count: number, picks: readonly PanePick[]) {
   starting = true;
   const turn = ++entered;
   try {

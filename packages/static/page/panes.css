@@ -341,3 +341,43 @@
 .split .pane-cover {
   z-index: 1;
 }
+/* A pane's question in place of its games (pane-library.ts ask): join another pane's session, or a new one. */
+.pane-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7em;
+  min-height: 0;
+}
+.pane-ask-title {
+  margin: 0 0 0.3em;
+  font: 700 1.3em var(--z-mono, monospace);
+  letter-spacing: 0.04em;
+  color: var(--z-ink, #f2efe7);
+}
+.pane-answer {
+  min-width: min(16em, 90%);
+  padding: 0.65em 1.2em;
+  border: 1px solid var(--z-line2, #f2efe730);
+  border-radius: 0.6em;
+  background: rgba(17, 14, 34, 0.6);
+  color: var(--z-mute, #bab3cf);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.pane-answer:focus {
+  outline: none;
+}
+.pane-answer.selected,
+.pane-answer:hover {
+  border-color: var(--z-acc, #efbc68);
+  background: rgba(239, 188, 104, 0.08);
+  color: var(--z-ink, #f2efe7);
+}
+.pane-answer.selected {
+  box-shadow: 0 0 0 0.2em rgba(239, 188, 104, 0.35);
+}

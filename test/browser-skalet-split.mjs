@@ -4,7 +4,8 @@
 // there as its own frame and instance, a game for one too: its seat's phone is its place 0 and gets its layouts, Home
 // brings the pane back to its library while the others play on, and only the focused pane is heard. The address keeps
 // the panes' games for a reload, Back leaves every pane in one step, and a game whose zirbel.json says screen.split
-// false is in no pane's library. With Skalet's binary (SKALET=): a net game in two panes is two sessions of its own.
+// false is in no pane's library. With Skalet's binary (SKALET=): a net game in two panes is two sessions of its own, and
+// a pane that picks a game for several another pane plays asks whether to join that pane's session or start a new one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { calls, focused, frames, screen, SKALET, start, status, stub, tap } from './skalet-browser-fixture.mjs';
@@ -137,6 +138,8 @@ test("the library's Split screen: a library in each pane, whose player picks its
   await status(page, () => true, 10_000, paneFrame(page, 4));
   assert.equal(await focusedPane(page), '4');
   assert.equal(search(page), '?split=4&p3=keyboard-dash&p4=keyboard-dash');
+  // A game for one never asks to join another pane's.
+  assert.equal(await page.locator('.pane-ask:visible').count(), 0);
   await page.keyboard.press('Space');
   await status(page, (value) => value.jumps === 1, 10_000, paneFrame(page, 4));
   assert.equal((await status(page, () => true, 10_000, paneFrame(page, 3))).jumps, 0, 'P3’s own instance');
@@ -222,5 +225,66 @@ test(
     assert.equal((await status(page, () => true, 1000, paneFrame(page, 1))).peers, 0);
     assert.equal((await status(page, () => true, 1000, paneFrame(page, 2))).peers, 0);
     assert.ok(one.online && two.online);
+  },
+);
+
+test(
+  'with Skalet: a pane that picks a game for several another pane plays asks to join that one or start a new one',
+  { skip: !SKALET && 'SKALET is not set' },
+  async (t) => {
+    const { served, browser } = await start(t, SKALET);
+    const page = await screen(browser, served.url + '/?split=3');
+    // P1 picks Net dots, which takes a while to start; P2 picks it too: Join P1's is in focus, New beside it.
+    const slow = '**/games/net-dots/index.html';
+    await page.route(slow, async (route) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.continue();
+    });
+    await pane(page, 1).locator('[data-key="p1:net-dots"]').click();
+    await pane(page, 2).locator('[data-key="p2:net-dots"]').click();
+    const ask = pane(page, 2).locator('.pane-ask');
+    await ask.waitFor();
+    assert.equal(await ask.locator('.pane-ask-title').textContent(), 'Net dots');
+    assert.deepEqual(await ask.locator('.pane-answer').allTextContents(), ['Join P1’s Net dots', 'New Net dots']);
+    assert.equal(await focused(page), 'p2:join:1');
+    // Back takes the question back, and the split screen stays.
+    await page.keyboard.press('Escape');
+    await ask.waitFor({ state: 'hidden' });
+    assert.equal(search(page), '?split=3&p1=net-dots');
+    assert.equal(await focused(page), 'p2:net-dots');
+    await page.unroute(slow);
+    await status(page, (value) => value.online, 15_000, paneFrame(page, 1));
+    // Asked again, Enter joins P1's: two members of one session.
+    await page.keyboard.press('Enter');
+    await ask.waitFor();
+    await page.keyboard.press('Enter');
+    const together = (value) => value.online && value.peers === 1;
+    await status(page, together, 15_000, paneFrame(page, 2));
+    await status(page, together, 15_000, paneFrame(page, 1));
+    assert.equal(search(page), '?split=3&p1=net-dots&p2=net-dots@1');
+
+    // In P3, the keyboard moves to New, and Enter starts a session of its own.
+    await pane(page, 3).locator('[data-key="p3:net-dots"]').click();
+    await pane(page, 3).locator('.pane-ask').waitFor();
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await focused(page), 'p3:new');
+    assert.equal(await pane(page, 3).locator('.pane-answer.selected').textContent(), 'New Net dots');
+    await page.keyboard.press('Enter');
+    await status(page, (value) => value.online && value.peers === 0, 15_000, paneFrame(page, 3));
+    assert.equal(search(page), '?split=3&p1=net-dots&p2=net-dots@1&p3=net-dots');
+    assert.equal((await status(page, () => true, 1000, paneFrame(page, 1))).peers, 1);
+
+    // A reload plays them as they were: P2 with P1, P3 alone, each pane in its own space again (the tab keeps them),
+    // where opening as many again would be more than the host lets a guest have.
+    const kept = (k) =>
+      page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? 'null')?.link, 'zirbel.split.p' + k);
+    const [one, three] = [await kept(1), await kept(3)];
+    assert.ok(one && three && one !== three);
+    assert.equal(await kept(2), one);
+    await page.reload();
+    await status(page, together, 15_000, paneFrame(page, 1));
+    await status(page, together, 15_000, paneFrame(page, 2));
+    await status(page, (value) => value.online && value.peers === 0, 15_000, paneFrame(page, 3));
+    assert.deepEqual([await kept(1), await kept(3)], [one, three]);
   },
 );

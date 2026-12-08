@@ -7,7 +7,8 @@
 // holding a credential. A game sharing state (zirbel.send and onRoom, a git clone's .zirbel/game.json with maxPlayers
 // and no net) plays over the built-in rules shared-state-v1: each player's state is its member's value, the room its
 // members. Where the host can't open one, a space in the page lets the game play alone. On a split screen each pane is
-// a member of its own, P1's pane's space joined again by its link by every other pane, one at a time (asAnother).
+// a member of its own, P1's pane's space joined again by its link by every other pane, one at a time (asAnother); on
+// the library's split screen, a pane joins another pane's space so as it chose to (split.ts).
 import type { CatalogGame } from './game-load.ts';
 import { playLink } from './space-link.ts';
 
@@ -43,6 +44,9 @@ const spacesSdk = () =>
     (module) => module.spaces as Spaces,
     () => undefined,
   ));
+
+/** Whether the host has Spaces: where it has none, a game for several plays alone, in a space in the page. */
+export const hasSpaces = () => spacesSdk().then(Boolean);
 
 /** Whether this page's address names a space to join: by the keys a page of the app's own has, join.space=…, or
  *  skalet.space=… from an older host. Plain keys on this page would be its own, never a space's. */
@@ -85,11 +89,12 @@ function asAnother<T>(link: string, join: () => Promise<T>) {
 }
 
 /** The session of a game for several screens: invite is the link for other screens (none for one joined by a link), and
- *  link the space's own, which another pane of this screen joins by (pane: its promise, from P1's pane); room hears a
- *  game sharing state's room as it changes. */
+ *  link the space's own, which another pane of this screen joins by (pane: its promise, from P1's pane); again, the
+ *  space this page had before it was loaded again, whose member it resumes where it still can, rather than open
+ *  another (the host lets a guest open only a few); room hears a game sharing state's room as it changes. */
 export async function gameSession(
   game: CatalogGame,
-  options: { name: string; room(room: Room): void; pane?: Promise<string | undefined> },
+  options: { name: string; room(room: Room): void; pane?: Promise<string | undefined>; again?: string },
 ) {
   const spaces = await spacesSdk();
   if (!spaces) return undefined;
@@ -108,19 +113,26 @@ export async function gameSession(
     history.replaceState(null, '', location.pathname + location.search);
     if (space) invite = link = at;
   } else {
-    try {
-      const opened = await spaces.open({
-        rules,
-        listener: 'play',
-        members: { participants: game.maxPlayers, observers: 4 },
-        binary,
-        graceSeconds: 60,
-      });
-      space = await join(opened.link);
-      link = opened.link;
-      invite = playLink(opened.link, game.id, spaces);
-    } catch (reason) {
-      console.warn('Zirbel: no space for others to join', reason);
+    const before = options.again;
+    space = before ? await join(before).catch(() => undefined) : undefined;
+    if (space && before) {
+      link = before;
+      invite = playLink(before, game.id, spaces);
+    } else {
+      try {
+        const opened = await spaces.open({
+          rules,
+          listener: 'play',
+          members: { participants: game.maxPlayers, observers: 4 },
+          binary,
+          graceSeconds: 60,
+        });
+        space = await join(opened.link);
+        link = opened.link;
+        invite = playLink(opened.link, game.id, spaces);
+      } catch (reason) {
+        console.warn('Zirbel: no space for others to join', reason);
+      }
     }
   }
   space ??= await spaces.join({ link: location.origin + location.pathname, rules, binary }).catch(() => undefined);

@@ -32,8 +32,8 @@ export type Context = {
   /** This screen's own key, click or tap in the game (zirbel.used from its frame). */
   used?: () => void;
   /** A pane of a split screen: its member's name, whether it is heard (frame-document.ts), and P1's pane's space, which
-   *  it joins. */
-  pane?: { name: string; sound: Sound; joins?: Promise<string | undefined> };
+   *  it joins, or its own space before the page was loaded again, which it joins again where it still can. */
+  pane?: { name: string; sound: Sound; joins?: Promise<string | undefined>; again?: string | undefined };
 };
 
 const NAME = /^[a-z][A-Za-z0-9]{0,31}$/;
@@ -89,13 +89,14 @@ export async function playGame(view: HTMLElement, context: Context) {
       }),
     );
   const built = await loadGame(game, place, context.sdk, key, net, context.pane?.sound ?? true);
-  const { name = 'TV', joins } = context.pane ?? {};
+  const { name = 'TV', joins, again } = context.pane ?? {};
   const session =
     game.net || game.shared
       ? await gameSession(game, {
           name,
           room: (room) => post('zirbel.room', room),
           ...(joins ? { pane: joins } : {}),
+          ...(again ? { again } : {}),
         }).catch(() => undefined)
       : undefined;
 

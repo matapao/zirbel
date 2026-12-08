@@ -220,15 +220,25 @@ test("a net game's link for other screens: the host's pageLink to ?game=<id>, el
   assert.equal(linkKeys('https://play.test/#level=2'), undefined);
 });
 
-test("the split screen's address: its panes and each pane's game, which a reload reads back", () => {
-  assert.equal(splitSearch(4, ['derby', undefined, 'kattene-hopper']), '?split=4&p1=derby&p3=kattene-hopper');
+test("the split screen's address: its panes, each pane's game and whose session it joined, which a reload reads back", () => {
+  assert.equal(
+    splitSearch(4, [{ id: 'derby' }, undefined, { id: 'kattene-hopper' }]),
+    '?split=4&p1=derby&p3=kattene-hopper',
+  );
+  assert.equal(splitSearch(3, [{ id: 'derby' }, { id: 'derby', joins: 1 }]), '?split=3&p1=derby&p2=derby@1');
   assert.equal(splitSearch(2, []), '?split=2');
   const read = (search: string) => splitAsked(new URLSearchParams(search));
   assert.deepEqual(read('?split=4&p1=derby&p3=kattene-hopper'), {
     count: 4,
-    picks: ['derby', undefined, 'kattene-hopper', undefined],
+    picks: [{ id: 'derby' }, undefined, { id: 'kattene-hopper' }, undefined],
   });
-  // A pane past the count is none of its; a count out of 2 to 4, or none, asks.
+  assert.deepEqual(read('?split=3&p1=derby&p2=derby@1&p3=derby@1'), {
+    count: 3,
+    picks: [{ id: 'derby' }, { id: 'derby', joins: 1 }, { id: 'derby', joins: 1 }],
+  });
+  // A pane joins only an earlier pane's session; a pane past the count is none of its; a count out of 2 to 4, or none,
+  // asks.
+  assert.deepEqual(read('?split=2&p1=derby@1&p2=derby@3').picks, [{ id: 'derby' }, { id: 'derby' }]);
   assert.deepEqual(read('?split=2&p3=derby'), { count: 2, picks: [undefined, undefined] });
   for (const search of ['?split', '?split=1', '?split=5', '?split=2.5', '?split=x'])
     assert.deepEqual(read(search), { picks: [] });
