@@ -199,8 +199,9 @@ test(
     assert.equal(await panel.locator('img').count(), 0);
     const rows = await panel.locator('.places li').allTextContents();
     assert.equal(rows.length, 2);
-    assert.match(rows[0]!, /^P1Gamepad on this device: Test pad · Red car/);
-    assert.match(rows[1]!, /^P2Phone: Phone/);
+    // Each place says what kind of controller holds it, never which: no gamepad's id, no phone's name.
+    assert.match(rows[0]!, /^P1Gamepad on this device · Red carSwap with…/);
+    assert.match(rows[1]!, /^P2PhoneSwap with…/);
     const accessibility = await new AxeBuilder({ page }).exclude('iframe').analyze();
     assert.deepEqual(
       accessibility.violations

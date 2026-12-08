@@ -1,4 +1,5 @@
-// A pane's own library on a split screen (split.ts): its place, P(k), and who holds it; the games a pane plays (every
+// A pane's own library on a split screen (split.ts): its place, P(k), in its colour once a controller holds it (a player
+// is called by its place alone); the games a pane plays (every
 // game of the library but those that keep out of a split screen, zirbel.json's screen.split false) as small tiles, each
 // its cover's picture (or its hue) and its title; and while nobody holds the pane, the phone card with a QR code of its
 // seat's link, for a phone to take it. Whoever holds the pane picks: its controller's d-pad moves a selection of the
@@ -6,6 +7,7 @@
 // screen's focus, and a click or a tap picks a tile at once.
 import { phoneCard, type Shown } from '../web/phone-card.ts';
 import { nextFocus } from '../web/tv-focus.ts';
+import { PLACE_COLORS } from '../web/tv-places.ts';
 import type { Command } from '../web/tv-input.ts';
 import type { CatalogGame } from './game-load.ts';
 
@@ -30,8 +32,8 @@ export function paneLibrary(
   const box = el('section', 'pane-library');
   box.setAttribute('aria-label', 'P' + place + ': games');
   const head = el('header', 'pane-head');
-  const holder = el('span', 'pane-holder');
-  head.append(el('b', 'pane-place', 'P' + place), holder);
+  head.style.setProperty('--seat', PLACE_COLORS[place - 1] ?? PLACE_COLORS[0]);
+  head.append(el('b', 'pane-place', 'P' + place));
   const list = el('ul', 'pane-games');
   let selected = 0;
   const tiles = games.map((game, at) => {
@@ -87,12 +89,11 @@ export function paneLibrary(
     show(on: boolean) {
       box.hidden = !on;
     },
-    /** Who holds the pane now (none: its card shows the seat's link, where there is one). */
-    held(name: string | undefined, link: Shown | undefined) {
-      holder.textContent = name ?? 'Pick a game';
-      head.classList.toggle('held', name !== undefined);
-      pair.hidden = name !== undefined || !link;
-      if (name === undefined && link) void card.show({ link: link.link, hint: false });
+    /** Whether a controller holds the pane now (none: its card shows the seat's link, where there is one). */
+    held(taken: boolean, link: Shown | undefined) {
+      head.classList.toggle('held', taken);
+      pair.hidden = taken || !link;
+      if (!taken && link) void card.show({ link: link.link, hint: false });
       else card.hide();
     },
     /** A command from the pane's controller or the screen's keyboard: a direction moves the selection, choose picks. */

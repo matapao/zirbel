@@ -57,7 +57,8 @@ test("the library's Split screen: a library in each pane, whose player picks its
   for (const k of [1, 2, 3, 4]) {
     const library = pane(page, k).locator('.pane-library');
     assert.equal(await library.locator('.pane-place').textContent(), 'P' + k);
-    assert.equal(await library.locator('.pane-holder').textContent(), 'Pick a game');
+    // Its header is its place alone: a player is called nothing else.
+    assert.equal(await library.locator('.pane-head').textContent(), 'P' + k);
     const keys = await library.locator('.pane-game').evaluateAll((all) => all.map((one) => one.dataset.key));
     assert.ok(keys.includes(`p${k}:keyboard-dash`) && keys.includes(`p${k}:kattene-hopper`), keys.join());
     assert.ok(!keys.includes(`p${k}:three-spin`), 'screen.split false');
@@ -83,12 +84,13 @@ test("the library's Split screen: a library in each pane, whose player picks its
   await status(page, (value) => value.x > 520, 10_000, paneFrame(page, 1));
   await page.keyboard.up('ArrowRight');
 
-  // A phone takes P2: its name heads P2's library, whose QR code goes. Its d-pad moves P2's selection, never the
-  // screen's focus, and A picks: a game for one, in P2, as its own instance, with the phone its place 0.
+  // A phone takes P2: P2's header takes its colour, and its QR code goes; the name the host gave the phone shows
+  // nowhere. Its d-pad moves P2's selection, never the screen's focus, and A picks: a game for one, in P2, as its own
+  // instance, with the phone its place 0.
   await stub(page, 'seat', [{ seat: 2, n: 3, name: 'iPhone', kind: 'phone', connected: true }]);
-  await page.waitForFunction(
-    () => document.querySelector('.pane[data-place="2"] .pane-holder')?.textContent === 'iPhone',
-  );
+  await pane(page, 2).locator('.pane-head.held').waitFor();
+  assert.equal(await pane(page, 2).locator('.pane-head').textContent(), 'P2');
+  assert.doesNotMatch(await page.locator('body').innerText(), /iPhone/);
   assert.equal(await pane(page, 2).locator('.pane-pair').isHidden(), true);
   await tap(page, 2, { 'dpad.x': 1 });
   assert.equal(await pane(page, 2).locator('.pane-game.selected').getAttribute('data-key'), 'p2:derby');
@@ -168,7 +170,7 @@ test("a phone's d-pad opens the split screen too; an address's games that can't 
   const page = await screen(browser, served.url + '/', errors);
   await page.locator('#games .cart-play').first().waitFor();
   await stub(page, 'seat', [{ seat: 1, n: 2, name: 'Pixel', kind: 'phone', connected: true }]);
-  await page.waitForFunction(() => document.querySelector('#players .chip')?.textContent === 'P1Pixel');
+  await page.waitForFunction(() => document.querySelector('#players .chip')?.textContent === 'P1');
   await tap(page, 1, { 'dpad.y': -1 });
   if ((await focused(page)) === 'full') await tap(page, 1, { 'dpad.x': 1 });
   assert.equal(await focused(page), 'split');
@@ -179,8 +181,8 @@ test("a phone's d-pad opens the split screen too; an address's games that can't 
   assert.equal(await focused(page), 'panes:2');
   await tap(page, 1, { a: 1 });
   await pane(page, 2).locator('.pane-library').waitFor();
-  // P1's phone holds P1's pane: its name heads it, and its d-pad moves P1's selection.
-  assert.equal(await pane(page, 1).locator('.pane-holder').textContent(), 'Pixel');
+  // P1's phone holds P1's pane, whose header takes its colour, and its d-pad moves P1's selection.
+  assert.equal(await pane(page, 1).locator('.pane-head.held').textContent(), 'P1');
   await tap(page, 1, { 'dpad.x': 1 });
   assert.equal(await pane(page, 1).locator('.pane-game.selected').getAttribute('data-key'), 'p1:derby');
   await stub(page, 'seat', []);

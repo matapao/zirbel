@@ -172,7 +172,8 @@ export function checkedPads(value: unknown): PadEntry[] | undefined {
       pads.some((pad) => pad.slot === slot)
     )
       return undefined;
-    pads.push({ slot, kind, name: name.slice(0, 64), connected });
+    // Called by its place in the game, whatever the page named it.
+    pads.push({ slot, kind, name: 'P' + (slot + 1), connected });
   }
   return pads;
 }

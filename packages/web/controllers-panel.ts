@@ -61,7 +61,7 @@ export function controllersPanel(
       const who = controllers.occupant(place);
       item.append(element('strong', 'P' + (place + 1), 'place-tag'));
       const what = element('span', '', 'who');
-      what.textContent = who ? KINDS[who.kind] + (who.name ? ': ' + who.name.slice(0, 40) : '') : 'Empty';
+      what.textContent = who ? KINDS[who.kind] : 'Empty';
       if (label?.name) what.append(element('span', ' · ' + label.name, 'drives'));
       item.append(what);
       if (who) {

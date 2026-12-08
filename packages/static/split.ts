@@ -136,7 +136,7 @@ export function splitScreen(
       const holder = holderOf(pane.seat);
       const link = holder ? undefined : split.pairing(pane.seat);
       pane.library.show(!pane.game);
-      pane.library.held(holder?.name, link);
+      pane.library.held(Boolean(holder), link);
       pane.back.hidden = !pane.game;
       pane.phone.hidden = !pane.playing || !link || !pane.ours;
       pane.phone.setAttribute('aria-expanded', String(!pane.phone.hidden && pane.asked));

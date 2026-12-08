@@ -200,14 +200,8 @@
   letter-spacing: 0.06em;
   color: var(--z-ink, #f2efe7);
 }
-.pane-holder {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.pane-head.held .pane-holder {
-  font-weight: 600;
-  color: var(--z-acc, #efbc68);
+.pane-head.held .pane-place {
+  color: var(--seat);
 }
 .pane-games {
   display: flex;

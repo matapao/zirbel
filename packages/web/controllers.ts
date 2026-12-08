@@ -23,7 +23,8 @@ const unit = (input: unknown) =>
 const milliseconds = (input: unknown) =>
   typeof input === 'number' && Number.isFinite(input) ? Math.min(5000, Math.max(0, input)) : 0;
 
-export type Occupant = { kind: 'phone' | 'own'; name: string };
+/** Who holds a place: what kind of controller, never which (a player is its place). */
+export type Occupant = { kind: 'phone' | 'own' };
 export type Controllers = ReturnType<typeof screenControllers>;
 
 /** The device's own gamepads, as the page reads them; none where the browser has none. */
@@ -126,9 +127,9 @@ export function screenControllers(options: {
   /** Who holds a place: a phone on the host, or one of the device's own gamepads. */
   function occupant(place: number): Occupant | undefined {
     const pad = pads.find((item) => item.slot === place && item.connected);
-    if (pad) return { kind: pad.kind, name: pad.name };
+    if (pad) return { kind: pad.kind };
     const own = local.find((item) => item.place === place);
-    return own && { kind: 'own', name: own.id };
+    return own && { kind: 'own' };
   }
   const free = () => Array.from({ length: MAX_PLACES }, (_, place) => place).filter((place) => !occupant(place));
   function placed(next: LocalPad[]) {

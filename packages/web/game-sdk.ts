@@ -51,7 +51,7 @@ const hostPlaces = () =>
       ...hostPads.map(({ slot, kind, name, connected }) => ({ place: slot, name, kind, connected })),
       ...ownPads
         .filter(({ place }) => !hostPads.some((pad) => pad.slot === place))
-        .map(({ place, id }) => ({ place, name: id.slice(0, 64), kind: 'local' as const, connected: true })),
+        .map(({ place }) => ({ place, name: 'P' + (place + 1), kind: 'local' as const, connected: true })),
     ].sort((a, b) => a.place - b.place),
   );
 const sdk = {
