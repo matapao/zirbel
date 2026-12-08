@@ -29,7 +29,7 @@ export function cleanState(value: unknown): InputState {
   let count = 0;
   for (const key of Object.keys(value)) {
     const level = (value as Record<string, unknown>)[key];
-    if (typeof level !== 'number' || !Number.isFinite(level) || key.length > MAX_ID) continue;
+    if (typeof level !== 'number' || !Number.isFinite(level) || !key || key.length > MAX_ID) continue;
     if (++count > MAX_KEYS) break;
     state[key] = level;
   }
@@ -88,6 +88,9 @@ export function gameControls(
   const latched = new Map<number, Map<string, number>>();
   let pressedNow = new Map<number, Map<string, number>>();
   let held = new Map<number, InputState>();
+  /** When each place's state last changed, in order: value() at no place reads the one that changed last. */
+  const changed = new Map<number, number>();
+  let changes = 0;
   const consumed = new Set<string>();
 
   /** Each place's state now: the page's for phones, this device's own gamepads read as they are. */
@@ -101,6 +104,13 @@ export function gameControls(
     return states;
   }
   const at = (place: number | undefined) => (place === undefined ? [...held.keys()] : [place]);
+  const same = (a: InputState, b: InputState | undefined) =>
+    b !== undefined &&
+    Object.keys(a).length === Object.keys(b).length &&
+    Object.keys(a).every((key) => a[key] === b[key]);
+  /** The places that pressed this frame, the lowest first, as the host's controls read a press at no place. */
+  const pressing = (place: number | undefined) =>
+    place === undefined ? [...pressedNow.keys()].sort((a, b) => a - b) : [place];
   const copy = () => places.map((item) => ({ ...item }));
 
   const api = {
@@ -126,18 +136,18 @@ export function gameControls(
       for (const [place, pressed] of latched)
         if (!now.has(place) && pressed.size) pressedNow.set(place, new Map(pressed));
       latched.clear();
+      for (const place of changed.keys()) if (!now.has(place)) changed.delete(place);
+      for (const [place, state] of now) if (!same(state, held.get(place))) changed.set(place, ++changes);
       held = now;
       for (const key of consumed) if (![...held.values()].some((state) => key in state)) consumed.delete(key);
     },
     pressed(id: string, place?: number) {
       if (consumed.has(id)) return false;
-      const spots = place === undefined ? [...pressedNow.keys()] : [place];
-      return spots.some((spot) => pressedNow.get(spot)?.has(id) ?? false);
+      return pressing(place).some((spot) => pressedNow.get(spot)?.has(id) ?? false);
     },
     pressValue(id: string, place?: number) {
       if (!api.pressed(id, place)) return null;
-      const spots = place === undefined ? [...pressedNow.keys()] : [place];
-      for (const spot of spots) {
+      for (const spot of pressing(place)) {
         const value = pressedNow.get(spot)?.get(id);
         if (value !== undefined) return value;
       }
@@ -148,10 +158,12 @@ export function gameControls(
     },
     value(id: string, place?: number) {
       if (consumed.has(id)) return null;
-      let found: number | null = null;
+      let found: number | null = null,
+        last = -1;
       for (const spot of at(place)) {
-        const level = held.get(spot)?.[id];
-        if (level !== undefined) found = level;
+        const level = held.get(spot)?.[id],
+          order = changed.get(spot) ?? 0;
+        if (level !== undefined && order > last) [found, last] = [level, order];
       }
       return found;
     },

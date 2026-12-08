@@ -245,3 +245,36 @@ test("this device's gamepads that took seats before the host's controls opened t
   pads.poll();
   assert.equal(local.length, 1, 'once');
 });
+
+test("zirbel.controls reads as the host's controls do: a value at no place is the last changed, a press the lowest place's", () => {
+  const controls = gameControls(() => {});
+  const { api } = controls;
+  controls.places([
+    { place: 0, name: 'One', kind: 'phone', connected: true },
+    { place: 1, name: 'Two', kind: 'phone', connected: true },
+  ]);
+  controls.input([
+    { place: 0, s: { speed: 0.2 } },
+    { place: 1, s: { speed: 0.9 } },
+  ]);
+  api.update();
+  controls.input([
+    { place: 0, s: { speed: 0.4 } },
+    { place: 1, s: { speed: 0.9 } },
+  ]);
+  api.update();
+  assert.equal(api.value('speed'), 0.4, 'the slider that moved last');
+  controls.input([
+    { place: 0, s: { speed: 0.4 } },
+    { place: 1, s: { speed: 0.7 } },
+  ]);
+  api.update();
+  assert.equal(api.value('speed'), 0.7);
+  controls.input([
+    { place: 1, s: { speed: 0.7 }, p: { boost: 0.5 } },
+    { place: 0, s: { speed: 0.4 }, p: { boost: 1 } },
+  ]);
+  api.update();
+  assert.equal(api.pressValue('boost'), 1, "the lowest place's");
+  assert.deepEqual(cleanState({ '': 1, a: 1 }), { a: 1 });
+});
