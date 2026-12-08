@@ -1,6 +1,6 @@
 // The pads socket's routing (packages/core/pads.ts) and its pad frames (packages/sdk/pads.ts): screens and their codes,
-// phones joining by a code, frame and code limits, Show on TV, and a screen kept for its resume. The box's own gamepads,
-// the places controllers hold and claims are pads-places.test.ts; the sockets themselves pads.contract.test.ts.
+// phones joining by a code, frame and code limits, Show on TV, and a screen kept for its resume. The places phones hold
+// and claims are pads-places.test.ts; the sockets themselves pads.contract.test.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CODE_LETTERS, WRONG_CODES } from '../packages/core/lobby.ts';
@@ -193,7 +193,7 @@ test('a screen lets its controllers go and rumbles them', () => {
   assert.equal(phone.closed, 4000);
   assert.deepEqual(tv.last('pads'), { type: 'pads', pads: [] });
   // Messages from a socket the screen no longer has are not its.
-  pads.screenMessage(screen, link(), { type: 'claim' });
+  pads.screenMessage(screen, link(), { type: 'claim', place: 1 });
 });
 
 test('a screen is kept 15 s for its resume, with its code and controllers, and then its phones are told it ended', () => {
@@ -257,7 +257,7 @@ test('a screen that closes itself ends at once, and a listener holds 64 screens'
   assert.equal(codes.size, 30, 'never reused while open');
 });
 
-test('Show on TV opens the link on the box’s own screen, which tells the others it is open', () => {
+test('Show on TV opens the link on the host’s own screen, which tells the others it is open', () => {
   const pads = new Pads();
   const laptop = link();
   const screen = pads.openScreen(laptop, 'lan', false)!;

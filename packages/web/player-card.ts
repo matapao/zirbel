@@ -19,7 +19,7 @@ export function toast(text: string, ms = TOAST_MS) {
   if (text && ms) toastTimer = setTimeout(() => line.classList.remove('shown'), ms);
 }
 
-const WORDS = { phone: 'Phone connected', box: 'Gamepad connected', own: 'Gamepad connected' } as const;
+const WORDS = { phone: 'Phone connected', own: 'Gamepad connected' } as const;
 
 /** The card in view (the game's section), for the page's controllers; more opens the Controllers panel. */
 export function playerCard(

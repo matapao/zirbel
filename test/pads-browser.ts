@@ -208,13 +208,13 @@ test(
         .map(({ id }) => id),
       [],
     );
-    // Letting the device's gamepad go, Press A to take P1, a swap, letting go, and a gamepad on the box.
+    // Letting the device's gamepad go, Press A to take P1, a swap, and letting go.
     await panel.getByRole('button', { name: 'Let go of P1’s controller' }).click();
     await panel.getByRole('button', { name: 'Press A to take P1' }).click();
     await panel.getByText('Press A on the controller that takes P1').waitFor();
     await panel.getByLabel('Swap P2 with').selectOption('P4');
     await panel.getByRole('button', { name: 'Let go of P2’s controller' }).click();
-    await panel.getByRole('button', { name: 'Use a controller on the box' }).click();
+    await until(() => screen.sent.some((message) => (message as { type?: string }).type === 'release'), 'release');
     const asked = screen.sent.filter((message) =>
       ['claim', 'move', 'release'].includes((message as { type: string }).type),
     );
@@ -222,10 +222,9 @@ test(
       { type: 'claim', place: 0 },
       { type: 'move', from: 1, to: 3 },
       { type: 'release', slot: 1 },
-      { type: 'claim' },
     ]);
 
-    // Show on TV: the seat goes to the box's screen, and this page becomes the TV's controller, its keyboard a pad.
+    // Show on TV: the seat goes to the host's own screen, and this page becomes the TV's controller, its keyboard a pad.
     await panel.getByRole('button', { name: 'Show on TV' }).click();
     await until(() => screen.sent.some((message) => (message as { type?: string }).type === 'show'), 'show');
     const shown = screen.sent.find((message) => (message as { type?: string }).type === 'show') as { link: string };

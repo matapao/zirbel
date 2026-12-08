@@ -1,8 +1,8 @@
 // A Zirbel box (box mode): pairing with one-time codes, claiming a box no device has paired with, the paired devices'
-// sessions, the box's switches and what is off not running, its TV, the network it answers, and its door.
+// sessions, the box's switches and what is off not running, the network it answers, and its door.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   CODE_MS,
@@ -12,15 +12,7 @@ import {
   sessionToken,
   WRONG_CODES,
 } from '../packages/server/box-pairing.ts';
-import {
-  boxDoor,
-  boxHealth,
-  boxHosts,
-  boxName,
-  boxRequest,
-  isLoopback,
-  onBoxNetwork,
-} from '../packages/server/box-routes.ts';
+import { boxDoor, boxHosts, boxName, boxRequest, isLoopback, onBoxNetwork } from '../packages/server/box-routes.ts';
 import { BoxHarnesses, BoxSettings, harnessesUnavailable, type Capabilities } from '../packages/server/box-settings.ts';
 import type { Processors } from '../packages/server/processors.ts';
 import { at, boxFor, incoming, outgoing, roomy } from './box-fixtures.ts';
@@ -96,9 +88,9 @@ test('a box no device has paired with may be claimed once, and stays claimed aft
   assert.equal(pairing.claimable, false);
   assert.throws(() => pairing.claim(), /already claimed/);
   pairing.revoke(pairing.session('zirbel_session=' + first)!.id);
-  assert.equal(pairing.count, 0);
+  assert.equal(pairing.devices().length, 0);
   assert.equal(new Pairing(folder).claimable, false);
-  // A box paired first through a code (from its setup page) is claimed too.
+  // A box paired first through a code (from the box itself) is claimed too.
   const other = new Pairing(tempDir(t, 'zirbel-box-'));
   other.redeem(other.createCode().code, '127.0.0.1');
   assert.equal(other.claimable, false);
@@ -110,12 +102,7 @@ test('the switches start by what the box can do and how much memory it has, and 
     new BoxSettings(tempDir(t, 'zirbel-box-'), { arch: 'arm64', memoryMB: 906, harnesses: true }).read().harnesses,
     false,
   );
-  const thirtyTwo: Capabilities = {
-    arch: 'arm',
-    memoryMB: 924,
-    model: 'Raspberry Pi 2 Model B Rev 1.1',
-    harnesses: false,
-  };
+  const thirtyTwo: Capabilities = { arch: 'arm', memoryMB: 924, harnesses: false };
   assert.equal(new BoxSettings(tempDir(t, 'zirbel-box-'), thirtyTwo).read().harnesses, false);
   assert.match(harnessesUnavailable(thirtyTwo) ?? '', /aren’t made for this box’s arm system/);
   const folder = tempDir(t, 'zirbel-box-');
@@ -125,23 +112,27 @@ test('the switches start by what the box can do and how much memory it has, and 
     harnesses: true,
     externalMcp: true,
     onboarded: false,
-    setupRequested: false,
-    ownNetwork: false,
-    tv: true,
   });
   assert.equal(new BoxSettings(folder, roomy).read().externalMcp, true);
-  // Settings from before the box's own Wi-Fi have it off; a null is no setting.
+  // Older settings also kept switches the box no longer has, which are read past and not written again; a null is no
+  // setting.
   const older = tempDir(t, 'zirbel-box-');
   writeFileSync(
     join(older, 'settings.json'),
-    JSON.stringify({ version: 1, harnesses: false, externalMcp: true, onboarded: true, setupRequested: false }),
+    JSON.stringify({
+      version: 1,
+      harnesses: false,
+      externalMcp: true,
+      onboarded: true,
+      setupRequested: false,
+      ownNetwork: true,
+      tv: false,
+    }),
   );
-  assert.equal(new BoxSettings(older, roomy).read().ownNetwork, false);
-  // And before the TV, it is as on a new box: on a 64-bit box with the memory for its browser alone.
-  assert.equal(new BoxSettings(older, roomy).read().tv, true);
-  assert.equal(new BoxSettings(older, { ...roomy, memoryMB: 906 }).read().tv, false);
-  assert.equal(new BoxSettings(tempDir(t, 'zirbel-box-'), thirtyTwo).read().tv, false);
-  assert.equal(new BoxSettings(tempDir(t, 'zirbel-box-'), { ...roomy, arch: 'x64' }).read().tv, false);
+  const switches = { version: 1, harnesses: false, externalMcp: true, onboarded: true };
+  assert.deepEqual(new BoxSettings(older, roomy).read(), switches);
+  new BoxSettings(older, roomy).update({ harnesses: false });
+  assert.deepEqual(JSON.parse(readFileSync(join(older, 'settings.json'), 'utf8')), switches);
   writeFileSync(
     join(older, 'settings.json'),
     JSON.stringify({
@@ -201,14 +192,13 @@ test('the door lets the box itself in, sends an unpaired device to the lobby or 
   assert.deepEqual(await boxDoor(box, incoming('127.0.0.1', 'GET', '/'), outgoing().response, at('/')), {
     local: true,
   });
-  // Loopback from another user on the box (its TV's browser) comes as from its network: / goes to the lobby, the rest
-  // needs pairing.
+  // Loopback from another user on the box comes as from its network: / goes to the lobby, the rest needs pairing.
   const stranger = (method: string, path: string) => incoming('::ffff:127.0.0.1', method, path, {}, '', true);
   const tv = outgoing();
   assert.equal(await boxDoor(box, stranger('GET', '/'), tv.response, at('/')), undefined);
   assert.deepEqual([tv.sent.status, tv.sent.headers.location], [303, 'http://zirbel.local:4174/']);
   await assert.rejects(
-    boxDoor(box, stranger('GET', '/api/box/status'), outgoing().response, at('/api/box/status')),
+    boxDoor(box, stranger('GET', '/api/box/settings'), outgoing().response, at('/api/box/settings')),
     /Pair this device/,
   );
   await assert.rejects(
@@ -343,10 +333,10 @@ test('the door lets the box itself in, sends an unpaired device to the lobby or 
     at('/pair'),
   );
   assert.equal(paired.sent.status, 303);
-  assert.equal(box.pairing.count, 2);
+  assert.equal(box.pairing.devices().length, 2);
 });
 
-test('the box API: codes, devices, switches and setup (which wakes the setup service), each from whom it may come', async (t) => {
+test('the box API: codes, devices and switches, each from whom it may come', async (t) => {
   const box = boxFor(t, { arch: 'arm', memoryMB: 924, harnesses: false });
   const local = { local: true };
   const paired = { local: false, device: 'device' };
@@ -373,10 +363,12 @@ test('the box API: codes, devices, switches and setup (which wakes the setup ser
   assert.equal(created.status, 201);
   assert.match(created.json.code, CODE);
   assert.equal(created.json.url, 'http://' + boxName() + '/pair?code=' + created.json.code);
-  const status = await call(local, 'GET', { resource: 'box', pathID: 'status' });
-  assert.deepEqual(Object.keys(status.json), ['box', 'paired', 'claimable', 'settings', 'capabilities']);
-  assert.deepEqual(status.json.capabilities, { arch: 'arm', memoryMB: 924, harnesses: false });
-  await assert.rejects(call(paired, 'GET', { resource: 'box', pathID: 'status' }), /Only the box itself/);
+  // Nothing else is under /api/box/, for the box itself either.
+  for (const pathID of ['status', 'network', 'setup', 'controllers'])
+    assert.equal(
+      await boxRequest(box, incoming('127.0.0.1', 'GET', '/'), outgoing().response, local, { resource: 'box', pathID }),
+      false,
+    );
   await assert.rejects(
     call(paired, 'PUT', { resource: 'box', pathID: 'settings' }, { harnesses: true }),
     /aren’t made for this box/,
@@ -386,24 +378,8 @@ test('the box API: codes, devices, switches and setup (which wakes the setup ser
       .externalMcp,
     true,
   );
-  await assert.rejects(
-    call(paired, 'PUT', { resource: 'box', pathID: 'settings' }, { setupRequested: false }),
-    /Unrecognized key/,
-  );
-  assert.equal(
-    (await call(paired, 'POST', { resource: 'box', pathID: 'setup' }, { requested: true })).json.setupRequested,
-    true,
-  );
-  // The request wakes the setup service through its file, which the service removes when it is done.
-  assert.ok(existsSync(box.setupRequest));
-  await assert.rejects(
-    call(paired, 'POST', { resource: 'box', pathID: 'setup' }, { requested: false }),
-    /Only the box itself/,
-  );
-  assert.equal(
-    (await call(local, 'POST', { resource: 'box', pathID: 'setup' }, { requested: false })).json.setupRequested,
-    false,
-  );
+  for (const gone of [{ setupRequested: false }, { ownNetwork: true }, { tv: true }])
+    await assert.rejects(call(paired, 'PUT', { resource: 'box', pathID: 'settings' }, gone), /Unrecognized key/);
 
   const running = boxFor(t, roomy, 1);
   const { response } = outgoing();
@@ -423,38 +399,4 @@ test('the box API: codes, devices, switches and setup (which wakes the setup ser
     ),
     /A turn is running/,
   );
-});
-
-test('the TV switch wakes the box’s console service where it has one, and says whether it has', async (t) => {
-  const box = boxFor(t);
-  const paired = { local: false, device: 'device' };
-  const put = async (payload: object) => {
-    const { response, sent } = outgoing();
-    await boxRequest(
-      box,
-      incoming(
-        '10.42.0.20',
-        'PUT',
-        '/',
-        { origin: 'http://zirbel.local', 'content-type': 'application/json' },
-        JSON.stringify(payload),
-      ),
-      response,
-      paired,
-      { resource: 'box', pathID: 'settings' },
-    );
-    return JSON.parse(sent.body) as { tv: boolean };
-  };
-  // A box without the console: the switch is kept, and nothing is woken.
-  assert.deepEqual([boxHealth(box).tv, boxHealth(box).canShowTv], [true, false]);
-  assert.equal((await put({ tv: false })).tv, false);
-  assert.ok(!existsSync(box.tvWake));
-  mkdirSync(dirname(box.tvWake));
-  assert.equal(boxHealth(box).canShowTv, true);
-  assert.equal((await put({ tv: true })).tv, true);
-  assert.ok(existsSync(box.tvWake));
-  rmSync(box.tvWake);
-  await put({ tv: true, onboarded: true });
-  assert.ok(!existsSync(box.tvWake), 'a switch kept as it was wakes nothing');
-  await assert.rejects(put({ tv: 'on' }), /expected boolean/);
 });

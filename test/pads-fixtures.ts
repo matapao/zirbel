@@ -1,5 +1,5 @@
-// For the pads socket's routing tests: a fake socket a screen, phone or controller service is held by, with what it is
-// sent, a pad's state, and a screen's controllers and a phone's place as they were last said.
+// For the pads socket's routing tests: a fake socket a screen or phone is held by, with what it is sent, a pad's state,
+// and a screen's controllers and a phone's place as they were last said.
 import type { PadsLink } from '../packages/core/pads.ts';
 
 type Sent = { type: string; [key: string]: unknown };

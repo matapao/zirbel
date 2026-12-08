@@ -48,7 +48,7 @@ func firstOf(values ...string) string {
 
 type options struct {
 	root, lanHost       string
-	padsSocket, spaces  string // the spaces kernel's binary (spaces.go)
+	spaces              string // the spaces kernel's binary (spaces.go)
 	hostOnly, lan, open bool
 	enableMCP, box      bool
 	port, playerPort    int
@@ -69,7 +69,6 @@ func parseOptions() (*options, error) {
 	port := flags.String("port", "", "editor port (default 4173 or ZIRBEL_PORT)")
 	playerPort := flags.String("player-port", "", "player port (default 4174 or ZIRBEL_PLAYER_PORT)")
 	playerHost := flags.String("player-host", "", "host name for LAN links (or ZIRBEL_LAN_HOST)")
-	padsSocket := flags.String("pads-socket", "", "local socket for the box's controller service (or ZIRBEL_PADS_SOCKET)")
 	flags.StringVar(&o.spaces, "spaces-binary", os.Getenv("ZIRBEL_SPACES_BINARY"), "the spaces kernel's binary (or ZIRBEL_SPACES_BINARY)")
 	publicURL := flags.String("public-url", "", "with --host-only --lan: the https origin a proxy that ends TLS serves the players at (or ZIRBEL_PUBLIC_URL)")
 	addressHeader := flags.String("client-address-header", "", "with --public-url: the header the proxy names a request's address in (or ZIRBEL_CLIENT_ADDRESS_HEADER)")
@@ -103,7 +102,6 @@ func parseOptions() (*options, error) {
 		return nil, err
 	}
 	o.lanHost = strings.ToLower(firstOf(*playerHost, os.Getenv("ZIRBEL_LAN_HOST")))
-	o.padsSocket = firstOf(*padsSocket, os.Getenv("ZIRBEL_PADS_SOCKET"))
 	if o.lanHost != "" && !hostPattern.MatchString(o.lanHost) {
 		return nil, errors.New("the player host must be an IPv4 address or hostname")
 	}

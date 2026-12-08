@@ -1,8 +1,8 @@
 // The TV page (public/tv.html), which every player listener serves at /tv: the lobby ten feet away, for a TV's own
-// browser, a console's, a laptop cast to a TV, and the box's HDMI console (AGENTS.md). It is a screen from the moment
-// it opens (pads-client.ts, which keeps its resume token in this tab for the player page it goes to): phones join it by
-// its code and play on it, and so do the gamepads of the box and of this device. Arrows, Enter and Back (a remote's or a keyboard's), any gamepad's d-pad or stick, A and B move around it
-// (tv-input.ts, tv-focus.ts); starting a session goes into the game's player page with the same screen, and
+// browser, a console's, or a laptop cast to a TV. It is a screen from the moment it opens (pads-client.ts, which keeps
+// its resume token in this tab for the player page it goes to): phones join it by its code and play on it, and so do
+// this device's gamepads. Arrows, Enter and Back (a remote's or a keyboard's), any gamepad's d-pad or stick, A and B
+// move around it (tv-input.ts, tv-focus.ts); starting a session goes into the game's player page with the same screen, and
 // leaving the game comes back (tv-return.ts). Another page's Show on TV (open) comes here too. Its script runs in
 // browsers as old as a TV's (Chromium 80): the build targets them, and nothing here needs more.
 import { playerLink } from './lobby-link.ts';
@@ -121,7 +121,7 @@ document.addEventListener('keydown', (event) => {
 
 // Full screen, on a remote's OK, a click or a tap: a gamepad's press is no gesture a browser counts.
 const full = byId<HTMLButtonElement>('full');
-// A browser already full screen (a kiosk, as the box's console is) needs no button for it.
+// A browser already full screen (a kiosk) needs no button for it.
 full.hidden = !document.fullscreenEnabled || matchMedia('(display-mode: fullscreen)').matches;
 full.addEventListener('click', () => {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});

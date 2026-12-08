@@ -49,11 +49,10 @@ func FuzzPadsMessage(f *testing.F) {
 			return c.closing
 		}
 		pads := NewPads(clock)
-		service, tv := &fakePadLink{}, &fakePadLink{}
-		pads.AttachService(service)
-		pads.ServiceMessage(service, padsServiceMessage{Type: "device", Device: 2, Name: "Pad", Standard: true}, nil)
+		tv := &fakePadLink{}
 		held := opened(t, pads.OpenScreen(tv, "lan", true, ""))
 		phone := opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.20", held.code, nil, "", ""))
+		opened(t, pads.OpenPad(&fakePadLink{}, "lan", "192.168.1.21", held.code, nil, "", ""))
 		if screen {
 			message, ok := padMessage(c, contract, data, &padsScreenMessage{})
 			if code := closing(); ok == (code != 0) || code != want {
@@ -73,7 +72,7 @@ func FuzzPadsMessage(f *testing.F) {
 				places = places && place(item)
 			}
 			if !map[string]bool{
-				"claim":   m.Place == nil || place(*m.Place),
+				"claim":   place(m.Place),
 				"release": place(m.Slot),
 				"rumble":  place(m.Slot) && m.Duration >= 0 && m.Duration <= 5000 && m.Strong >= 0 && m.Strong <= 1 && m.Weak >= 0 && m.Weak <= 1,
 				"show":    len(m.Link) <= 256 && link.MatchString(m.Link),

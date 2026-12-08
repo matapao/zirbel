@@ -1,6 +1,6 @@
 // Builds the native Go host with the player runtime from dist/web embedded.
 // Run `pnpm build` first. Usage: node scripts/build-host.mjs [os/arch[/arm]]...
-// Examples: linux/arm/7 (Raspberry Pi 2B), linux/arm64, darwin/arm64, windows/amd64.
+// Examples: linux/arm/7, linux/arm64, darwin/arm64, windows/amd64.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -65,7 +65,7 @@ for (const target of targets.length ? targets : ['']) {
   const env = { ...process.env, CGO_ENABLED: '0' };
   if (goos) Object.assign(env, { GOOS: goos, GOARCH: goarch });
   if (goarm) env.GOARM = goarm;
-  // linux/arm/7 -> zirbel-host-linux-armv7, as the box image's build names it (pi/image/build.mjs).
+  // linux/arm/7 -> zirbel-host-linux-armv7.
   const name =
     'zirbel-host' +
     (target ? '-' + goos + '-' + goarch + (goarm ? 'v' + goarm : '') : '') +

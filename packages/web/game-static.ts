@@ -69,7 +69,7 @@ export function staticFrame(send: (type: string, value: unknown) => void, pads: 
 
   return {
     api: controls.api,
-    /** On a host's player page: the places of the screen's phones and box gamepads and the device's own. */
+    /** On a host's player page: the places of the screen's phones and the device's own gamepads. */
     places(list: ControlPlace[]) {
       prune(list);
       controls.places(list);

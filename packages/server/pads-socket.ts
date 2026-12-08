@@ -1,17 +1,13 @@
-// /pads on a player listener: the WebSocket screens and phones open (packages/core/pads.ts routes between them), and the
-// local socket the box's controller service brings the box's own gamepads over. Text frames carry JSON control
-// messages (a screen's game's layouts, theme and pictures among them, and a phone's input state while it draws one),
-// binary frames pad state (packages/sdk/pads.ts).
-import { chmodSync, lstatSync, unlinkSync } from 'node:fs';
+// /pads on a player listener: the WebSocket screens and phones open (packages/core/pads.ts routes between them). Text
+// frames carry JSON control messages (a screen's game's layouts, theme and pictures among them, and a phone's input
+// state while it draws one), binary frames pad state (packages/sdk/pads.ts).
 import type { IncomingMessage } from 'node:http';
-import { createServer, type Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { loopback } from '../core/lobby.ts';
 import { PADS_CLOSE, type Access, type Pads, type PadsLink } from '../core/pads.ts';
-import { padsPadMessage, padsScreenMessage, padsServiceMessage } from '../sdk/contracts.ts';
+import { padsPadMessage, padsScreenMessage } from '../sdk/contracts.ts';
 import { padsControlsMessage, type PadsControlsMessage } from '../sdk/pad-controls.ts';
-import { MAX_PAD_FRAME } from '../sdk/pads.ts';
 import { clientAddress } from './app-host.ts';
 import { refuseUpgrade, upgradeOrigin } from './http.ts';
 
@@ -27,8 +23,6 @@ const SILENCE = 10_000;
 /** Pad frames to a reader this far behind are dropped, and a reader of control messages this far behind is. */
 const FRAME_BACKLOG = 65_536;
 const BACKLOG = 262_144;
-/** On the local socket: a control message's 4 KB, and the kind byte before it. */
-const SERVICE_MESSAGE = 4096;
 
 type Contract<T> = { safeParse(value: unknown): { success: true; data: T } | { success: false } };
 /** A text frame's JSON message as the contract reads it (the JSON as it came, which the contract holds to its shape), or
@@ -187,92 +181,4 @@ export function padsSockets(pads: Pads, access: Access) {
       }
     },
   };
-}
-
-/** The local socket at path the box's controller service connects to, one connection at a time. Frames both ways are a
- *  u16 length (LE), then a payload: 0 and a JSON control message, or 1, a gamepad's number and its pad state. */
-export async function padsService(pads: Pads, path: string) {
-  // A socket left behind by an earlier run is taken over; anything else at the path is not.
-  try {
-    if (lstatSync(path).isSocket()) unlinkSync(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
-  const connections = new Set<Socket>();
-  const server = createServer((connection) => {
-    connections.add(connection);
-    serve(pads, connection);
-    connection.on('close', () => connections.delete(connection));
-  });
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(path, () => {
-      server.off('error', reject);
-      resolve();
-    });
-  });
-  chmodSync(path, 0o660);
-  return {
-    close() {
-      server.close();
-      for (const connection of connections) connection.destroy();
-    },
-  };
-}
-
-function serve(pads: Pads, connection: Socket) {
-  const link: PadsLink = {
-    text(message) {
-      if (connection.writableLength > BACKLOG) {
-        connection.destroy();
-        return;
-      }
-      const payload = Buffer.from(JSON.stringify(message));
-      const head = Buffer.alloc(3);
-      head.writeUInt16LE(payload.length + 1, 0);
-      connection.write(Buffer.concat([head, payload]));
-    },
-    binary() {},
-    close() {
-      connection.destroy();
-    },
-  };
-  pads.attachService(link);
-  let pending = Buffer.alloc(0);
-  // A frame that isn't one ends the connection; the service connects again.
-  const payload = (frame: Buffer) => {
-    if (frame[0] === 1 && frame.length >= 2 && frame.length <= 2 + MAX_PAD_FRAME)
-      return pads.serviceInput(link, frame[1]!, frame.subarray(2));
-    if (frame[0] !== 0 || frame.length > 1 + SERVICE_MESSAGE) return false;
-    let value: unknown;
-    try {
-      value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame.subarray(1)));
-    } catch {
-      return false;
-    }
-    const message = padsServiceMessage.safeParse(value);
-    if (message.success) pads.serviceMessage(link, message.data);
-    return message.success;
-  };
-  connection.on('data', (data) => {
-    // No encoding is set on the socket, so its data are bytes.
-    const chunk = typeof data === 'string' ? Buffer.from(data) : data;
-    pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
-    while (pending.length >= 2) {
-      const length = pending.readUInt16LE(0);
-      if (length < 1 || length > 1 + SERVICE_MESSAGE) {
-        connection.destroy();
-        return;
-      }
-      if (pending.length < 2 + length) return;
-      const frame = pending.subarray(2, 2 + length);
-      pending = pending.subarray(2 + length);
-      if (!payload(frame)) {
-        connection.destroy();
-        return;
-      }
-    }
-  });
-  connection.on('error', () => {});
-  connection.on('close', () => pads.serviceGone(link));
 }

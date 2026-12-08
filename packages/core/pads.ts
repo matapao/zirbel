@@ -1,16 +1,14 @@
 // The pads socket's routing. A screen is any page that shows a game; each of its controllers holds a place on it, P1 to
 // P8 (0 to 7): phones, which join it by its link's token or the code a person types (which lasts 10 minutes, then the
-// screen gets another), and the box's own gamepads, which its controller service reads (the screen's own device
-// gamepads are the page's, and it says which places they hold). The host never keeps input: it checks a pad frame's
-// shape (sdk/pads.ts) or a phone's input state's, writes the controller's place into it and passes it to the screen,
-// and it only looks for a button going down, which may take a controller to a screen or a place. A screen's game may
-// give its phones a layout to draw (pad-controls.ts). A screen is kept 15 s after its socket drops, so a page that
-// navigates resumes it (the new page says its own labels and layouts), and a phone's place 60 s, and a box gamepad's
-// too, by its uid, when it goes and comes back (a Bluetooth gamepad that reconnects, the service restarting).
-// packages/server/pads-socket.ts carries this over WebSocket at /pads and the box's local socket; the Go host runs the
-// same (host/pads.go), and test/pads.contract.test.ts holds the two alike.
+// screen gets another); the screen's own device gamepads are the page's, and it says which places they hold. The host
+// never keeps input: it checks a pad frame's shape (sdk/pads.ts) or a phone's input state's, writes the phone's place
+// into it and passes it to the screen, and it only looks for a button going down, which may take a phone to a place. A
+// screen's game may give its phones a layout to draw (pad-controls.ts). A screen is kept 15 s after its socket drops,
+// so a page that navigates resumes it (the new page says its own labels and layouts), and a phone's place 60 s.
+// packages/server/pads-socket.ts carries this over WebSocket at /pads; the Go host runs the same (host/pads.go), and
+// test/pads.contract.test.ts holds the two alike.
 import { randomBytes } from 'node:crypto';
-import type { PadsPadMessage, PadsScreenMessage, PadsServiceMessage } from '../sdk/contracts.ts';
+import type { PadsPadMessage, PadsScreenMessage } from '../sdk/contracts.ts';
 import type { PadsControlsMessage } from '../sdk/pad-controls.ts';
 import { decodePad } from '../sdk/pads.ts';
 import { CodeTries, loopback, newCode, readCode } from './lobby.ts';
@@ -31,7 +29,6 @@ import {
   SCREENS,
   slots,
   type Access,
-  type Device,
   type Label,
   type PadsLink,
   type Phone,
@@ -47,26 +44,18 @@ export const ALL_WRONG = 100;
 const HOUR = 3_600_000;
 
 export class Pads extends PadPlaces {
-  private readonly devices = new Map<number, Device>();
-  private service: PadsLink | undefined;
   private order = 0;
   private readonly tries: CodeTries;
   /** The wrong codes since the first of this hour. */
   private wrong = { since: 0, count: 0 };
-  /** The controller service's last view of the box's controllers and Bluetooth, while it is connected. */
-  controllers: Record<string, unknown> | undefined;
-  /** Called with each view the service sends (Box settings' controllers wait on it). */
-  viewed?: () => void;
-  /** Where box gamepads that went were, by their uid: one back within a minute takes its place again. */
-  private readonly away = new Map<string, { screen: Screen; place: number; at: number }>();
 
   constructor(now = Date.now) {
     super(now);
     this.tries = new CodeTries(now);
   }
 
-  /** A screen's socket on a listener: the screen its resume names there, or a new one. box: the socket is the box's own
-   *  (from loopback). A resumed screen's labels and local places are the new page's to say. Undefined when the listener
+  /** A screen's socket on a listener: the screen its resume names there, or a new one. box: the socket is this device's
+   *  own (from loopback), a screen Show on TV may show on. A resumed screen's labels and local places are the new page's to say. Undefined when the listener
    *  holds all the screens it may; the link is closed. */
   openScreen(link: PadsLink, access: Access, box: boolean, resume = '') {
     const tv = this.tv(access);
@@ -102,10 +91,6 @@ export class Pads extends PadPlaces {
         controls: noControls(),
       };
       this.screens.set(screen.id, screen);
-      // The box's own screen takes every box gamepad that is on no screen.
-      if (box)
-        for (const device of this.devices.values())
-          if (!device.on && free(screen) >= 0) this.seat(device, screen, free(screen));
     }
     link.text(this.about(screen));
     this.list(screen);
@@ -128,19 +113,16 @@ export class Pads extends PadPlaces {
       const held = screen.slots[message.slot];
       if (!held) return;
       screen.slots[message.slot] = undefined;
-      if (held.kind === 'phone') {
-        held.gone = true;
-        this.letGo(held);
-        held.link.close(PADS_CLOSE.released);
-      } else held.on = undefined;
+      held.gone = true;
+      this.letGo(held);
+      held.link.close(PADS_CLOSE.released);
       this.list(screen);
     } else if (message.type === 'rumble') {
       const held = screen.slots[message.slot];
       const { duration, strong, weak } = message;
-      if (held?.kind === 'phone') held.link.text({ type: 'rumble', slot: message.slot, duration, strong, weak });
-      else if (held) this.service?.text({ type: 'rumble', device: held.id, duration, strong, weak });
+      held?.link.text({ type: 'rumble', slot: message.slot, duration, strong, weak });
     } else if (message.type === 'show') {
-      const target = this.newestBox((item) => item !== screen && item.access === screen.access, false);
+      const target = this.newestBox((item) => item !== screen && item.access === screen.access);
       if (!target) return;
       if (target.link) target.link.text({ type: 'open', link: message.link });
       else target.open = message.link;
@@ -160,9 +142,7 @@ export class Pads extends PadPlaces {
     else {
       screen.local = new Set(message.places);
       // A place the screen's own gamepad took is no longer to be claimed.
-      this.claims = this.claims.filter(
-        (claim) => claim.screen !== screen || claim.place === undefined || !screen.local.has(claim.place),
-      );
+      this.claims = this.claims.filter((claim) => claim.screen !== screen || !screen.local.has(claim.place));
     }
   }
 
@@ -296,111 +276,6 @@ export class Pads extends PadPlaces {
     this.list(screen);
   }
 
-  /** The box's controller service connected: it replaces any other, whose gamepads are gone. */
-  attachService(link: PadsLink) {
-    const old = this.service;
-    if (old) {
-      this.serviceGone(old);
-      old.close(PADS_CLOSE.done);
-    }
-    this.service = link;
-  }
-
-  /** A control message from the service: a gamepad appeared or went, or its view of the controllers. */
-  serviceMessage(link: PadsLink, message: PadsServiceMessage) {
-    if (link !== this.service) return;
-    if (message.type === 'controllers') {
-      this.controllers = message;
-      this.viewed?.();
-      return;
-    }
-    const known = this.devices.get(message.device);
-    if (message.type === 'gone') {
-      if (known) this.leave(known, true);
-      this.devices.delete(message.device);
-    } else if (known) {
-      Object.assign(known, { name: message.name, standard: message.standard, uid: message.uid });
-      if (known.on) this.list(known.on);
-    } else {
-      const device: Device = {
-        kind: 'box',
-        id: message.device,
-        name: message.name,
-        standard: message.standard,
-        uid: message.uid,
-        place: 0,
-        pressed: 0,
-        rate: { window: 0, count: 0 },
-      };
-      this.devices.set(device.id, device);
-      // One that went a moment ago takes its place again, where it is still free; else the box's own screen takes it.
-      const back = message.uid === undefined ? undefined : this.away.get(message.uid);
-      if (message.uid !== undefined) this.away.delete(message.uid);
-      if (
-        back &&
-        this.now() - back.at < PAD_RESUME &&
-        this.screens.get(back.screen.id) === back.screen &&
-        open(back.screen, back.place)
-      )
-        this.seat(device, back.screen, back.place);
-      else {
-        const target = this.newestBox();
-        if (target) this.seat(device, target, free(target));
-      }
-    }
-  }
-
-  /** A gamepad's state from the service: false for one that isn't a pad state. A gamepad on no screen whose button goes
-   *  down joins the newest screen that claims one (its A, for a claim of a place: that place), or else the box's own
-   *  screen; one on a screen whose A goes down while it claims a free place takes it. */
-  serviceInput(link: PadsLink, id: number, frame: Uint8Array) {
-    if (!decodePad(frame)) return false;
-    const device = this.devices.get(id);
-    if (link !== this.service || !device || !this.counts(device.rate)) return true;
-    const pressed = new DataView(frame.buffer, frame.byteOffset, frame.byteLength).getUint32(4, true);
-    const down = pressed & ~device.pressed;
-    device.pressed = pressed;
-    if (device.on && (down & A) !== 0) this.claimed(device, device.on);
-    else if (!device.on && down) {
-      const at = this.now();
-      this.claims = this.claims.filter((claim) => at - claim.at < CLAIM);
-      const claim = this.claims.findLast((item) =>
-        item.place === undefined ? free(item.screen) >= 0 : (down & A) !== 0 && open(item.screen, item.place),
-      );
-      this.claims = this.claims.filter((item) => item !== claim);
-      const target = claim?.screen ?? this.newestBox();
-      if (target) this.seat(device, target, claim?.place ?? free(target));
-    }
-    if (device.on) this.forward(device.on, device.place, frame);
-    return true;
-  }
-
-  /** The service's connection closed: its gamepads are gone. */
-  serviceGone(link: PadsLink) {
-    if (link !== this.service) return;
-    this.service = undefined;
-    this.controllers = undefined;
-    for (const device of this.devices.values()) this.leave(device, true);
-    this.devices.clear();
-  }
-
-  /** Whether the box's controller service is connected. */
-  get connected() {
-    return this.service !== undefined;
-  }
-
-  /** The screen a box gamepad is on now, by its number: its code, whether it is the box's own, and its place there. */
-  screenOf(id: number) {
-    const device = this.devices.get(id);
-    return device?.on ? { code: device.on.code, box: device.on.box, place: device.place } : undefined;
-  }
-
-  /** Sends the service a control message: false while none is connected. */
-  toService(message: object) {
-    this.service?.text(message);
-    return this.service !== undefined;
-  }
-
   /** Ends the screens whose sockets dropped longer ago than their resume keeps them, gives the others whose code is 10
    *  minutes old another (which they hear), and forgets old claims and places. */
   sweep() {
@@ -413,21 +288,6 @@ export class Pads extends PadPlaces {
       }
       for (const [token, kept] of screen.kept) if (at - kept.at >= PAD_RESUME) screen.kept.delete(token);
     }
-    for (const [uid, away] of this.away)
-      if (at - away.at >= PAD_RESUME || !this.screens.has(away.screen.id)) this.away.delete(uid);
     this.claims = this.claims.filter((claim) => at - claim.at < CLAIM);
-  }
-
-  /** A gamepad leaves its screen; one that goes (away) is remembered there by its uid for a while. */
-  private leave(device: Device, away = false) {
-    const screen = device.on;
-    if (!screen) return;
-    if (away && device.uid !== undefined) {
-      if (this.away.size >= KEPT) this.away.delete(this.away.keys().next().value!);
-      this.away.set(device.uid, { screen, place: device.place, at: this.now() });
-    }
-    device.on = undefined;
-    screen.slots[device.place] = undefined;
-    this.list(screen);
   }
 }

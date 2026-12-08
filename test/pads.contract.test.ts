@@ -1,14 +1,13 @@
 // The pads socket on both hosts: `node dist/server.mjs --host-only` and the Go host (host/bin/zirbel-host). Screens and
-// phones on /pads of the LAN listener, through the pages' own client (packages/web/pads-client.ts) and by hand, and the
-// box's gamepads on its local socket (--pads-socket), with the same answers from each host.
-// The host, the sockets and the fake controller service are pads-contract-fixture.ts.
+// phones on /pads of the LAN listener, through the pages' own client (packages/web/pads-client.ts) and by hand, with
+// the same answers from each host.
+// The host and the sockets are pads-contract-fixture.ts.
 import assert from 'node:assert/strict';
-import { statSync } from 'node:fs';
 import { test } from 'node:test';
 import { lanAddresses } from '../packages/server/http.ts';
 import { decodePad, openPad, type PadInfo } from '../packages/web/pads-client.ts';
 import { hostsUnderTest } from './helpers.ts';
-import { inbox, ofType, raw, screen, service, slotted, startHost, state, unix } from './pads-contract-fixture.ts';
+import { inbox, ofType, raw, screen, slotted, startHost, state } from './pads-contract-fixture.ts';
 
 const hosts = hostsUnderTest();
 const CODE = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/;
@@ -23,7 +22,7 @@ for (const host of hosts) {
     assert.match(String(about.code), CODE);
     assert.match(String(about.token), /^[\w-]{32}$/);
     assert.match(String(about.resume), /^[\w-]{32}$/);
-    // From loopback: the box's own screen, so a TV is open.
+    // From loopback: the host's own screen, so a TV is open.
     assert.deepEqual([about.type, about.box, about.tv], ['screen', true, true]);
     assert.deepEqual(await tv.messages.next(), { type: 'pads', pads: [] });
 
@@ -89,6 +88,7 @@ for (const host of hosts) {
       [(s: ReturnType<typeof raw>) => s.ws.send('{'), 1007],
       [(s: ReturnType<typeof raw>) => s.send({ type: 'release', slot: 8 }), 1008],
       [(s: ReturnType<typeof raw>) => s.send({ type: 'claim', more: 1 }), 1008],
+      [(s: ReturnType<typeof raw>) => s.send({ type: 'claim' }), 1008],
       [(s: ReturnType<typeof raw>) => s.send({ type: 'show', link: 'http://evil.example/join/x' }), 1008],
       [
         (s: ReturnType<typeof raw>) => s.send({ type: 'labels', labels: [{ place: 0, name: 'Red', color: 'red' }] }),
@@ -287,80 +287,6 @@ for (const host of hosts) {
       second.send(state([1, 0]));
       assert.equal(await placeOf(second), 5);
       assert.deepEqual([(await tv.frames.next())[0], (await tv.frames.next())[0]], [0, 5]);
-    },
-  );
-
-  test(
-    host.name + ' host takes the box’s own gamepads from its controller service on the local socket',
-    { skip: !unix },
-    async (t) => {
-      const { lan, socket } = await startHost(t, host.command);
-      assert.equal(statSync(socket).mode & 0o777, 0o660);
-      const tv = screen(t, lan);
-      await tv.screens.next();
-      await tv.lists.next();
-      const box = await service(t, socket);
-      box.json({ type: 'device', device: 2, name: 'Test pad', standard: true });
-      assert.deepEqual(await tv.lists.next(), [
-        { slot: 0, place: 0, kind: 'box', name: 'Test pad', connected: true, label: null },
-      ]);
-      box.input(2, state([0], 5));
-      assert.deepEqual([...(await tv.frames.next())], slotted(state([0]), 0));
-      tv.held.rumble(0, { duration: 250, strong: 0.75, weak: 0.25 });
-      assert.deepEqual(await box.messages.next(), {
-        type: 'rumble',
-        device: 2,
-        duration: 250,
-        strong: 0.75,
-        weak: 0.25,
-      });
-
-      // Let go, it joins the screen that claims one when its button goes down, and goes back when that screen ends.
-      const other = screen(t, lan);
-      await other.lists.next();
-      other.held.claim();
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      tv.held.release(0);
-      assert.deepEqual(await tv.lists.next(), []);
-      box.input(2, state([0]));
-      box.input(2, state([0, 1]));
-      assert.deepEqual(await other.lists.next((pads) => pads.length === 1), [
-        { slot: 0, place: 0, kind: 'box', name: 'Test pad', connected: true, label: null },
-      ]);
-      assert.deepEqual([...(await other.frames.next())], slotted(state([0, 1]), 0));
-      other.held.close();
-      assert.deepEqual(await tv.lists.next(), [
-        { slot: 0, place: 0, kind: 'box', name: 'Test pad', connected: true, label: null },
-      ]);
-      // Press A to take a place.
-      tv.held.claim(4);
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      box.input(2, state([1]));
-      box.input(2, state([0, 1]));
-      assert.deepEqual(await tv.lists.next(), [
-        { slot: 4, place: 4, kind: 'box', name: 'Test pad', connected: true, label: null },
-      ]);
-      box.json({ type: 'gone', device: 2 });
-      assert.deepEqual(await tv.lists.next(), []);
-
-      // One service at a time: a new connection replaces the old, whose gamepads are gone.
-      box.json({ type: 'device', device: 4, name: 'Old pad', standard: false });
-      await tv.lists.next((pads) => pads.length === 1);
-      const again = await service(t, socket);
-      await box.ended;
-      assert.deepEqual(await tv.lists.next(), []);
-      again.json({ type: 'controllers', devices: [], found: [], scanning: false });
-      again.json({ type: 'device', device: 15, name: 'New pad', standard: true });
-      assert.deepEqual(await tv.lists.next(), [
-        { slot: 0, place: 0, kind: 'box', name: 'New pad', connected: true, label: null },
-      ]);
-      // A frame that isn't one ends the connection.
-      again.json({ type: 'device', device: 16, name: 'Too many', standard: true });
-      await again.ended;
-      assert.deepEqual(await tv.lists.next(), []);
-      const third = await service(t, socket);
-      third.frame(Buffer.from([1, 0, 0, 0]));
-      await third.ended;
     },
   );
 }

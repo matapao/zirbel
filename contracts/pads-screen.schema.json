@@ -16,7 +16,8 @@
         }
       },
       "required": [
-        "type"
+        "type",
+        "place"
       ],
       "additionalProperties": false
     },

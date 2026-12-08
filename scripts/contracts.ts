@@ -11,9 +11,6 @@ import {
   asset,
   attachment,
   ClientMessage,
-  controllersAddress,
-  controllersScan,
-  controllersView,
   frontHeaders,
   id,
   lobbyFile,
@@ -22,7 +19,6 @@ import {
   lobbyStart,
   padsPadMessage,
   padsScreenMessage,
-  padsServiceMessage,
   portableRelease,
   project,
   proposalInput,
@@ -83,19 +79,14 @@ const schemas = {
   'lobby-join': lobbyJoin,
   'lobby-offer': lobbyOffer,
   'lobby-file': lobbyFile,
-  // The pads socket's control messages: a screen's and a phone's on /pads, the box's controller service's on the local socket.
+  // The pads socket's control messages: a screen's and a phone's on /pads.
   'pads-screen': padsScreenMessage,
   // A screen's layouts, theme and pictures for its phones, refused whole (the screen hears so) when one fails this.
   'pads-controls': padsControlsMessage,
   'pads-pad': padsPadMessage,
-  'pads-service': padsServiceMessage,
   // The arguments of the MCP tools for the game's files (packages/server/mcp-files.ts).
   'mcp-read-file': readFileInput,
   'mcp-write-files': writeFilesInput,
-  // Box settings' controllers, and the controllers service's view of them (packages/server/box-controllers.ts).
-  'controllers-scan': controllersScan,
-  'controllers-address': controllersAddress,
-  'controllers-view': controllersView,
   // The spaces kernel's start line and its local socket's answers (packages/server/spaces.ts).
   'spaces-start': spacesStart,
   'spaces-opened': spacesOpened,
