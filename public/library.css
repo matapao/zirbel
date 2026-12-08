@@ -141,7 +141,7 @@
 .cart-grip {
   display: block;
   height: calc(var(--cart-w) * 0.075);
-  margin: 0 calc(var(--cart-w) * -0.07);
+  margin: 0 calc(var(--cart-w) * -0.07) calc(var(--cart-w) * 0.035);
   border-radius: inherit;
   background: repeating-linear-gradient(
     180deg,
@@ -149,16 +149,6 @@
     rgba(255, 255, 255, 0.08) 1px 2px,
     rgba(0, 0, 0, 0) 2px calc(var(--cart-w) * 0.024)
   );
-}
-.cart-brand {
-  display: block;
-  padding: calc(var(--cart-w) * 0.012) 0 calc(var(--cart-w) * 0.022);
-  font: 700 calc(var(--cart-w) * 0.056) / 1 var(--z-mono);
-  letter-spacing: 0.04em;
-  color: rgba(255, 244, 220, 0.5);
-}
-.cart-brand::before {
-  content: 'zirbel';
 }
 /* The label: the cover's picture with a band in the game's hue, or a sunset over a grid. */
 .cart-label {

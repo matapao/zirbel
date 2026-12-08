@@ -28,7 +28,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 }
 
 /** A phone's outline: its body, its screen and its button. */
-function phone() {
+export function phoneOutline() {
   const picture = document.createElementNS(SVG, 'svg');
   picture.setAttribute('viewBox', '0 0 16 24');
   picture.setAttribute('class', 'phone-card-phone');
@@ -55,7 +55,7 @@ export function phoneCard(options: CardOptions) {
   const codeLine = el('span', 'phone-card-at');
   codeLine.append(el('span', 'phone-card-dot', ' · '), code);
   const title = el('span', 'phone-card-title');
-  title.append(phone(), el('span', '', 'Play with your phone'), codeLine);
+  title.append(phoneOutline(), el('span', '', 'Play with your phone'), codeLine);
   const hint = el('span', 'phone-card-hint', HINT);
   if (options.place !== undefined) text.append(el('span', 'phone-card-place', 'P' + options.place));
   text.append(title, hint);

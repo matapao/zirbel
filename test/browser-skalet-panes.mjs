@@ -1,10 +1,12 @@
 // The static player's game as it plays (packages/static/panes.ts), with the stub controls: a game is an entry in the
-// browser's history, which its Back leaves in one step, with nothing of Zirbel's on the screen but the phone card while
-// nobody holds P1, a card that never takes focus from the game; a game for several on one screen asks how many play
-// here (pane-picker.ts) and splits the screen into a pane each, with hairlines between them and a card of its own in
-// each pane nobody holds, whose QR code asks for that pane's seat; the phone at seat 2 drives pane 2 as its gamepad 0,
-// its layouts go to that seat alone, and only P1's pane is heard. With Skalet's binary (SKALET=): the panes of a net game
-// are members of one session, whose invitation for other screens waits while a card shows (skalet-browser-fixture.mjs).
+// browser's history, which its Back leaves in one step, with nothing of Zirbel's on the screen but the phone card, a
+// card that never takes focus from the game; compact until this screen plays, then a phone button that opens it while
+// a place is free, at any time, and this screen's keys, clicks and taps stay the game's (phone-corner.ts); a game for
+// several on one screen asks how many play here (pane-picker.ts) and splits the screen into a pane each, with
+// hairlines between them and a card of its own in each pane nobody holds, whose QR code asks for that pane's seat,
+// until this screen plays in that pane; the phone at seat 2 drives pane 2 as its gamepad 0, its layouts go to that
+// seat alone, and only P1's pane is heard. With Skalet's binary (SKALET=): the panes of a net game are members of one
+// session, whose invitation for other screens waits while a card shows (skalet-browser-fixture.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { calls, focused, frames, screen, SKALET, start, status, stub, tap } from './skalet-browser-fixture.mjs';
@@ -28,12 +30,13 @@ test("a game is an entry in the history: Back leaves it, and nothing of Zirbel's
   await status(page, (value) => value.files === 'read');
   assert.equal(await page.evaluate(() => history.length), before + 1, 'and none for its frame');
 
-  // No bar, no buttons: the game, and the card with one QR code of the controller link, for the next free seat.
-  assert.equal(await page.locator('#game header, #game button').count(), 0);
+  // No bar, no buttons: the game, and the card, compact, with one QR code of the controller link, for the next free seat.
+  assert.equal(await page.locator('#game header, #game button').filter({ visible: true }).count(), 0);
   const corner = page.locator('#game .phone-card.card-corner');
   await corner.locator('img.qr').waitFor();
   assert.equal(await page.locator('#game img.qr').count(), 1);
   assert.equal(await corner.getAttribute('data-state'), 'shown');
+  assert.match(await corner.getAttribute('class'), /\bcompact\b/);
   assert.match(
     await corner.getAttribute('data-link'),
     /\/\.skalet\/controller#skalet\.space=0123456789ab&skalet\.invite=stub$/,
@@ -43,17 +46,23 @@ test("a game is an entry in the history: Back leaves it, and nothing of Zirbel's
     await corner.locator('.phone-card-hint').textContent(),
     'Scan with your phone’s camera to use it as a controller',
   );
-  // It takes the pointer itself, and never the focus: a click on it leaves the game's frame focused.
+  // It takes the pointer itself, and never the focus: a click on it leaves the game's frame focused, and folds it into
+  // the phone button in its corner.
   assert.equal(await corner.evaluate((shown) => getComputedStyle(shown).pointerEvents), 'auto');
   await corner.click();
   assert.equal(await page.evaluate(() => document.activeElement?.className), 'game-frame');
+  await corner.waitFor({ state: 'hidden' });
+  const button = page.getByRole('button', { name: 'Play with your phone' });
+  await button.waitFor();
 
-  // A phone takes P1: the card goes, with a word; it comes back as the phone leaves.
+  // A phone takes P1, with a word: a game for one has no place left, so the button goes, and comes back as the phone
+  // leaves; the card doesn't.
   await stub(page, 'seat', [{ seat: 1, n: 2, name: 'Pixel', kind: 'phone', connected: true }]);
   await page.waitForFunction(() => document.querySelector('#toast.shown')?.textContent === 'P1Pixelconnected');
-  await corner.waitFor({ state: 'hidden' });
+  await button.waitFor({ state: 'hidden' });
   await stub(page, 'seat', [{ seat: 2, n: 3, name: 'iPhone', kind: 'phone', connected: true }]);
-  await page.waitForFunction(() => document.querySelector('#game .phone-card')?.dataset.state === 'shown');
+  await button.waitFor();
+  assert.equal(await corner.getAttribute('data-state'), 'hidden');
   await stub(page, 'seat', []);
 
   // Escape is the game's: it stays. Back leaves in one step, to the library with the game's box in focus.
@@ -71,6 +80,88 @@ test("a game is an entry in the history: Back leaves it, and nothing of Zirbel's
   await status(page, (value) => value.files === 'read');
   await page.goBack();
   await page.locator('#library-view').waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('this screen plays with the phone card out of its way, and a phone can join at any time without leaving', async (t) => {
+  const { served, browser } = await start(t);
+  const errors = [];
+  const page = await screen(browser, served.url + '/', errors);
+  await page.locator('[data-key="game:keyboard-dash"]').click();
+  await status(page);
+  const corner = page.locator('#game .phone-card.card-corner');
+  const button = page.getByRole('button', { name: 'Play with your phone' });
+  const box = (locator) => locator.evaluate((node) => node.getBoundingClientRect().toJSON());
+  const inGame = () => page.evaluate(() => document.activeElement?.className);
+  // Nobody plays yet: the card shows compact, its QR code beside its words, as low as the library's.
+  await corner.locator('img.qr').waitFor();
+  assert.match(await corner.getAttribute('class'), /\bcompact\b/);
+  assert.ok((await box(corner)).height < 140, JSON.stringify(await box(corner)));
+  assert.equal(await button.isHidden(), true);
+
+  // This screen's first key is the game's, and folds the card into the phone button in its corner.
+  await page.keyboard.press('Space');
+  await status(page, (value) => value.jumps === 1);
+  await corner.waitFor({ state: 'hidden' });
+  await button.waitFor();
+  assert.equal(await button.getAttribute('aria-expanded'), 'false');
+  const small = await box(button);
+  assert.ok(small.width <= 60 && small.left < 40 && small.bottom > 680, JSON.stringify(small));
+  assert.equal(await inGame(), 'game-frame');
+
+  // The button opens the card full size, over it, and leaves the focus in the game, whose next key folds it again.
+  await button.click();
+  await page.waitForFunction(() => document.querySelector('#game .phone-card')?.dataset.state === 'shown');
+  assert.match(await corner.getAttribute('class'), /\bopen\b/);
+  assert.doesNotMatch(await corner.getAttribute('class'), /\bcompact\b/);
+  assert.equal(await button.getAttribute('aria-expanded'), 'true');
+  assert.ok((await box(corner)).bottom <= (await box(button)).top, 'the card over its button');
+  assert.match(await corner.getAttribute('data-link'), /\/\.skalet\/controller#/);
+  assert.equal(await inGame(), 'game-frame');
+  await page.keyboard.press('Space');
+  await status(page, (value) => value.jumps === 2);
+  await corner.waitFor({ state: 'hidden' });
+  // A click in the game folds it as well, and so does a phone taking a place.
+  await button.click();
+  await page.waitForFunction(() => document.querySelector('#game .phone-card')?.dataset.state === 'shown');
+  await page.mouse.click(640, 200);
+  await corner.waitFor({ state: 'hidden' });
+  await button.click();
+  await page.waitForFunction(() => document.querySelector('#game .phone-card')?.dataset.state === 'shown');
+  await stub(page, 'seat', [{ seat: 1, n: 2, name: 'Pixel', kind: 'phone', connected: true }]);
+  await corner.waitFor({ state: 'hidden' });
+  await button.waitFor({ state: 'hidden' });
+  await stub(page, 'seat', []);
+  await button.waitFor();
+
+  // With the page's focus outside the game (as a TV's browser may leave it), the d-pad reaches the button: OK opens the
+  // card, Escape folds it and goes back to the game. Nothing of this takes a key in the game.
+  await page.evaluate(() => document.querySelector('.game-frame')?.blur());
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await focused(page), 'phone');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#game .phone-card')?.dataset.state === 'shown');
+  await page.keyboard.press('Escape');
+  await corner.waitFor({ state: 'hidden' });
+  assert.equal(await inGame(), 'game-frame');
+  await page.keyboard.down('ArrowRight');
+  await status(page, (value) => value.x > 520);
+  await page.keyboard.up('ArrowRight');
+
+  // The browser's Back still leaves the game in one step.
+  await page.goBack();
+  await page.locator('#library-view').waitFor();
+  assert.equal(await page.locator('.phone-button').count(), 0);
+
+  // On a screen as small as a phone's, which its own touch plays, the card starts as the button; a tap opens it.
+  const phone = await screen(browser, served.url + '/?game=keyboard-dash', errors, { width: 390, height: 844 });
+  await status(phone);
+  const own = phone.getByRole('button', { name: 'Play with your phone' });
+  await own.waitFor();
+  assert.equal(await phone.locator('#game .phone-card').getAttribute('data-state'), 'hidden');
+  await own.click();
+  await phone.waitForFunction(() => document.querySelector('#game .phone-card')?.dataset.state === 'shown');
   assert.deepEqual(errors, []);
 });
 
@@ -141,6 +232,20 @@ test('a game for several on one screen: the picker, then 2 and 4 panes, a QR cod
     paneFrame(page, k)().then((frame) => frame.evaluate(() => new AudioContext().destination.constructor.name));
   assert.deepEqual([await heard(1), await heard(2)], ['AudioDestinationNode', 'GainNode']);
 
+  // This screen's own key plays in P1's pane, which has the focus: that pane's card goes, with its dimming. Its place
+  // can still take a phone, by the phone button in the corner, whose card asks for P1's seat.
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(
+    () => document.querySelector('.pane[data-place="1"] .phone-card')?.dataset.state === 'hidden',
+  );
+  assert.equal(await page.locator('.pane-cover.shown').count(), 0);
+  const button = page.getByRole('button', { name: 'Play with your phone' });
+  await button.click();
+  const corner = page.locator('#game .phone-card.card-corner');
+  await page.waitForFunction(() => document.querySelector('#game .phone-card.card-corner')?.dataset.state === 'shown');
+  assert.match(await corner.getAttribute('data-link'), /&skalet\.seat=1$/);
+  assert.equal(await corner.locator('.phone-card-at').isVisible(), false);
+
   // Back leaves every pane in one step.
   await page.goBack();
   await page.locator('#library-view').waitFor();
@@ -167,6 +272,13 @@ test('a game for several on one screen: the picker, then 2 and 4 panes, a QR cod
   );
   for (const k of [1, 3, 4]) assert.match(await card(page, k).getAttribute('data-link'), new RegExp('seat=' + k + '$'));
   assert.equal(await card(page, 2).getAttribute('data-state'), 'hidden');
+  // A click on a pane's card: this screen plays there, with that pane's focus, and its card goes.
+  await card(page, 3).click();
+  await page.waitForFunction(
+    () => document.querySelector('.pane[data-place="3"] .phone-card')?.dataset.state === 'hidden',
+  );
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('.pane')?.dataset.place), '3');
+  assert.equal(await card(page, 4).getAttribute('data-state'), 'shown');
   // Home on the phone leaves too.
   await tap(page, 2, { home: 1 });
   await page.locator('#library-view').waitFor();

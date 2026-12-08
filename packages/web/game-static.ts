@@ -2,9 +2,9 @@
 // controllers from the host's controls, which the page passes on as places (zirbel.seats) and input (zirbel.input), and
 // zirbel.controls (game-controls.ts). Each phone at a place is a standard gamepad there too, for navigator.getGamepads
 // and the keys of a keyboard-only game (game-pads.ts, game-keys.ts); a device's own gamepad at a place is the browser's
-// own, as the hosts' player page places it. The browser's Back leaves the game, never a key in it. On a host's player
-// page the places come from its pads instead (places), and its phones that draw the game's layout send their input as
-// zirbel.input too.
+// own, as the hosts' player page places it. The browser's Back leaves the game, never a key in it. The page hears when
+// this screen's own keys, mouse or touch are used in the game (zirbel.used). On a host's player page the places come
+// from its pads instead (places), and its phones that draw the game's layout send their input as zirbel.input too.
 import { filesConfig, serveFiles, type FileAnswer } from './frame-files.ts';
 import { checkedInput, checkedPlaces, gameControls, type ControlPlace } from './game-controls.ts';
 import type { screenPads } from './game-pads.ts';
@@ -37,6 +37,17 @@ export function staticFrame(send: (type: string, value: unknown) => void, pads: 
     });
   const controls = gameControls((value) => send('zirbel.controls', value), gamepads);
   const shown = new Map<number, Pad>();
+  // This screen's own keys, clicks and taps in the game, which the static player hears (zirbel.used) to keep its phone
+  // card out of the way of whoever plays here: only what the person did, at most one a quarter of a second. Listening
+  // takes nothing from the game: the events go on as they came.
+  let usedAt = -Infinity;
+  const used = (event: Event) => {
+    if (!event.isTrusted || event.timeStamp - usedAt < 250) return;
+    usedAt = event.timeStamp;
+    send('zirbel.used', event.type === 'keydown' ? 'key' : 'pointer');
+  };
+  window.addEventListener('keydown', used, { capture: true, passive: true });
+  window.addEventListener('pointerdown', used, { capture: true, passive: true });
 
   /** A file the page sends: its bytes and type, or why it has none. */
   function answer(value: unknown) {
