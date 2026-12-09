@@ -134,6 +134,9 @@ for (const host of hosts) {
       await first.getByRole('link', { name: 'Go in' }).click();
 
       // A phone that scans it joins at once, here with a simulated network of its own on the link.
+      const trail: string[] = [];
+      second.on('framenavigated', (f) => trail.push((f === second.mainFrame() ? 'MAIN ' : 'frame ') + f.url()));
+      (globalThis as any).__trail = trail;
       await second.goto(invitation + '&net=lag:20');
       for (const page of [first, second])
         await page.frameLocator('iframe').locator('#out').filter({ hasText: '2 players' }).waitFor({ timeout: 15_000 });
@@ -148,8 +151,9 @@ for (const host of hosts) {
         }),
         [0, true, true],
       );
+      console.log('history.length before Back', await second.evaluate(() => history.length));
       await second.goBack();
-      await second.waitForURL(player + '/?net=lag:20');
+      await second.waitForURL(player + '/?net=lag:20', { timeout: 15_000 }).catch((e) => { console.log('TRAIL', JSON.stringify((globalThis as any).__trail, null, 1), 'NOW', second.url()); throw e; });
       await second.getByRole('button', { name: 'Play Lobby game' }).waitFor();
       assert.deepEqual(await accessibility(second), []);
 
