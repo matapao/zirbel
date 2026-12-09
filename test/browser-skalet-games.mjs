@@ -83,8 +83,14 @@ const GAMES = {
   derby: {
     // The crew guide goes at any press, and the phone, the screen's only player, takes the screen's own seat; START
     // starts the round, and the car moves once the countdown is over (a minute where WebGL has no GPU).
-    async drive(press) {
-      await press('a');
+    async drive(press, frame) {
+      // A press before the game listens is lost: A until its guide is gone, however slowly it came.
+      const guide = frame.locator('.derby-guide');
+      await guide.waitFor({ timeout: 60_000 }).catch(() => undefined);
+      for (let tries = 0; tries < 20 && (await guide.isVisible()); tries += 1) {
+        await press('a');
+        await frame.waitForTimeout(500);
+      }
       await press('a');
       await press('start');
     },
@@ -145,7 +151,7 @@ for (const [id, game] of Object.entries(GAMES))
     assert.deepEqual((await layouts(page)).at(-1), declared(id), 'the phones show the layout zirbel.json gives');
     await frame.waitForLoadState('load');
     await page.waitForTimeout(3000);
-    await game.drive((control) => tap(page, { [control]: 1 }));
+    await game.drive((control) => tap(page, { [control]: 1 }), frame);
     await game.ready(frame);
     assert.equal(await game.speed(frame), 0, 'standing still');
     const speed = await drivesOff(game, frame, async () => {
@@ -211,7 +217,7 @@ for (const [id, game] of Object.entries(GAMES))
         await phone.waitForTimeout(ms);
         await phone.mouse.up();
       };
-      await game.drive((key) => hold(key, 150).then(() => phone.waitForTimeout(150)));
+      await game.drive((key) => hold(key, 150).then(() => phone.waitForTimeout(150)), frame);
       await game.ready(frame);
       const speed = await drivesOff(game, frame, async () => {
         const box = await phone.locator('[data-key="rt"]').boundingBox();
