@@ -171,7 +171,7 @@ test('a game for several on one screen: the picker, then 2 and 4 panes, a QR cod
   await page.locator('#games .cart-play').first().waitFor();
   await page.locator('[data-key="game:net-dots"]').click();
   await page.waitForURL(/\?game=net-dots$/);
-  // How many play here: 1 to the game's 4, the most in focus, a miniature of each, the one in focus larger.
+  // How many play here: 1 to the game's 4, one in focus, a miniature of each, the one in focus larger.
   const choices = page.locator('.picker-choice');
   assert.deepEqual(await choices.evaluateAll((all) => all.map((one) => one.dataset.key)), [
     'panes:1',
@@ -179,9 +179,10 @@ test('a game for several on one screen: the picker, then 2 and 4 panes, a QR cod
     'panes:3',
     'panes:4',
   ]);
-  assert.equal(await focused(page), 'panes:4');
-  assert.equal(await page.locator('.picker-preview .mini-cell').count(), 4);
-  await page.keyboard.press('ArrowLeft');
+  assert.equal(await focused(page), 'panes:1');
+  assert.equal(await page.locator('.picker-preview .mini-cell').count(), 1);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
   assert.equal(await focused(page), 'panes:3');
   assert.deepEqual(await page.locator('.picker-preview .mini-cell').allInnerTexts(), ['P1', 'P2', 'P3']);
   // A digit picks at once.
@@ -252,10 +253,11 @@ test('a game for several on one screen: the picker, then 2 and 4 panes, a QR cod
   assert.equal(await page.locator('.pane').count(), 0);
   assert.equal((await calls(page, 'layout')).at(-1)?.[1]?.title, 'Zirbel');
 
-  // Again with the phone: its d-pad moves through the choices, A picks the 4 in focus first.
+  // Again with the phone: its d-pad moves through the choices from the one in focus first, A picks 4.
   await page.locator('[data-key="game:net-dots"]').click();
   await page.locator('.picker').waitFor();
-  await tap(page, 2, { 'dpad.x': -1 });
+  await tap(page, 2, { 'dpad.x': 1 });
+  await tap(page, 2, { 'dpad.x': 1 });
   assert.equal(await focused(page), 'panes:3');
   await tap(page, 2, { 'dpad.x': 1 });
   await tap(page, 2, { a: 1 });

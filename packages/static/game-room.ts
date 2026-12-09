@@ -153,7 +153,7 @@ export function gameRoom(
       if (joined?.refused) options.say(ALONE);
       draw();
       if (waiting !== undefined || most === 1) return go(waiting ?? 1);
-      return focusOn(picker.first);
+      return focusOn('panes:1');
     }
     keep(game.id, joined.link);
     const session = sessionIn(game, joined, false);
@@ -172,8 +172,9 @@ export function gameRoom(
   draw();
 
   return {
-    /** The choice that takes focus first: the most, or Start where there is no choice. */
-    first: most > 1 ? picker.first : 'room:start',
+    /** The choice that takes focus first: one pane (a game for several screens plays several on one pane too, and
+     *  more screens join it), or Start where there is no choice. */
+    first: most > 1 ? 'panes:1' : 'room:start',
     key: (event: KeyboardEvent) => picker.key(event),
     /** The room goes: its member leaves, unless the game took it. */
     remove() {
