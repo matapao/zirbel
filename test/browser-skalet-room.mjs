@@ -32,10 +32,10 @@ async function phoneAt(browser, link) {
   await phone.goto(link);
   return phone;
 }
-/** Waits until a phone's controller page names its seat: P2 · TV. */
+/** Waits until a phone's controller page names its seat, and only that: P2. */
 const says = (phone, place) =>
   phone.waitForFunction(
-    (want) => document.querySelector('.ctl-status-text')?.textContent?.startsWith(want + ' ·'),
+    (want) => document.querySelector('.ctl-status-text')?.textContent?.trim() === want,
     place,
     { timeout: 20_000 },
   );

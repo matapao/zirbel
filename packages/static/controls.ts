@@ -44,8 +44,8 @@ export type Display = {
 
 /** The places the static player shows and games read: P1 to P8. */
 export const SEATS = 8;
-/** The controller page's words that name its seat: its place, P1, as the screen says it. */
-export const CONTROLLER_TEXTS = { playing: 'P{seat} · {display}' };
+/** The controller page's words that name its seat: its place, P1, as the screen says it, and nothing else. */
+export const CONTROLLER_TEXTS = { playing: 'P{seat}' };
 /** A layout's zones of controls. */
 export const ZONES = ['top', 'left', 'center', 'right'] as const;
 /** The listener phones come by: the manifest's lan listener. */
