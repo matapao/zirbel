@@ -1,7 +1,8 @@
-// Derby with several players on Skalet's binary (SKALET=): split in two on one screen, and on two screens, the second
-// by the first one's invitation. Each pane or screen is a member of one session, whose first runs the round and its
-// bots (the host) and the other draws it as the host sends it (a replica); each draws the other's car, from a spawn of
-// its own, at the same place, and pane k's player is P k. The game's window.derbyProbe reads what a frame shows.
+// Derby with several players on Skalet's binary (SKALET=): split in two on one screen, and in a room on two screens,
+// the second split in two. Each pane is a member of one session, whose first runs the round and its bots (the host)
+// while the others draw it as the host sends it (replicas); every pane draws every other pane's car, from a spawn of its
+// own, at the same place, and the members are numbered in the panes' order; each pane's player is called by its place in
+// the room. The game's window.derbyProbe reads what a frame shows.
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -69,7 +70,8 @@ async function play(frames) {
   for (const frame of frames) {
     const skip = frame.locator('.derby-guide button', { hasText: /skip/i }).first();
     await skip.waitFor({ timeout: 30_000 }).catch(() => undefined);
-    if (await skip.isVisible()) await skip.click();
+    // (a click of the page's, not a pointer's: the pane's phone card may lie over the guide)
+    if (await skip.isVisible()) await skip.evaluate((button) => button.click());
   }
   await until(
     () => probe(frames[0]),
@@ -89,7 +91,7 @@ async function play(frames) {
     (text) => players.test(text),
     30_000,
   );
-  await frames[0].locator('#startBtn').click();
+  await frames[0].locator('#startBtn').evaluate((button) => button.click());
   return Promise.all(
     frames.map((frame) =>
       until(
@@ -101,35 +103,34 @@ async function play(frames) {
   );
 }
 
-/** Each frame's own car, from a spawn apart from the other's, drawn by the other frame at the same place. */
-function seeEachOther([one, two]) {
-  assert.equal(one.mine.length, 1);
-  assert.equal(two.mine.length, 1);
-  const [a, b] = [one.mine[0], two.mine[0]];
-  assert.notEqual(a, b, 'a car each');
-  for (const [seen, mine, theirs, them] of [
-    [one, a, b, two.seat],
-    [two, b, a, one.seat],
-  ]) {
-    assert.equal(seen.cars.length, one.cars.length, 'the same cars');
-    assert.equal(seen.cars[mine].driver, 'here');
-    assert.equal(seen.cars[theirs].driver, them, "the other's car, driven by the other");
-    assert.ok(seen.cars[theirs].drawn, "the other's car is in the scene");
+/** Each frame's own car, from a spawn apart from the others', drawn by every other frame at the same place. */
+function seeEachOther(seen) {
+  const mine = seen.map((one) => {
+    assert.equal(one.mine.length, 1, 'one player in each pane');
+    return one.mine[0];
+  });
+  assert.equal(new Set(mine).size, seen.length, 'a car each');
+  for (const [i, one] of seen.entries()) {
+    assert.equal(one.cars.length, seen[0].cars.length, 'the same cars');
+    for (const [j, other] of seen.entries()) {
+      const car = one.cars[mine[j]];
+      assert.equal(car.driver, i === j ? 'here' : other.seat, "each car driven by its pane's player");
+      assert.ok(car.drawn, "every player's car is in the scene");
+      // The cars stand where they spawned (nobody drives them): each frame has them at the same place, give or take
+      // what a bot's knock moves them by while a replica draws a moment behind.
+      const there = seen[0].cars[mine[j]];
+      assert.ok(Math.hypot(car.x - there.x, car.z - there.z) < 2, 'the same place');
+    }
+    // One copy of each bot, the host's: every car is a player's or a bot's, the same on every screen.
+    assert.deepEqual(
+      one.cars.map((car) => (car.driver === 'bot' ? 'bot' : 'player')),
+      seen[0].cars.map((car) => (car.driver === 'bot' ? 'bot' : 'player')),
+    );
   }
-  const at = (seen, car) => seen.cars[car];
-  assert.ok(
-    Math.hypot(at(one, a).x - at(one, b).x, at(one, a).z - at(one, b).z) > 4,
-    'spawns apart: ' + JSON.stringify([at(one, a), at(one, b)]),
-  );
-  // Both cars stand where they spawned (nobody drives them): each frame has them at the same place, give or take what
-  // a bot's knock moves them by while the replica draws a moment behind.
-  for (const car of [a, b])
-    assert.ok(Math.hypot(at(one, car).x - at(two, car).x, at(one, car).z - at(two, car).z) < 2, 'the same place');
-  // One copy of each bot, the host's: every car is a player's or a bot's, the same on both.
-  assert.deepEqual(
-    one.cars.map((car) => (car.driver === 'bot' ? 'bot' : 'player')),
-    two.cars.map((car) => (car.driver === 'bot' ? 'bot' : 'player')),
-  );
+  const spots = mine.map((car) => seen[0].cars[car]);
+  for (const [i, a] of spots.entries())
+    for (const b of spots.slice(i + 1))
+      assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 4, 'spawns apart: ' + JSON.stringify([a, b]));
 }
 
 test(
@@ -157,20 +158,52 @@ test(
 );
 
 test(
-  "with Skalet: Derby on two screens, the second by the first one's invitation, each draws the other's car",
+  'with Skalet: Derby in a room on two screens, the second split in two, every pane draws every other’s car',
   withSkalet,
   async (t) => {
     const { served, browser } = await start(t);
     const errors = [];
     const first = await screen(browser, served.url + '/?game=derby', errors);
+    // The room's door: another screen comes in by its link, and splits in two; Screen 1 plays alone, and starts.
+    const door = first.locator('.room-panel .screen-door:not([hidden])');
+    await door.waitFor({ timeout: 30_000 });
+    const second = await screen(browser, await door.getAttribute('data-link'), errors);
+    await first.waitForFunction(() => document.querySelectorAll('.room-place.filled').length === 2, null, {
+      timeout: 30_000,
+    });
+    await second.locator('[data-key="panes:2"]').click();
+    await first.waitForFunction(() => document.querySelectorAll('.room-place.filled').length === 3, null, {
+      timeout: 30_000,
+    });
     await first.locator('[data-key="panes:1"]').click();
-    await first.waitForFunction(() => document.getElementById('invite')?.dataset.link, null, { timeout: 30_000 });
-    const second = await screen(browser, await first.locator('#invite').getAttribute('data-link'), errors);
-    await second.locator('[data-key="panes:1"]').click();
-    const frames = [await derbyFrame(first), await derbyFrame(second)];
-    const [one, two] = await play(frames);
-    assert.deepEqual([one.role, two.role], ['host', 'replica']);
+    await first.locator('.room-start').click();
+    const frames = [await derbyFrame(first), await derbyFrame(second, 1), await derbyFrame(second, 2)];
+    const seen = await play(frames);
+    assert.deepEqual(
+      seen.map((one) => one.role),
+      ['host', 'replica', 'replica'],
+    );
+    assert.ok(seen[0].seat < seen[1].seat && seen[1].seat < seen[2].seat, 'P1, P2, P3 in the panes’ order');
     seeEachOther(await Promise.all(frames.map(probe)));
+    // Each pane's player is called by its place in the room, as the panes are: P1 on Screen 1, P2 and P3 on Screen 2.
+    const titles = await second.locator('.game-frame').evaluateAll((all) => all.map((frame) => frame.title));
+    assert.deepEqual(titles.sort(), ['Derby · P2', 'Derby · P3']);
+    const tag = (frame) => frame.locator('.vp-tag .pn').first().textContent();
+    assert.deepEqual(await Promise.all(frames.map(tag)), ['P1', 'P2', 'P3']);
+    // A phone takes P3's pane by its card: the pane's game reads the phone's place by the room's name, and so does its
+    // player's tag.
+    const card = second.locator('.pane[data-place="2"] .phone-card');
+    await card.locator('img.qr').waitFor({ timeout: 30_000 });
+    const phone = await (
+      await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+    ).newPage();
+    await phone.goto(await card.getAttribute('data-link'));
+    await frames[2].waitForFunction(
+      () => window.zirbel?.controls?.places?.some((one) => one.place === 0 && one.name === 'P3'),
+      null,
+      { timeout: 30_000 },
+    );
+    assert.equal(await tag(frames[2]), 'P3');
     assert.deepEqual(wrong(errors), []);
   },
 );
