@@ -214,7 +214,7 @@ test("a keyboard game's keys from a phone, three.js with a model beside it, and 
   // The phones show its colours and its own words, which name a seat by its number: in a room, its place's.
   const [, theme, texts] = (await calls(page, 'theme')).find(([, colours]) => colours.accent) ?? [];
   assert.equal(theme?.accent, '#ff7a1a');
-  assert.equal(texts?.playing, 'Spiller {seat} · {display}');
+  assert.equal(texts?.playing, 'Spiller {seat}');
   assert.deepEqual(
     errors.filter((text) => !/GL Driver|WebGL|pair\.example/.test(text)),
     [],
