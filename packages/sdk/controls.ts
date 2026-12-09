@@ -3,8 +3,10 @@
 // presses as a keyboard would (packages/web/game-keys.ts). controls.keys are P1's keys; controls.players gives each
 // place (P1 to P8) its own keys, and the name and colour of what it drives, and where it is given controls.keys is not
 // used. controls.layout is what the phones show while the game runs and hasn't sent a layout of its own: one it could
-// send with zirbel.controls.layout, which the frame sends for it as the game starts. The map is the folder's, never part
-// of the game itself. No Zod: the game frame reads these too.
+// send with zirbel.controls.layout, which the frame sends for it as the game starts. controls.page is the game's own
+// controller page, an HTML file of its folder: while the game runs, its phones draw that instead of Skalet's controller
+// page (the player names it in every layout the game sets). The map is the folder's, never part of the game itself. No
+// Zod: the game frame reads these too.
 import { boundedJson } from './bounded.ts';
 
 export const CONTROL_INPUTS = [
@@ -44,11 +46,14 @@ export const THEME_NAME = /^[a-z][A-Za-z0-9]{0,31}$/;
 export const THEME_COLOR =
   /^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([0-9A-Za-z.,%/ +-]{1,32}\))$/;
 export const THEME_COLORS = 16;
+/** A controller page: an HTML file of the game's folder, by its relative path of plain segments. */
+export const CONTROLLER_PAGE = /^(?:[A-Za-z0-9_~-][A-Za-z0-9._~-]*\/){0,4}[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,63}\.html$/;
 export type Controls = {
   keys?: ControlKeys;
   players?: ControlPlayer[];
   layout?: Record<string, unknown>;
   theme?: Record<string, string>;
+  page?: string;
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -103,6 +108,10 @@ export function checkedControls(value: unknown): Controls | undefined {
   const keys = checkedKeys(value.keys);
   const layout = checkedLayout(value.layout);
   const theme = checkedTheme(value.theme);
+  const page =
+    typeof value.page === 'string' && value.page.length <= 160 && CONTROLLER_PAGE.test(value.page)
+      ? value.page
+      : undefined;
   const list = value.players;
   let players: ControlPlayer[] | undefined =
     Array.isArray(list) && list.length && list.length <= MAX_PLACES ? [] : undefined;
@@ -115,12 +124,13 @@ export function checkedControls(value: unknown): Controls | undefined {
     }
     players!.push({ ...(own ? { keys: own } : {}), ...label });
   }
-  return keys || players || layout || theme
+  return keys || players || layout || theme || page
     ? {
         ...(keys ? { keys } : {}),
         ...(players ? { players } : {}),
         ...(layout ? { layout } : {}),
         ...(theme ? { theme } : {}),
+        ...(page ? { page } : {}),
       }
     : undefined;
 }

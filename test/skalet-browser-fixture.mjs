@@ -69,3 +69,25 @@ export const frames = (page, count = 10) =>
       }),
     count,
   );
+
+/** What a page sees of a browser of 2018: run before the page's own code. */
+export function asOld() {
+  const lose = (on, name) => delete on[name];
+  for (const name of ['PointerEvent', 'queueMicrotask', 'AbortController', 'AbortSignal']) lose(window, name);
+  lose(Array.prototype, 'at');
+  lose(Object, 'hasOwn');
+  lose(Object, 'fromEntries');
+  lose(Element.prototype, 'replaceChildren');
+  lose(Crypto.prototype, 'randomUUID');
+  // Listeners that take an options object and never read a signal in it.
+  // oxlint-disable-next-line typescript/unbound-method -- kept to be called with each target as this, below
+  const add = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function (type, fn, options) {
+    const kept =
+      typeof options === 'object' && options !== null
+        ? { capture: options.capture, once: options.once, passive: options.passive }
+        : options;
+    return add.call(this, type, fn, kept);
+  };
+  lose(globalThis, 'globalThis');
+}

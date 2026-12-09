@@ -359,3 +359,24 @@ test("a game's zirbel.json gives its phones' controller a theme: colours by name
   // A theme that isn't right leaves the rest.
   assert.deepEqual(checkedControls({ keys: { a: 'Space' }, theme: { accent: 3 } }), { keys: { a: 'Space' } });
 });
+
+test("a game's zirbel.json names its own controller page: an HTML file of its folder by a plain relative path, or none", () => {
+  assert.deepEqual(checkedControls({ page: 'pad/index.html' }), { page: 'pad/index.html' });
+  assert.deepEqual(checkedControls({ page: 'controller.html', theme: { ink: 'black' } }), {
+    theme: { ink: 'black' },
+    page: 'controller.html',
+  });
+  for (const page of [
+    '/pad/index.html',
+    '../pad.html',
+    'pad/../x.html',
+    '.pad/index.html',
+    'pad/index.js',
+    'https://elsewhere.test/pad.html',
+    'pad/index.html?x',
+    'a/b/c/d/e/f.html',
+    7,
+  ]) {
+    assert.equal(checkedControls({ page }), undefined, JSON.stringify(page));
+  }
+});

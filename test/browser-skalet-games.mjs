@@ -2,7 +2,8 @@
 // nothing refused, its phones show the layout its zirbel.json gives (controls.layout) as the game starts, and a phone's
 // GAS drives its car: Derby reads it as a gamepad's RT, Drifting as the key W its controls.keys give RT. On the stub
 // controls (test/skalet-stub/controls.js), which have no net module: both are net games, and play alone. With Skalet's
-// binary (SKALET=/path/to/skalet): a real phone's controller page draws the layout, and its GAS reaches the game; and
+// binary (SKALET=/path/to/skalet): a real phone goes from Skalet's controller page to the game's own (controls.page),
+// and its GAS reaches the game; and
 // Drifting split in two panes, and on two screens, is one session in which every screen draws every player's car, in
 // its look and in view, each on a grid spot of its own (the game's view() hook says what it draws).
 import assert from 'node:assert/strict';
@@ -148,7 +149,11 @@ for (const [id, game] of Object.entries(GAMES))
       declared(id).title,
       { timeout: 30_000 },
     );
-    assert.deepEqual((await layouts(page)).at(-1), declared(id), 'the phones show the layout zirbel.json gives');
+    assert.deepEqual(
+      (await layouts(page)).at(-1),
+      { ...declared(id), page: `/games/${id}/pad/index.html` },
+      'the phones show the layout zirbel.json gives, on the page it names, as its path on the origin',
+    );
     const themes = await page.evaluate(() =>
       window.__controls.calls.filter((call) => call[0] === 'theme').map((call) => call[1]),
     );
@@ -168,27 +173,12 @@ for (const [id, game] of Object.entries(GAMES))
     assert.deepEqual(wrong(errors, true), []);
   });
 
-/** The labels a controller page draws, by control: its buttons' and sticks' keys, a d-pad's arrows. */
-const drawn = (phone) =>
-  phone.evaluate(() =>
-    [...document.querySelectorAll('[data-key], [data-stick], [data-slider]')].map(
-      (item) => (item.dataset.key ?? item.dataset.stick ?? item.dataset.slider) + ' ' + item.textContent.trim(),
-    ),
-  );
-const labelled = (layout) =>
-  ['top', 'left', 'center', 'right'].flatMap((zone) =>
-    (layout[zone] ?? []).flatMap((control) =>
-      control.type === 'dpad'
-        ? (control.axes === 'x' ? ['left', 'right'] : ['up', 'down', 'left', 'right']).map(
-            (dir) => `${control.id}:${dir} `,
-          )
-        : [`${control.id} ${control.label ?? ''}`.trimEnd() + (control.label ? '' : ' ')],
-    ),
-  );
+/** What each game's own controller page (its zirbel.json's controls.page) has to press, by the ids the game reads. */
+const PAD = { derby: ['a', 'b', 'lt', 'rt', 'start', 'x'], drifting: ['a', 'lt', 'rt', 'start', 'x', 'y'] };
 
 for (const [id, game] of Object.entries(GAMES))
   test(
-    `with Skalet: ${id} on a phone paired by the QR code, which draws its layout and drives its car`,
+    `with Skalet: ${id} on a phone paired by the QR code, which goes to the game's own controller and drives its car`,
     withSkalet,
     async (t) => {
       const { served, browser } = await start(t, SKALET);
@@ -201,21 +191,25 @@ for (const [id, game] of Object.entries(GAMES))
       await page.waitForFunction(() => document.querySelector('#players .chip')?.textContent === 'P1');
       await page.locator(`[data-key="game:${id}"]`).click();
       await pickOne(page);
-      await phone.waitForFunction((title) => document.body.textContent.includes(title), declared(id).title, {
-        timeout: 30_000,
-      });
-      await phone.locator('[data-key="rt"]').waitFor();
-      const byText = (a, b) => a.localeCompare(b);
+      // Skalet's controller page goes to the game's own, as the same player.
+      await phone.waitForURL(new RegExp(`/games/${id}/pad/index\\.html#join\\.space=`), { timeout: 30_000 });
+      await phone.locator('#status[hidden]').waitFor({ state: 'attached', timeout: 30_000 });
       assert.deepEqual(
-        (await drawn(phone)).sort(byText),
-        labelled(declared(id)).sort(byText),
-        'the phone draws the layout',
+        await phone.evaluate(() =>
+          [...document.querySelectorAll('[data-id]')].map((item) => item.dataset.id).sort((a, b) => a.localeCompare(b)),
+        ),
+        PAD[id],
+        "the game's own controller",
       );
+      for (const key of PAD[id]) {
+        const box = await phone.locator(`[data-id="${key}"]`).boundingBox();
+        assert.ok(box.width >= 44 && box.height >= 30, `${key} is big enough for a thumb: ${box.width}×${box.height}`);
+      }
       const frame = await frameOf(page);
       await frame.waitForLoadState('load');
       await page.waitForTimeout(3000);
       const hold = async (key, ms) => {
-        const box = await phone.locator(`[data-key="${key}"]`).first().boundingBox();
+        const box = await phone.locator(`[data-id="${key}"]`).boundingBox();
         await phone.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await phone.mouse.down();
         await phone.waitForTimeout(ms);
@@ -224,7 +218,7 @@ for (const [id, game] of Object.entries(GAMES))
       await game.drive((key) => hold(key, 150).then(() => phone.waitForTimeout(150)), frame);
       await game.ready(frame);
       const speed = await drivesOff(game, frame, async () => {
-        const box = await phone.locator('[data-key="rt"]').boundingBox();
+        const box = await phone.locator('[data-id="rt"]').boundingBox();
         await phone.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await phone.mouse.down();
         return () => phone.mouse.up();

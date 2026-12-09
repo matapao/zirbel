@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { compactProperties, MAX_REGISTERED_OBJECTS } from './bounded.ts';
 import {
   CONTROL_INPUTS,
+  CONTROLLER_PAGE,
   KEY_CODE,
   MAX_PLACES,
   PLACE_COLOR,
@@ -51,6 +52,7 @@ const gameControls = z.strictObject({
     .record(z.string().regex(THEME_NAME), z.string().regex(THEME_COLOR))
     .refine((theme) => Object.keys(theme).length >= 1 && Object.keys(theme).length <= THEME_COLORS)
     .optional(),
+  page: z.string().max(160).regex(CONTROLLER_PAGE).optional(),
 });
 const gameFiles = z
   .record(gameFilePath, z.string().regex(/^[a-f0-9]{64}$/))

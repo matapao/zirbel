@@ -161,11 +161,22 @@ export async function playGame(view: HTMLElement, context: Context) {
     return IMAGE.test(path) && Object.prototype.hasOwnProperty.call(game.files, path) ? url.pathname : undefined;
   }
 
+  /** The game's controller page (its zirbel.json's controls.page), as its path on this app's origin, where its phones
+   *  go while it runs: a file of its folder, or none. */
+  const controller = (() => {
+    const page = game.controls?.page;
+    if (!page || !Object.prototype.hasOwnProperty.call(game.files, page)) return undefined;
+    return new URL(page, place.base).pathname;
+  })();
+
   function fromControls(value: unknown) {
     const message = record(value);
     if (!message) return;
     if (message.op === 'layout') {
-      const layout = record(message.layout);
+      // The page a layout names is the player's to say, never the game's.
+      const given = record(message.layout);
+      const { page: _, ...rest } = given ?? {};
+      const layout = given && (controller ? { ...rest, page: controller } : rest);
       if (!layout || JSON.stringify(layout).length > LAYOUT_BYTES) return;
       const at = message.place;
       if (at !== undefined && !isPlace(at)) return;

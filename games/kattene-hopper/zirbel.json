@@ -10,6 +10,9 @@
   "multiplayer": {
     "adapter": "zirbel-adapter.js"
   },
+  "controls": {
+    "page": "pad/index.html"
+  },
   "back": [
     "A jumping and flying game for kids: pick one of four cats and chase the thief who took the fruit crate.",
     "Run and jump through the garden for fruit and three hidden crystals, then jump into the plane.",

@@ -1,0 +1,342 @@
+/* Kattene Hopper's controller: a sunny garden sky, for small hands. Round, chunky and bright; nothing small to hit.
+   1rem is a hundredth of the short side (pad.js). No gap, inset, clamp(), aspect-ratio or :has: old phones and
+   tablets are controllers too. */
+@font-face {
+  font-family: 'Fredoka';
+  font-weight: 700;
+  src: url('fredoka-700.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Gochi Hand';
+  src: url('gochi-hand.woff2') format('woff2');
+  font-display: swap;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #bfe8ff;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+#surface {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  font-family: 'Fredoka', 'Arial Rounded MT Bold', sans-serif;
+  font-weight: 700;
+  color: #183059;
+  background: linear-gradient(180deg, #8fd4ff 0, #bfe8ff 55%, #e4f6ff 100%);
+}
+#surface.turned {
+  transform: rotate(90deg) translateY(-100%);
+  transform-origin: top left;
+}
+button {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.cloud {
+  position: absolute;
+  width: 34rem;
+  height: 11rem;
+  border-radius: 6rem;
+  background: #fff;
+  opacity: 0.85;
+}
+.cloud:before,
+.cloud:after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+}
+.cloud:before {
+  left: 5rem;
+  top: -6rem;
+  width: 13rem;
+  height: 13rem;
+}
+.cloud:after {
+  left: 14rem;
+  top: -9rem;
+  width: 16rem;
+  height: 16rem;
+}
+.c1 {
+  left: 30%;
+  top: 22%;
+}
+.c2 {
+  left: 72%;
+  top: 9%;
+  transform: scale(0.7);
+}
+.c3 {
+  left: -6%;
+  top: 14%;
+  transform: scale(0.8);
+}
+#grass {
+  position: absolute;
+  left: -5%;
+  right: -5%;
+  bottom: -14rem;
+  height: 36rem;
+  border-radius: 50% 50% 0 0;
+  background: #7ed957;
+  box-shadow: inset 0 2rem 0 #9be873;
+}
+
+#top,
+#left,
+#middle,
+#right,
+#status {
+  position: absolute;
+  box-sizing: border-box;
+}
+#top {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 17%;
+}
+#seat {
+  position: absolute;
+  left: 3%;
+  top: 3rem;
+  height: 10rem;
+  padding: 0 3.5rem;
+  border-radius: 5rem;
+  border: 0.8rem solid #183059;
+  background: #ffd23f;
+  font-size: 6rem;
+  line-height: 10rem;
+}
+#top-buttons {
+  position: absolute;
+  right: 3%;
+  top: 2.5rem;
+}
+#left {
+  left: 2%;
+  top: 22%;
+  width: 34%;
+  height: 76%;
+}
+#middle {
+  left: 36%;
+  top: 4%;
+  width: 28%;
+  height: 94%;
+  text-align: center;
+}
+#right {
+  left: 64%;
+  top: 18%;
+  width: 34%;
+  height: 80%;
+}
+
+/* What each control looks like: a round, thick-lined sticker. */
+.k {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1rem solid #183059;
+  background: #fff;
+  box-shadow: 0 1.6rem 0 #183059;
+  text-align: center;
+}
+.k.held {
+  background: #ffd23f;
+  box-shadow: 0 0.4rem 0 #183059;
+  transform: translateY(1.2rem);
+}
+.arrow {
+  width: 30rem;
+  height: 30rem;
+  border-radius: 50%;
+  background: #ff7a1a;
+}
+.arrow:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border: 6.5rem solid transparent;
+}
+.arrow.to-left:after {
+  margin: -6.5rem 0 0 -10.5rem;
+  border-right: 10rem solid #fff;
+}
+.arrow.to-right:after {
+  margin: -6.5rem 0 0 -0.5rem;
+  border-left: 10rem solid #fff;
+}
+.arrow.to-up:after {
+  margin: -10.5rem 0 0 -6.5rem;
+  border-bottom: 10rem solid #fff;
+}
+.arrow.to-down:after {
+  margin: -0.5rem 0 0 -6.5rem;
+  border-top: 10rem solid #fff;
+}
+.arrow.held {
+  background: #ffd23f;
+}
+.jump {
+  width: 44rem;
+  height: 44rem;
+  border-radius: 50%;
+  background: #ff7a1a;
+  color: #fff;
+  font-size: 10rem;
+  line-height: 42rem;
+  text-shadow: 0 0.7rem 0 #183059;
+}
+.wide {
+  min-width: 34rem;
+  height: 20rem;
+  padding: 0 5rem;
+  border-radius: 10rem;
+  background: #ff7a1a;
+  color: #fff;
+  font-size: 8rem;
+  line-height: 18rem;
+  text-shadow: 0 0.6rem 0 #183059;
+}
+.small {
+  height: 13rem;
+  padding: 0 4.5rem;
+  border-radius: 7rem;
+  font-size: 5.5rem;
+  line-height: 11rem;
+}
+.top {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+  margin-left: 3rem;
+  height: 12rem;
+  min-width: 12rem;
+  padding: 0 3.5rem;
+  border-radius: 6rem;
+  font-size: 5rem;
+  line-height: 10rem;
+  box-shadow: 0 1rem 0 #183059;
+}
+.pause {
+  padding: 0;
+  width: 14rem;
+}
+.pause i {
+  display: inline-block;
+  width: 2.2rem;
+  height: 5.5rem;
+  margin: 2.5rem 0.8rem 0;
+  border-radius: 1rem;
+  background: #183059;
+}
+/* The flight strip: drag the plane up and down the sky. */
+.strip {
+  width: 30rem;
+  height: 92%;
+  border-radius: 15rem;
+  background: linear-gradient(180deg, #5cb8ff, #d9f1ff);
+  overflow: hidden;
+}
+.strip .knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24rem;
+  height: 14rem;
+  margin: -7rem 0 0 -12rem;
+}
+.strip .end {
+  position: absolute;
+  left: 0;
+  right: 0;
+  font-size: 4.5rem;
+  color: #183059;
+}
+.strip .end.a {
+  top: 3rem;
+}
+.strip .end.b {
+  bottom: 3rem;
+}
+.strip.held {
+  background: linear-gradient(180deg, #ffd23f, #fff3c2);
+  transform: none;
+}
+.tilt {
+  position: relative;
+  display: inline-block;
+  height: 15rem;
+  padding: 0 5rem;
+  margin-top: 3rem;
+  border-radius: 8rem;
+  font-size: 6.5rem;
+  line-height: 13rem;
+}
+.tilt.on {
+  background: #7ed957;
+}
+
+#portrait {
+  display: block;
+  width: 30rem;
+  height: 30rem;
+  margin: 4rem auto 0;
+  border-radius: 50%;
+  border: 1rem solid #183059;
+  background: #fff;
+}
+#title {
+  margin: 3rem 0 0;
+  font: 400 10rem/1 'Gochi Hand', 'Comic Sans MS', cursive;
+}
+#text {
+  margin: 2rem 0 0;
+  font-size: 4.8rem;
+  line-height: 1.25;
+}
+
+#status {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  padding: 20rem 12%;
+  text-align: center;
+  background: rgba(191, 232, 255, 0.95);
+}
+#status[hidden] {
+  display: none;
+}
+#status-title {
+  margin: 0 0 4rem;
+  font: 400 15rem/1 'Gochi Hand', 'Comic Sans MS', cursive;
+}
+#status-text {
+  margin: 0;
+  font-size: 6.5rem;
+  line-height: 1.3;
+}

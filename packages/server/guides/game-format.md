@@ -86,6 +86,8 @@ The inputs are `a` `b` `x` `y` `lb` `rb` `lt` `rt` `select` `start` `ls` `rs` `u
 } } }
 ```
 
+`controls.page` names the game's own controller page, an HTML file of its folder by its relative path (`"pad/index.html"`): while the game runs, its phones go from Skalet's controller page to that page, as the same player, and back when it ends. The page draws what the game needs as the game designs it, and with `controls.controller()` from `/.skalet/controls.js` it sends the ids the game reads (`ls.x`, `rt`, `a` …). Write it for old phones too: plain ES2017, touch events, no newer CSS.
+
 `controls.theme` gives the phones' controller page the game's colours, as `zirbel.controls.theme` takes them (below): up to 16 by name (`ink`, `accent`, `accentText`, `surface`, `pressed`, `background`, `good`, `wait`, `bad`), each a colour as `#hex`, a name or a colour function of numbers such as `rgb(…)` (no gradients: a theme with one is left out whole). The frame sends it with the layout, and a game that sends its own theme replaces it. A button's `color` in the layout may be a CSS colour of its own too.
 
 ## Where the game runs

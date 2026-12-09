@@ -4,29 +4,7 @@
 // before any of its code runs; it still pairs by the QR code's link, chooses a game and plays it with taps.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { screen, SKALET, start, status } from './skalet-browser-fixture.mjs';
-
-/** What a page sees of a browser of 2018: run before the page's own code. */
-function asOld() {
-  const lose = (on, name) => delete on[name];
-  for (const name of ['PointerEvent', 'queueMicrotask', 'AbortController', 'AbortSignal']) lose(window, name);
-  lose(Array.prototype, 'at');
-  lose(Object, 'hasOwn');
-  lose(Object, 'fromEntries');
-  lose(Element.prototype, 'replaceChildren');
-  lose(Crypto.prototype, 'randomUUID');
-  // Listeners that take an options object and never read a signal in it.
-  // oxlint-disable-next-line typescript/unbound-method -- kept to be called with each target as this, below
-  const add = EventTarget.prototype.addEventListener;
-  EventTarget.prototype.addEventListener = function (type, fn, options) {
-    const kept =
-      typeof options === 'object' && options !== null
-        ? { capture: options.capture, once: options.once, passive: options.passive }
-        : options;
-    return add.call(this, type, fn, kept);
-  };
-  lose(globalThis, 'globalThis');
-}
+import { asOld, screen, SKALET, start, status } from './skalet-browser-fixture.mjs';
 
 test(
   'with Skalet: an old phone with none of the newer browsers’ pieces pairs by the QR code, chooses a game and plays it',
