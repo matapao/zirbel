@@ -16,6 +16,7 @@ function asOld() {
   lose(Element.prototype, 'replaceChildren');
   lose(Crypto.prototype, 'randomUUID');
   // Listeners that take an options object and never read a signal in it.
+  // oxlint-disable-next-line typescript/unbound-method -- kept to be called with each target as this, below
   const add = EventTarget.prototype.addEventListener;
   EventTarget.prototype.addEventListener = function (type, fn, options) {
     const kept =
