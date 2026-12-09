@@ -124,7 +124,15 @@ function wheel(el) {
 }
 
 const steer = wheel($('steer'));
-const all = [steer, button($('hand')), pedal($('brake')), button($('nitro')), pedal($('gas')), button($('cam')), button($('pause'))];
+const all = [
+  steer,
+  button($('hand')),
+  pedal($('brake')),
+  button($('nitro')),
+  pedal($('gas')),
+  button($('cam')),
+  button($('pause')),
+];
 
 // Fingers by touch id ('m' the mouse): each on one control, the wheel's for good, any other's until it slides onto
 // the next (from the gas up to the nitro, say).
@@ -208,7 +216,15 @@ const SAY = {
 function show(link) {
   const playing = link.status === 'connected' && link.seat !== null && link.displays.length > 0 && !link.away;
   const key =
-    link.status !== 'connected' ? link.status : link.away ? 'away' : link.seat === null ? 'seat' : playing ? '' : 'wait';
+    link.status !== 'connected'
+      ? link.status
+      : link.away
+        ? 'away'
+        : link.seat === null
+          ? 'seat'
+          : playing
+            ? ''
+            : 'wait';
   $('seat').textContent = link.seat === null ? 'P–' : 'P' + link.seat;
   $('status').hidden = !key;
   if (key) {

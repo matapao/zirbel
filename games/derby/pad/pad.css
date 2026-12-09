@@ -33,11 +33,36 @@ body {
   color: #f6f2e7;
   /* Paint splats on packed dirt. */
   background:
-    radial-gradient(circle at 12% 78%, rgba(47, 111, 214, 0.32) 0, rgba(47, 111, 214, 0.32) 3rem, transparent 3.3rem),
-    radial-gradient(circle at 15% 70%, rgba(47, 111, 214, 0.22) 0, rgba(47, 111, 214, 0.22) 1.2rem, transparent 1.4rem),
-    radial-gradient(circle at 63% 12%, rgba(200, 64, 43, 0.3) 0, rgba(200, 64, 43, 0.3) 2.2rem, transparent 2.5rem),
-    radial-gradient(circle at 88% 92%, rgba(111, 211, 74, 0.22) 0, rgba(111, 211, 74, 0.22) 4rem, transparent 4.3rem),
-    radial-gradient(circle at 40% 40%, rgba(255, 194, 26, 0.14) 0, rgba(255, 194, 26, 0.14) 6rem, transparent 6.4rem),
+    radial-gradient(
+      circle at 12% 78%,
+      rgba(47, 111, 214, 0.32) 0,
+      rgba(47, 111, 214, 0.32) 3rem,
+      transparent 3.3rem
+    ),
+    radial-gradient(
+      circle at 15% 70%,
+      rgba(47, 111, 214, 0.22) 0,
+      rgba(47, 111, 214, 0.22) 1.2rem,
+      transparent 1.4rem
+    ),
+    radial-gradient(
+      circle at 63% 12%,
+      rgba(200, 64, 43, 0.3) 0,
+      rgba(200, 64, 43, 0.3) 2.2rem,
+      transparent 2.5rem
+    ),
+    radial-gradient(
+      circle at 88% 92%,
+      rgba(111, 211, 74, 0.22) 0,
+      rgba(111, 211, 74, 0.22) 4rem,
+      transparent 4.3rem
+    ),
+    radial-gradient(
+      circle at 40% 40%,
+      rgba(255, 194, 26, 0.14) 0,
+      rgba(255, 194, 26, 0.14) 6rem,
+      transparent 6.4rem
+    ),
     repeating-linear-gradient(115deg, #22252a 0, #22252a 0.6rem, #1e2125 0.6rem, #1e2125 1.4rem);
 }
 #surface.turned {
@@ -91,7 +116,10 @@ button {
   top: 0;
   margin: 0;
   text-align: center;
-  font: 400 7.5rem/13rem 'Bungee', Impact, sans-serif;
+  font:
+    400 7.5rem/13rem 'Bungee',
+    Impact,
+    sans-serif;
   color: #ffc21a;
   letter-spacing: 0.06em;
   text-shadow: 0.5rem 0.5rem 0 #000;
@@ -104,7 +132,10 @@ button {
   height: 8rem;
   padding: 0 2.5rem;
   border-radius: 1rem;
-  font: 400 5.5rem/8rem 'Bungee', Impact, sans-serif;
+  font:
+    400 5.5rem/8rem 'Bungee',
+    Impact,
+    sans-serif;
   color: #1b1b1b;
   background: #ffc21a;
   transform: rotate(-3deg);
@@ -122,7 +153,10 @@ button {
 #cam {
   right: 18%;
   width: 18rem;
-  font: 400 4.5rem/1 'Bungee', Impact, sans-serif;
+  font:
+    400 4.5rem/1 'Bungee',
+    Impact,
+    sans-serif;
 }
 #pause {
   right: 4%;
@@ -214,7 +248,10 @@ button {
   border-radius: 2rem;
   background: #c8402b;
   box-shadow: 0 1.2rem 0 #000;
-  font: 400 5rem/1.05 'Bungee', Impact, sans-serif;
+  font:
+    400 5rem/1.05 'Bungee',
+    Impact,
+    sans-serif;
 }
 #hand .lever {
   position: absolute;
@@ -243,7 +280,10 @@ button {
   border-radius: 8rem;
   background: repeating-linear-gradient(90deg, #2f6fd6 0, #2f6fd6 3rem, #2a62bd 3rem, #2a62bd 3.6rem);
   box-shadow: 0 1.2rem 0 #000;
-  font: 400 6rem/1 'Bungee', Impact, sans-serif;
+  font:
+    400 6rem/1 'Bungee',
+    Impact,
+    sans-serif;
   text-shadow: 0.4rem 0.4rem 0 #000;
 }
 #nitro .flame {
@@ -262,10 +302,19 @@ button {
   overflow: hidden;
   /* Tread plate. */
   background:
-    repeating-linear-gradient(45deg, transparent 0, transparent 2.4rem, rgba(0, 0, 0, 0.35) 2.4rem, rgba(0, 0, 0, 0.35) 3rem),
+    repeating-linear-gradient(
+      45deg,
+      transparent 0,
+      transparent 2.4rem,
+      rgba(0, 0, 0, 0.35) 2.4rem,
+      rgba(0, 0, 0, 0.35) 3rem
+    ),
     repeating-linear-gradient(-45deg, #8b929b 0, #8b929b 2.4rem, #737a83 2.4rem, #737a83 3rem);
   box-shadow: 0 1.4rem 0 #000;
-  font: 400 6rem/1 'Bungee', Impact, sans-serif;
+  font:
+    400 6rem/1 'Bungee',
+    Impact,
+    sans-serif;
   color: #1b1b1b;
 }
 #brake {
@@ -301,7 +350,10 @@ button {
 .pedal small {
   display: block;
   margin-top: 1rem;
-  font: 700 3.6rem/1 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font:
+    700 3.6rem/1 'Barlow Condensed',
+    'Arial Narrow',
+    sans-serif;
   letter-spacing: 0.12em;
 }
 
@@ -339,7 +391,10 @@ button {
 }
 #status-title {
   margin: 0 0 4rem;
-  font: 400 9rem/1.1 'Bungee', Impact, sans-serif;
+  font:
+    400 9rem/1.1 'Bungee',
+    Impact,
+    sans-serif;
   color: #ffc21a;
 }
 #status-text {
