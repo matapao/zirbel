@@ -2,14 +2,20 @@
   "title": "Kattene Hopper",
   "players": {
     "min": 1,
-    "max": 1
+    "max": 4
+  },
+  "screen": {
+    "players": 4
+  },
+  "multiplayer": {
+    "adapter": "zirbel-adapter.js"
   },
   "back": [
     "A jumping and flying game for kids: pick one of four cats and chase the thief who took the fruit crate.",
     "Run and jump through the garden for fruit and three hidden crystals, then jump into the plane.",
     "In the air, fly into the thief's balloons until he comes down, through sun, wind and snow.",
     "Play with keys, touch, a gamepad or a phone, which can steer the plane by tilting (Vipp).",
-    "One player per game: in a split screen, each pane plays its own."
+    "Up to four play together, each with a cat of their own, on one screen or on screens that join the same game; each screen shows all the cats in one view or splits it into a view each."
   ],
   "credits": [
     {

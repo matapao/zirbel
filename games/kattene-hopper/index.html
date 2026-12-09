@@ -8,8 +8,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <title>Kattene Hopper</title>
-  <script type="module" crossorigin src="./assets/index-Dtpo5g_m.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-LzhYkhjC.css">
+  <script type="module" crossorigin src="./assets/index-B-l_MT2n.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-COHEW7SI.css">
 </head>
 <body>
   <div id="app">
@@ -43,6 +43,7 @@
       <div id="banner" class="banner" aria-live="polite"></div>
       <div id="words" class="words" aria-hidden="true"></div>
       <div id="bubbles" class="bubbles"></div>
+      <div id="tags" class="tags" aria-hidden="true"></div>
 
       <div id="touchRun" class="touch touch-run" hidden>
         <div class="pad">
@@ -75,6 +76,7 @@
         <div class="title-actions">
           <button class="btn big" id="btnPlay">Spill!</button>
           <button class="btn small ghost" id="btnLevel" aria-label="Bytt nivå">Nivå <span id="levelNum">1</span></button>
+          <button class="btn small ghost" id="btnView" hidden>Visning: Felles</button>
         </div>
         <p class="keys-hint">Tastatur: piltaster og mellomrom</p>
       </div>
@@ -86,6 +88,7 @@
         <h2>Pause</h2>
         <button class="btn" id="btnResume">Fortsett</button>
         <button class="btn ghost" id="btnHome">Hjem</button>
+        <button class="btn ghost" id="btnViewPause" hidden>Visning: Felles</button>
       </div>
     </section>
 

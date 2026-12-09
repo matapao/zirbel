@@ -1,4 +1,4 @@
-// Kattene Hopper (games/kattene-hopper), a three.js game for one, in two panes of the static player's split screen as
+// Kattene Hopper (games/kattene-hopper), a three.js game for up to four, in two panes of the static player's split screen as
 // pnpm test:skalet builds it, on the stub controls: two instances, each its own frame and WebGL context, that both load
 // and draw, and start by the screen's keys in the focused pane alone. The game knows it plays in a pane (a frame that
 // covers a part of the screen): its HUD keeps clear of the pane's back button. Its frame has no storage (it is
@@ -144,5 +144,11 @@ test('Kattene Hopper in two panes: two instances that load, draw and start by th
   // Both play on and draw.
   await draws(one);
   await draws(two);
-  assert.deepEqual(errors, []);
+  // The game plays with others through Skalet's net module, which the stub controls come without: the game goes on
+  // alone without it.
+  const noNet = /\/\.skalet\/(net|spaces)\.js|status of 404/;
+  assert.deepEqual(
+    errors.filter((text) => !noNet.test(text)),
+    [],
+  );
 });

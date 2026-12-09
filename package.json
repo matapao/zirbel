@@ -23,7 +23,7 @@
     "test": "pnpm run build && pnpm run build:host && node --test --test-randomize --import ./test/setup.ts test/*.test.ts && go test -race -shuffle=on -count=1 ./...",
     "test:coverage": "pnpm run build && pnpm run build:host && node --test --test-randomize --import ./test/setup.ts --experimental-test-coverage --test-coverage-include='packages/**' --test-coverage-lines=80 --test-coverage-branches=70 --test-coverage-functions=75 test/*.test.ts && node scripts/coverage-go.mjs",
     "test:browser": "pnpm run build && node --test test/browser.mjs test/browser-workspace.mjs test/browser-turns.mjs test/browser-folder.mjs test/browser-box.mjs test/browser-git.mjs test/browser-tv.mjs && node --test --import ./test/setup.ts test/host-browser.ts test/host-browser-net.ts test/host-browser-sandbox.ts test/host-browser-editor.ts test/pads-browser.ts test/pads-browser-hosts.ts test/pads-browser-layouts.ts && pnpm run test:skalet",
-    "test:skalet": "node scripts/package-skalet.mjs --out dist-skalet-test --games games --games test/games && node --test test/browser-skalet.mjs test/browser-skalet-panes.mjs test/browser-skalet-split.mjs test/browser-skalet-room.mjs test/browser-skalet-games.mjs test/browser-skalet-kattene.mjs test/browser-skalet-derby.mjs",
+    "test:skalet": "node scripts/package-skalet.mjs --out dist-skalet-test --games games --games test/games && node --test test/browser-skalet.mjs test/browser-skalet-panes.mjs test/browser-skalet-split.mjs test/browser-skalet-room.mjs test/browser-skalet-games.mjs test/browser-skalet-kattene.mjs test/browser-skalet-kattene-coop.mjs test/browser-skalet-derby.mjs",
     "check": "node scripts/check.mjs",
     "check:files": "node scripts/check-files.mjs",
     "check:go": "node scripts/check-go.mjs",

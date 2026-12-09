@@ -190,7 +190,9 @@ test("a keyboard game's keys from a phone, three.js with a model beside it, and 
   await page.goBack();
   await page.locator('#library-view').waitFor();
 
+  // A game for several: its room asks how many play on this screen first.
   await page.locator('[data-key="game:kattene-hopper"]').click();
+  await page.locator('[data-key="panes:1"]').click();
   const frame = await (async () => {
     for (;;) {
       const found = page.frames().find((item) => item !== page.mainFrame());
@@ -217,8 +219,9 @@ test("a keyboard game's keys from a phone, three.js with a model beside it, and 
   const [, theme, texts] = (await calls(page, 'theme')).find(([, colours]) => colours.accent) ?? [];
   assert.equal(theme?.accent, '#ff7a1a');
   assert.equal(texts?.playing, 'Spiller {seat}');
+  // The stub controls come without Skalet's net module, which the game plays together through: it goes on alone.
   assert.deepEqual(
-    errors.filter((text) => !/GL Driver|WebGL|pair\.example/.test(text)),
+    errors.filter((text) => !/GL Driver|WebGL|pair\.example|\/\.skalet\/(net|spaces)\.js|status of 404/.test(text)),
     [],
   );
 });
