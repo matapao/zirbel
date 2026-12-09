@@ -34,11 +34,9 @@ async function phoneAt(browser, link) {
 }
 /** Waits until a phone's controller page names its seat, and only that: P2. */
 const says = (phone, place) =>
-  phone.waitForFunction(
-    (want) => document.querySelector('.ctl-status-text')?.textContent?.trim() === want,
-    place,
-    { timeout: 20_000 },
-  );
+  phone.waitForFunction((want) => document.querySelector('.ctl-status-text')?.textContent?.trim() === want, place, {
+    timeout: 20_000,
+  });
 /** Waits until a pane's game reads its place 0 by name. */
 const named = async (page, k, name) =>
   (await paneFrame(page, k)()).waitForFunction(
