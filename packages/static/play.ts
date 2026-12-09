@@ -10,7 +10,7 @@
 // (zirbel.sound).
 import { MAX_PLACES } from '../sdk/controls.ts';
 import { isPlace, rumbleEffect, type PlaceInput } from '../web/game-controls.ts';
-import { CONTROLLER_TEXTS, controlsDo, forControls, type Display, type Seat } from './controls.ts';
+import { CONTROLLER_TEXTS, type Display, type Seat } from './controls.ts';
 import type { Sound } from './frame-document.ts';
 import { fileAnswer, loadGame, type CatalogGame, type Place } from './game-load.ts';
 import { joinSession, sessionOf, type Joined } from './multiplayer.ts';
@@ -160,12 +160,10 @@ export async function playGame(view: HTMLElement, context: Context) {
     const message = record(value);
     if (!message) return;
     if (message.op === 'layout') {
-      const given = record(message.layout);
-      if (!given || JSON.stringify(given).length > LAYOUT_BYTES) return;
+      const layout = record(message.layout);
+      if (!layout || JSON.stringify(layout).length > LAYOUT_BYTES) return;
       const at = message.place;
       if (at !== undefined && !isPlace(at)) return;
-      // Without its tilts where the host's controls don't know them.
-      const layout = forControls(given, controlsDo('tilt'));
       context.learn(layout);
       call((display) => display.layout(layout, at === undefined ? undefined : at + 1));
     } else if (message.op === 'assets') {

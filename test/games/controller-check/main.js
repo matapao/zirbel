@@ -1,6 +1,6 @@
 // A check of what a game gets from Zirbel: the gamepads at their places (navigator.getGamepads(), index = place),
 // zirbel.controls (a layout of its own with a slider, the slider's value and the taps of a button at P1, and a tilt, which
-// the static player leaves out of what the host's controls get), and its own files by relative paths (a module, a
+// the host's controls get as it is), and its own files by relative paths (a module, a
 // stylesheet, JSON by fetch, a picture made as it runs).
 import { describe } from './lib/draw.js';
 

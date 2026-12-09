@@ -3,7 +3,7 @@
 // controls (test/skalet-stub/controls.js): the library's covers moved around with the keyboard and a phone's d-pad, the
 // pairing and the players as they join, a game chosen and played full screen in its frame with its files and nothing of
 // Zirbel's but a toast as someone joins or leaves, a phone's input as a gamepad, as keys and through zirbel.controls, the
-// layouts (without a tilt, which the host's controls don't know), pictures and rumble a game asks of the controllers,
+// layouts (a tilt as the game sent it), pictures and rumble a game asks of the controllers,
 // Home and the browser's Back to the library (never Escape, the game's), three.js with a model beside it, and Kattene
 // Hopper (skalet-browser-fixture.mjs). With Skalet's binary (SKALET=/path/to/skalet, its kernel run by `skalet spaces`): a real
 // phone controller paired by the QR code's link, and the games for several screens, by net and by shared state.
@@ -119,11 +119,10 @@ test('the library, the pairing and the places, and a game played with a phone an
     layouts.some(([, layout]) => layout.right?.[0]?.id === 'boost'),
     "the game's own layout reached the phones",
   );
-  // Its tilt is the hosted pad page's alone: the host's controls get the rest of the layout, which they take.
+  // The host's controls get the layout as the game sent it, its tilt too: every Skalet's controller page draws one.
   const own = layouts.find(([, layout]) => layout.right?.[0]?.id === 'boost')?.[1];
-  assert.deepEqual(own?.center, [], 'the tilt left out');
+  assert.deepEqual(own?.center, [{ type: 'tilt', id: 'steer', label: 'Tilt' }], 'the tilt kept');
   assert.equal(own?.left?.[0]?.id, 'speed');
-  assert.ok(layouts.every(([, layout]) => !JSON.stringify(layout).includes('"tilt"')));
   await stub(page, 'input', 1, { a: 1, 'ls.x': 0.5 });
   await status(page, (value) => value.held === 'A · axes 0.5 0.0 0.0 0.0');
   await stub(page, 'input', 1, {});
