@@ -36,6 +36,8 @@ export function roomSeats(places: readonly number[]) {
   return {
     /** Whether the screen has places in a room. */
     roomed: own.length > 0,
+    /** This screen's places in its room. */
+    own,
     /** The room's place of the page's seat k: its display's seat, and P(that) to people. */
     place: (k: number) => order[k - 1] ?? k,
     /** The page's seat of a place. */
@@ -92,6 +94,17 @@ export function screenSeats(
 ) {
   let places = roomSeats([]);
   let key = '';
+  /** The display's seats this screen's own keys play at (a game's place 0, say), taken when the keys began there with
+   *  no phone at it: a phone the controls seat at one of them is a new player, and moves to the next seat free. */
+  const keyed = new Set<number>();
+  /** One more place for this screen in its room, its places then (none where there is none left), while a game plays
+   *  in a room. */
+  let grow: (() => readonly number[] | undefined) | undefined;
+  /** Takes this screen's places in its room as they are now. */
+  const take = (list: readonly number[]) => {
+    key = String(list);
+    places = roomSeats(list);
+  };
   /** Moves the display's phones to the seats given, [member, seat]. */
   const move = (moves: readonly [number, number][]) => {
     for (const [n, seat] of moves)
@@ -103,19 +116,69 @@ export function screenSeats(
   };
   /** The lowest seat the display holds nobody in, where a phone by its own pairing goes. */
   const lowest = () => ALL.find((seat) => !raw().some((held) => held.seat === seat));
+  /** The seat a new phone takes: the first of this screen's places in its room, else any, that nobody holds and the
+   *  screen's own keys don't play at. */
+  const next = (taken: ReadonlySet<number>) => {
+    const free = (seat: number) => !taken.has(seat) && !keyed.has(seat);
+    if (!places.roomed) return ALL.find(free);
+    // In a room, only this screen's places: one more where all of them are held, if the room has one left.
+    const own = places.own.find(free);
+    if (own !== undefined || !grow) return own;
+    const more = grow();
+    if (more && more.length > places.own.length) take(more);
+    return places.own.find(free);
+  };
+  /** The phones the display seated where this screen's own keys play: each to the next seat free, [member, seat]. */
+  const unkeyed = (): [number, number][] => {
+    const seats = raw();
+    const taken = new Set(seats.map((seat) => seat.seat));
+    const moves: [number, number][] = [];
+    for (const seat of seats) {
+      if (seat.kind !== 'phone' || seat.n === undefined || !keyed.has(seat.seat)) continue;
+      const to = next(taken);
+      if (to === undefined) break;
+      taken.add(to);
+      moves.push([seat.n, to]);
+    }
+    return moves;
+  };
   return {
     /** What changes as the places do, beside the seats. */
     key: () => key,
     /** This screen's places in its room changed (none: it left it): its phones move to them, or back. */
     placed(list: readonly number[]) {
       if (String(list) === key) return;
-      key = String(list);
-      if (!list.length) move(places.back(raw()));
-      places = roomSeats(list);
+      if (!list.length) {
+        keyed.clear();
+        move(places.back(raw()));
+      }
+      take(list);
       move(places.moves(raw()));
+      move(unkeyed());
     },
-    /** The display's seats changed: a phone it seated at a seat not this screen's moves to its place free. */
-    moved: () => move(places.moves(raw())),
+    /** The display's seats changed: a phone it seated at a seat not this screen's moves to its place free, and one at a
+     *  seat this screen's own keys play at to the next seat free. */
+    moved: () => {
+      move(places.moves(raw()));
+      move(unkeyed());
+    },
+    /** This screen's own keys play at the page's seat k (a game's place k - 1): with no phone there, a phone that comes
+     *  next is a new player, at the next seat free, rather than a second controller of the keys' player. */
+    keysPlay(k: number) {
+      const seat = places.display(places.place(k));
+      if (keyed.has(seat) || raw().some((held) => held.seat === seat)) return;
+      keyed.add(seat);
+      move(unkeyed());
+    },
+    /** The game ended: the screen's keys play nowhere, and its room takes no more places from here. */
+    keysDone() {
+      keyed.clear();
+      grow = undefined;
+    },
+    /** How this screen takes one more place in its game's room as it plays (none: no room). */
+    growBy(more: (() => readonly number[] | undefined) | undefined) {
+      grow = more;
+    },
     /** The seats as people see them. */
     shown: (list: readonly Seat[]) => places.shown(list),
     /** The seats as a game on this screen reads them: its seat k is the k-th of its places, named by the place. */
@@ -137,6 +200,12 @@ export function screenSeats(
     pairing(seat?: number): Pairing | null | undefined {
       const shown = display();
       if (!shown) return undefined;
+      if (seat === undefined && keyed.size) {
+        // Past the seats this screen's own keys play at: the next phone is a new player.
+        const to = next(new Set(raw().map((held) => held.seat)));
+        if (to === undefined) return undefined;
+        return to === lowest() ? shown.pairing : seatPairing(shown, to);
+      }
       const place = seat === undefined ? places.free(seats()) : places.place(seat);
       if (place === undefined) return places.roomed ? undefined : shown.pairing;
       return seat === undefined && place === lowest() ? shown.pairing : seatPairing(shown, place);

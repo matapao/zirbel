@@ -20,8 +20,8 @@ type Playing = Awaited<ReturnType<typeof playGame>>;
 type Screen = Omit<Context, 'pane' | 'used'> & {
   /** The card's link for a seat (a pane's), or for the next free seat; none without the host's controls. */
   pairing: (seat?: number) => Shown | undefined;
-  /** This screen's own key, click or tap in a pane's game. */
-  used?: () => void;
+  /** This screen's own key, click or tap in a pane's game: the page's seat it plays at. */
+  used?: (seat: number) => void;
   /** The place, P(k), of this screen's seat: its room's (room-seats.ts), or the seat's own. */
   numbered?: (seat: number) => number;
 };
@@ -124,7 +124,7 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
     ours.add(at);
     corner.used();
     drawCards();
-    screen.used?.();
+    screen.used?.(at + 1);
   }
 
   // The room's member, where the game's room joined one, is P1's pane's.

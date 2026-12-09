@@ -244,6 +244,20 @@ export function chooseCount(id: string, count: number) {
   changed(room);
 }
 
+/** One more plays on this screen as it plays (a phone that came as a new player), where the room has a place left of
+ *  most: the screen keeps the lowest left, and the others hear of it. Its places now, or none where it can't. */
+export function addPlace(id: string, most: number) {
+  const room = rooms.get(id);
+  const screens = room?.started ? screensOf(room) : undefined;
+  if (!room || !screens) return undefined;
+  if (screens.reduce((sum, screen) => sum + screen.places.length, 0) >= most) return undefined;
+  room.count = countOf(room) + 1;
+  keep(room);
+  tell(room);
+  changed(room);
+  return room.kept;
+}
+
 /** This screen starts its game; from Screen 1 (start), every screen in the room starts too. */
 export function startRoom(id: string, start: boolean) {
   const room = rooms.get(id);

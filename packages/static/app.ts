@@ -23,6 +23,7 @@ import { ownPads } from './own-pads.ts';
 import { panePicker } from './pane-picker.ts';
 import { playScreen } from './panes.ts';
 import { screenSeats } from './room-seats.ts';
+import { addPlace } from './room.ts';
 import { splitAsked, splitSearch, type PanePick } from './split-address.ts';
 import { seatOfSource, splitScreen, type SplitScreen } from './split.ts';
 import { seatReader } from './seat-input.ts';
@@ -178,6 +179,9 @@ function start(game: CatalogGame, push: boolean) {
 /** Plays the game in count panes (ready: the room's member for P1's). */
 async function run(game: CatalogGame, count: number, ready?: Ready) {
   starting = true;
+  // The screen's own keys used at a seat make a phone that comes next a new player, with one more place in the room.
+  const room = ready?.session.space.id;
+  places.growBy(room ? () => addPlace(room, game.maxPlayers) : undefined);
   const turn = ++entered;
   call((shown) => shown.layout({ ...STANDARD_LAYOUT, title: game.title.slice(0, 200) }));
   try {
@@ -196,6 +200,7 @@ async function run(game: CatalogGame, count: number, ready?: Ready) {
         return shown ? { link: shown.link, code: shown.code } : undefined;
       },
       numbered: (seat) => places.place(seat),
+      used: (seat) => places.keysPlay(seat),
     });
     // Left while it started: it goes at once.
     if (turn !== entered) return started.close(REMOTE_LAYOUT);
@@ -302,6 +307,7 @@ function leave(said = '') {
   split?.close(REMOTE_LAYOUT);
   split = undefined;
   places.placed([]);
+  places.keysDone();
   call((controls) => controls.layout(REMOTE_LAYOUT));
   say(said);
   byId('game').hidden = true;

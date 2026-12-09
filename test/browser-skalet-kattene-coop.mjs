@@ -203,7 +203,7 @@ test('Kattene Hopper with two phones on one screen: both cats in one view, then 
 });
 
 test(
-  'with Skalet: Kattene Hopper split in two panes is one session: both cats in each pane, in one view or a view each',
+  'with Skalet: Kattene Hopper split in two panes is one session, each pane following its own player',
   withSkalet,
   async (t) => {
     const { served, browser } = await start(t, SKALET);
@@ -233,9 +233,26 @@ test(
         ['P1', 'P2'],
       ],
     );
-    await choose(frames[1], 'split');
     await play(frames);
-    await everyCatInView(frames, ['shared', 'split'], 2);
+    // A pane is its own player's screen: one view that follows that player alone, and its cat in it, rather than
+    // every pane pulling back to frame both.
+    for (const [i, frame] of frames.entries()) {
+      const one = await until(
+        () => view(frame),
+        (seen) => seen.stage === 'garden' && seen.mode === 'run' && seen.cats.length === 2,
+        60_000,
+        `pane ${i + 1} plays the garden`,
+      );
+      const own = one.players.filter((p) => p.mine).map((p) => p.key);
+      assert.equal(own.length, 1, `pane ${i + 1} has one player of its own`);
+      assert.deepEqual(
+        one.views.map((v) => v.subject),
+        [own],
+        `pane ${i + 1} follows its own player`,
+      );
+      const cat = one.cats.find((c) => c.key === own[0]);
+      assert.ok(cat?.shown && cat.in.includes(0), `pane ${i + 1}: its cat in its view: ${JSON.stringify(cat)}`);
+    }
     assert.deepEqual(wrong(errors), []);
   },
 );
@@ -277,4 +294,43 @@ test(
   'with Skalet: Kattene Hopper on two screens in a room, one view for all on one, split on the other',
   withSkalet,
   (t) => room(t, ['shared', 'split']),
+);
+
+test(
+  "with Skalet: a phone that comes once the screen's own keys play is a new player, P2, not a second P1",
+  withSkalet,
+  async (t) => {
+    const { served, browser } = await start(t, SKALET);
+    const errors = [];
+    const page = await screen(browser, served.url + '/?game=kattene-hopper', errors);
+    await page.locator('[data-key="panes:1"]').click();
+    const frame = await gameFrame(page);
+    // The screen's own keys play: P1.
+    await frame.locator('body').press('ArrowRight');
+    // A phone scans the screen's code: a new player, P2, which the game's words on the phone call Spiller 2.
+    const card = page.locator('.phone-card');
+    await page.waitForFunction(() => document.querySelector('.phone-card')?.dataset.link);
+    const phone = await (
+      await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+    ).newPage();
+    await phone.goto(await card.first().getAttribute('data-link'));
+    await phone.waitForFunction(
+      () => document.querySelector('.ctl-status-text')?.textContent?.trim() === 'Spiller 2',
+      null,
+      {
+        timeout: 30_000,
+      },
+    );
+    const seen = await until(
+      () => view(frame),
+      (one) => one.players.length === 2,
+      30_000,
+      'two players',
+    );
+    assert.deepEqual(
+      seen.players.map((p) => p.name),
+      ['P1', 'P2'],
+    );
+    assert.deepEqual(wrong(errors), []);
+  },
 );
