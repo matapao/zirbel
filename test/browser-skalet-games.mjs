@@ -317,16 +317,18 @@ test(
   async (t) => {
     const { served, browser } = await start(t, SKALET);
     const first = await screen(browser, served.url + '/?game=drifting');
-    await pickOne(first.page);
+    // A game for several screens opens its room. The second screen opens its link, as a phone's camera would open it
+    // on another screen, and lands in the same room.
+    const door = first.page.locator('.room-panel .screen-door:not([hidden])');
+    await door.waitFor({ timeout: 30_000 });
+    const second = await screen(browser, await door.getAttribute('data-link'));
+    await first.page.waitForFunction(() => document.querySelectorAll('.room-place.filled').length === 2, null, {
+      timeout: 30_000,
+    });
+    // Screen 1 plays one on its screen, and its Start starts the game on both.
+    await first.page.locator('[data-key="panes:1"]').click();
+    await first.page.locator('[data-key="room:start"]').click();
     const one = await driftingFrame(first.page);
-    // The second screen joins by the first one's invitation, as a phone's camera would open it on another screen.
-    await first.page.waitForFunction(() => document.getElementById('invite')?.dataset.link, null, { timeout: 30_000 });
-    const second = await screen(
-      browser,
-      await first.page.evaluate(() => document.getElementById('invite').dataset.link),
-    );
-    // A screen that joins a session asks how many play on it, as the first did.
-    await pickOne(second.page);
     const two = await driftingFrame(second.page);
     for (const frame of [one, two]) await frame.locator('#btnStart').click();
     const seen = [await allSeen(one, 2), await allSeen(two, 2)];
