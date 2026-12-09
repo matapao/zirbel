@@ -143,6 +143,8 @@ async function join(token: string) {
   history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
   try {
     const { link } = await call<{ link: string }>('join', { code: token, name: PLAYER });
+    // A navigation before the page has loaded replaces its entry, and Back would leave the lobby behind.
+    if (document.readyState !== 'complete') await new Promise((done) => addEventListener('load', done, { once: true }));
     location.assign(playerLink(link, location.href));
   } catch (reason) {
     joining.hidden = true;
