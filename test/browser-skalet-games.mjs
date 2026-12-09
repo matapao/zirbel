@@ -151,7 +151,7 @@ for (const [id, game] of Object.entries(GAMES))
     );
     assert.deepEqual(
       (await layouts(page)).at(-1),
-      { ...declared(id), page: `/games/${id}/pad/index.html` },
+      { ...declared(id), page: `/games/${id}/pad/` },
       'the phones show the layout zirbel.json gives, on the page it names, as its path on the origin',
     );
     const themes = await page.evaluate(() =>
@@ -192,7 +192,7 @@ for (const [id, game] of Object.entries(GAMES))
       await page.locator(`[data-key="game:${id}"]`).click();
       await pickOne(page);
       // Skalet's controller page goes to the game's own, as the same player.
-      await phone.waitForURL(new RegExp(`/games/${id}/pad/index\\.html#join\\.space=`), { timeout: 30_000 });
+      await phone.waitForURL(new RegExp(`/games/${id}/pad/#join\\.space=`), { timeout: 30_000 });
       await phone.locator('#status[hidden]').waitFor({ state: 'attached', timeout: 30_000 });
       assert.deepEqual(
         await phone.evaluate(() =>

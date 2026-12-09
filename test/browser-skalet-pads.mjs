@@ -30,7 +30,7 @@ async function paired(t, id) {
     )
   )
     await tv.keyboard.press('Digit1');
-  await phone.waitForURL(new RegExp(`/games/${id}/pad/index\\.html#join\\.space=`), { timeout: 30_000 });
+  await phone.waitForURL(new RegExp(`/games/${id}/pad/#join\\.space=`), { timeout: 30_000 });
   await phone.locator('#status[hidden]').waitFor({ state: 'attached', timeout: 30_000 });
   assert.equal(await phone.evaluate(() => typeof PointerEvent), 'undefined', 'the phone is as old as it should be');
   const frame = tv.frames().find((item) => item !== tv.mainFrame());

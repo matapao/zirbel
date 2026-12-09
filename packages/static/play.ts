@@ -166,7 +166,8 @@ export async function playGame(view: HTMLElement, context: Context) {
   const controller = (() => {
     const page = game.controls?.page;
     if (!page || !Object.prototype.hasOwnProperty.call(game.files, page)) return undefined;
-    return new URL(page, place.base).pathname;
+    // An index.html as its folder, as Skalet serves it (it sends index.html on to its folder).
+    return new URL(page, place.base).pathname.replace(/\/index\.html$/, '/');
   })();
 
   function fromControls(value: unknown) {
