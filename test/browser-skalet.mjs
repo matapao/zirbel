@@ -82,12 +82,15 @@ test('the library, the pairing and the places, and a game played with a phone an
   await page.waitForURL(/\?game=controller-check/);
 
   // The game: its module, stylesheet, JSON and picture read from its folder, and the phone at place 0.
-  assert.deepEqual(await status(page, (value) => value.files !== 'waiting' && value.places === 1), {
-    files: 'read',
-    places: 1,
-    held: 'nothing held · axes 0.0 0.0 0.0 0.0',
-    boosts: 0,
-  });
+  assert.deepEqual(
+    await status(page, (value) => value.files !== 'waiting' && value.places === 1 && value.held !== ''),
+    {
+      files: 'read',
+      places: 1,
+      held: 'nothing held · axes 0.0 0.0 0.0 0.0',
+      boosts: 0,
+    },
+  );
   assert.equal(await page.locator('#library-view').isHidden(), true, 'nothing of the library in a game');
   // A stylesheet the game adds as it runs loads, as a game's code-split CSS does.
   const added = await page
