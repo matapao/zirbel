@@ -22,6 +22,7 @@ import { together } from './multiplayer.ts';
 import { ownPads } from './own-pads.ts';
 import { panePicker } from './pane-picker.ts';
 import { playScreen } from './panes.ts';
+import { screenSeats } from './room-seats.ts';
 import { splitAsked, splitSearch, type PanePick } from './split-address.ts';
 import { seatOfSource, splitScreen, type SplitScreen } from './split.ts';
 import { seatReader } from './seat-input.ts';
@@ -47,7 +48,14 @@ const say = (text: string) => {
 let display: Display | undefined;
 let reader: ReturnType<typeof seatReader> | undefined;
 let fromDisplay: Seat[] = [];
+/** The seats as people see them, by the room's places where the game has a room. */
 let seats: Seat[] = [];
+/** The seats by this screen's places in its game's room, its seats' numbers (room-seats.ts). */
+const places = screenSeats(
+  () => display,
+  () => fromDisplay,
+  () => seats,
+);
 let seatsKey = '';
 let pairing: Pairing | null | undefined;
 let games: CatalogGame[] = [];
@@ -148,6 +156,7 @@ function start(game: CatalogGame, push: boolean) {
         void run(game, count, ready);
       },
       say: notice,
+      places: (list) => places.placed(list),
     });
   else if (most <= 1) {
     void run(game, 1);
@@ -176,16 +185,17 @@ async function run(game: CatalogGame, count: number, ready?: Ready) {
       game,
       place: placeOf(root, game),
       sdk: await sdk,
-      call,
-      seats: () => seats,
+      call: (what) => call((shown) => what(places.controls(shown))),
+      seats: places.own,
       gamepadOf: (seat) => pads.gamepadOf(seat),
       learn: (layout) => reader?.learn(layout),
       say,
       ...(ready ? { ready } : {}),
       pairing: (seat) => {
-        const shown = display && (seat === undefined ? display.pairing : seatPairing(display, seat));
+        const shown = places.pairing(seat);
         return shown ? { link: shown.link, code: shown.code } : undefined;
       },
+      numbered: (seat) => places.place(seat),
     });
     // Left while it started: it goes at once.
     if (turn !== entered) return started.close(REMOTE_LAYOUT);
@@ -291,6 +301,7 @@ function leave(said = '') {
   playing = undefined;
   split?.close(REMOTE_LAYOUT);
   split = undefined;
+  places.placed([]);
   call((controls) => controls.layout(REMOTE_LAYOUT));
   say(said);
   byId('game').hidden = true;
@@ -342,8 +353,8 @@ function frame(now: number) {
   }
   const gamepads = pads.poll();
   const before = seats;
-  seats = pads.seats(fromDisplay);
-  const key = JSON.stringify(seats);
+  seats = places.shown(pads.seats(fromDisplay));
+  const key = JSON.stringify(seats) + places.key();
   if (key !== seatsKey) {
     seatsKey = key;
     showSeats(before);
@@ -361,7 +372,7 @@ function frame(now: number) {
     if (homePressed('seat:' + item.place, (item.s.home ?? 0) > 0 || item.p?.home !== undefined))
       homes.push('seat:' + item.place);
   if (input) {
-    playing?.input(input);
+    playing?.input(places.input(input));
     split?.input(input);
   }
   // Home leaves the game; on a split screen, it brings its controller's pane back to its library.
@@ -443,6 +454,8 @@ async function connect() {
   void renderPairing(pairing, seats.length === 0);
   opened.on('seats', (next) => {
     fromDisplay = checkedSeats(next);
+    // A phone the display seated elsewhere, in a room: to this screen's place free.
+    places.moved();
   });
   opened.on('pairing', (next) => {
     pairing = next;

@@ -10,7 +10,7 @@
 // (zirbel.sound).
 import { MAX_PLACES } from '../sdk/controls.ts';
 import { isPlace, rumbleEffect, type PlaceInput } from '../web/game-controls.ts';
-import { controlsDo, forControls, type Display, type Seat } from './controls.ts';
+import { CONTROLLER_TEXTS, controlsDo, forControls, type Display, type Seat } from './controls.ts';
 import type { Sound } from './frame-document.ts';
 import { fileAnswer, loadGame, type CatalogGame, type Place } from './game-load.ts';
 import { joinSession, sessionOf, type Joined } from './multiplayer.ts';
@@ -181,7 +181,8 @@ export async function playGame(view: HTMLElement, context: Context) {
       const texts = message.texts === undefined ? undefined : named(message.texts, 32);
       if (!theme || (message.texts !== undefined && !texts)) return;
       themed = true;
-      call((display) => display.theme(theme, texts));
+      // The page's words for the seat stay, but where the game has its own.
+      call((display) => display.theme(theme, { ...CONTROLLER_TEXTS, ...texts }));
     } else if (message.op === 'rumble' && isPlace(message.place) && seatAt(message.place)) {
       const effect = rumbleEffect(message.ms, message.strong, message.weak);
       const at = message.place;
@@ -272,7 +273,7 @@ export async function playGame(view: HTMLElement, context: Context) {
       // A layout for every seat replaces each seat's own.
       call((display) => {
         display.layout(layout);
-        if (themed) display.theme({}, {});
+        if (themed) display.theme({}, CONTROLLER_TEXTS);
       });
     },
   };

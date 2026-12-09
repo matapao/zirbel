@@ -4,6 +4,120 @@
     "min": 1,
     "max": 1
   },
+  "back": [
+    "A jumping and flying game for kids: pick one of four cats and chase the thief who took the fruit crate.",
+    "Run and jump through the garden for fruit and three hidden crystals, then jump into the plane.",
+    "In the air, fly into the thief's balloons until he comes down, through sun, wind and snow.",
+    "Play with keys, touch, a gamepad or a phone, which can steer the plane by tilting (Vipp).",
+    "One player per game: in a split screen, each pane plays its own."
+  ],
+  "credits": [
+    {
+      "slot": "3D engine",
+      "artist": "three.js authors",
+      "work": "three.js r187",
+      "url": "https://threejs.org",
+      "license": "MIT"
+    },
+    {
+      "slot": "3D models",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Forest Nature Pack",
+      "url": "https://kaylousberg.itch.io/kaykit-forest",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "3D models",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Medieval Hexagon Pack",
+      "url": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "3D models",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Platformer Pack",
+      "url": "https://kaylousberg.itch.io/kaykit-platformer",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "3D models",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Resource Bits",
+      "url": "https://kaylousberg.itch.io/resource-bits",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "3D models",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Restaurant Bits",
+      "url": "https://kaylousberg.itch.io/restaurant-bits",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "3D models",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Block Bits",
+      "url": "https://kaylousberg.itch.io/block-bits",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "3D models",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Holiday Bits",
+      "url": "https://kaylousberg.itch.io/holiday-bits",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "3D models",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Mixed Bag 1",
+      "url": "https://kaylousberg.itch.io/mixed-bag-1",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "3D models",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Mystery Monthly Series 4 (Clown)",
+      "url": "https://kaylousberg.itch.io/kaykit-series-4",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "3D models",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Mystery Monthly Series 6 (Farmers)",
+      "url": "https://kaylousberg.itch.io/kaykit-series-6",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "The thief",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Adventurers",
+      "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "The thief's animations",
+      "artist": "Kay Lousberg (KayKit)",
+      "work": "KayKit Character Animations",
+      "url": "https://kaylousberg.itch.io/kaykit-character-animations",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": "Text font",
+      "artist": "The Fredoka Project Authors",
+      "work": "Fredoka",
+      "url": "https://fonts.google.com/specimen/Fredoka",
+      "license": "OFL-1.1"
+    },
+    {
+      "slot": "Speech font",
+      "artist": "HT Fonts",
+      "work": "Gochi Hand",
+      "url": "https://fonts.google.com/specimen/Gochi+Hand",
+      "license": "OFL-1.1"
+    }
+  ],
   "cover": {
     "hue": 205,
     "focus": [

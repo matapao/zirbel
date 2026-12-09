@@ -15,11 +15,13 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
   return node;
 }
 
-/** A miniature of count panes as this screen splits into them, each cell named P1 to Pk when named. */
-function miniature(count: number, orientation: Orientation, named: boolean) {
+/** A miniature of count panes as this screen splits into them, each cell named when named: by its place, P1 to Pk, or
+ *  by the places given (a room's). */
+function miniature(count: number, orientation: Orientation, named: boolean | readonly number[]) {
   const grid = el('span', 'mini');
   grid.setAttribute('aria-hidden', 'true');
-  const cells = Array.from({ length: count }, (_, at) => el('span', 'mini-cell', named ? 'P' + (at + 1) : ''));
+  const name = (at: number) => 'P' + ((typeof named === 'object' ? named[at] : undefined) ?? at + 1);
+  const cells = Array.from({ length: count }, (_, at) => el('span', 'mini-cell', named ? name(at) : ''));
   grid.append(...cells);
   const lay = () => {
     grid.style.aspectRatio = innerWidth + ' / ' + innerHeight;
@@ -59,10 +61,16 @@ export function panePicker(
   let most = options.most;
   const preview = el('div', 'picker-preview');
   let previewed = 0;
+  /** The places this screen would have for a count, in a room (none: P1 to Pk). */
+  let naming: ((count: number) => readonly number[] | undefined) | undefined;
+  let shown = '';
   const show = (count: number) => {
-    if (count === previewed) return;
+    const names = naming?.(count);
+    const key = count + ' ' + String(names);
+    if (key === shown) return;
+    shown = key;
     previewed = count;
-    const big = miniature(count, options.orientation, true);
+    const big = miniature(count, options.orientation, names ?? true);
     preview.replaceChildren(big.grid);
     preview.dataset.count = String(count);
     lays[0] = big.lay;
@@ -116,6 +124,11 @@ export function panePicker(
         if (choice.disabled) delete choice.dataset.nav;
         else choice.dataset.nav = '';
       });
+    },
+    /** Names the preview's panes by the places this screen would have for its count, in a room. */
+    places(of: (count: number) => readonly number[] | undefined) {
+      naming = of;
+      show(previewed);
     },
     /** What the help line says. */
     help(text: string) {

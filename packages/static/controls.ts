@@ -37,11 +37,15 @@ export type Display = {
   theme(theme: unknown, texts?: unknown): void;
   rumble(seat: number, effect: Rumble): void;
   local(id: string, name: string, on: boolean): void;
+  /** Moves the phone that is member n to seat: the one sitting there takes its seat (Skalet's controls since seat links). */
+  seat?(n: number, seat: number): void;
   close(): void;
 };
 
 /** The places the static player shows and games read: P1 to P8. */
 export const SEATS = 8;
+/** The controller page's words that name its seat: its place, P1, as the screen says it, and nothing else. */
+export const CONTROLLER_TEXTS = { playing: 'P{seat}' };
 /** A layout's zones of controls. */
 export const ZONES = ['top', 'left', 'center', 'right'] as const;
 /** The listener phones come by: the manifest's lan listener. */
@@ -120,7 +124,10 @@ export async function openControls(name: string): Promise<Display | 'none' | und
     ? controls.features.filter((item): item is string => typeof item === 'string')
     : [];
   try {
-    return await controls.open({ listener: LISTENER, seats: SEATS, assign: 'auto', name });
+    const display = await controls.open({ listener: LISTENER, seats: SEATS, assign: 'auto', name });
+    // A phone says its place, P1, as the screen does; the display keeps its texts for the sessions it opens after.
+    display.theme({}, CONTROLLER_TEXTS);
+    return display;
   } catch (reason) {
     console.warn('Zirbel: the controls opened no session', reason);
     return undefined;
