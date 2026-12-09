@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import { compactProperties, MAX_REGISTERED_OBJECTS } from './bounded.ts';
-import { CONTROL_INPUTS, KEY_CODE, MAX_PLACES, PLACE_COLOR, PLACE_NAME } from './controls.ts';
+import {
+  CONTROL_INPUTS,
+  KEY_CODE,
+  MAX_PLACES,
+  PLACE_COLOR,
+  PLACE_NAME,
+  THEME_COLORS,
+  THEME_NAME,
+  THEME_COLOR,
+} from './controls.ts';
 import { GAME_FILE_TYPES } from './file-types.ts';
 import { padLayout } from './pad-controls.ts';
 
@@ -22,7 +31,7 @@ export const gameFilePath = pathWith(Object.keys(GAME_FILE_TYPES));
 export const adapterPath = pathWith(['js', 'mjs']);
 export const MAX_GAME_FILES = 1000;
 // The keys a game's zirbel.json gives gamepad inputs, for a game that reads only the keyboard, each place's own keys,
-// name and colour, and the layout its phones show while it hasn't sent one of its own (controls.ts).
+// name and colour, the layout its phones show while it hasn't sent one of its own, and their colours (controls.ts).
 const controlKeys = z.partialRecord(z.enum(CONTROL_INPUTS), z.string().regex(KEY_CODE));
 const gameControls = z.strictObject({
   keys: controlKeys.optional(),
@@ -38,6 +47,10 @@ const gameControls = z.strictObject({
     .max(MAX_PLACES)
     .optional(),
   layout: padLayout.optional(),
+  theme: z
+    .record(z.string().regex(THEME_NAME), z.string().regex(THEME_COLOR))
+    .refine((theme) => Object.keys(theme).length >= 1 && Object.keys(theme).length <= THEME_COLORS)
+    .optional(),
 });
 const gameFiles = z
   .record(gameFilePath, z.string().regex(/^[a-f0-9]{64}$/))

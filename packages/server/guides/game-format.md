@@ -86,6 +86,8 @@ The inputs are `a` `b` `x` `y` `lb` `rb` `lt` `rt` `select` `start` `ls` `rs` `u
 } } }
 ```
 
+`controls.theme` gives the phones' controller page the game's colours, as `zirbel.controls.theme` takes them (below): up to 16 by name (`ink`, `accent`, `accentText`, `surface`, `pressed`, `background`, `good`, `wait`, `bad`), each a colour as `#hex`, a name or a colour function of numbers such as `rgb(…)` (no gradients: a theme with one is left out whole). The frame sends it with the layout, and a game that sends its own theme replaces it. A button's `color` in the layout may be a CSS colour of its own too.
+
 ## Where the game runs
 
 Players open a game in Zirbel's player, which runs the page in a sandboxed frame of its own, at `/game/<room>/<key>/` on the host's player side (a net game at `/game/@<room>/<key>/`), with its files beside it. The host serves the page with its own start in front of it: the character set and viewport, an import map, the game's assets, and the SDK that makes `window.zirbel`. A `<!doctype html>` at the top of the page is replaced by the host's own.

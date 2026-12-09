@@ -12,11 +12,13 @@ import (
 // inputs of the standard gamepad layout, which the game frame presses as a
 // keyboard would. Keys are P1's; Players gives each place (P1 to P8) its own
 // keys, and the name and colour of what it drives. Layout is what the phones
-// show while the game runs and hasn't sent a layout of its own.
+// show while the game runs and hasn't sent a layout of its own; Theme their
+// colours by name.
 type Controls struct {
 	Keys    map[string]string `json:"keys,omitempty"`
 	Players []ControlPlayer   `json:"players,omitempty"`
 	Layout  *PadLayout        `json:"layout,omitempty"`
+	Theme   map[string]string `json:"theme,omitempty"`
 }
 
 // PadLayout mirrors padLayout in packages/sdk/pad-controls.ts, its fields in
@@ -83,10 +85,34 @@ func describedControls(encoded string, present bool) *Controls {
 	keys, _ := checkedKeys(controls["keys"])
 	players, _ := checkedPlayers(controls["players"])
 	layout := checkedLayout(controls["layout"])
-	if keys == nil && players == nil && layout == nil {
+	theme := checkedTheme(controls["theme"])
+	if keys == nil && players == nil && layout == nil && theme == nil {
 		return nil
 	}
-	return &Controls{Keys: keys, Players: players, Layout: layout}
+	return &Controls{Keys: keys, Players: players, Layout: layout, Theme: theme}
+}
+
+var (
+	themeName  = regexp.MustCompile(`^[a-z][A-Za-z0-9]{0,31}$`)
+	themeColor = regexp.MustCompile(`^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([0-9A-Za-z.,%/ +-]{1,32}\))$`)
+)
+
+// checkedTheme mirrors checkedTheme in controls.ts: up to 16 colours by name,
+// each one Skalet's controls take.
+func checkedTheme(value any) map[string]string {
+	fields, ok := value.(map[string]any)
+	if !ok || len(fields) == 0 || len(fields) > 16 {
+		return nil
+	}
+	theme := map[string]string{}
+	for name, value := range fields {
+		color, ok := value.(string)
+		if !ok || !themeName.MatchString(name) || !themeColor.MatchString(color) {
+			return nil
+		}
+		theme[name] = color
+	}
+	return theme
 }
 
 // checkedLayout mirrors checkedLayout in controls.ts and documentControls in

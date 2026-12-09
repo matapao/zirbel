@@ -15,7 +15,7 @@ import { serveSkalet } from './skalet-serve.mjs';
 const SKALET = process.env.SKALET;
 const ROOT = 'dist-skalet-test/package';
 if (!existsSync(ROOT + '/skalet.json')) throw new Error('Build the test package first: pnpm test:skalet.');
-const declared = (id) => JSON.parse(readFileSync(`games/${id}/zirbel.json`, 'utf8')).controls.layout;
+const declared = (id, part = 'layout') => JSON.parse(readFileSync(`games/${id}/zirbel.json`, 'utf8')).controls[part];
 
 const withSkalet = { skip: !SKALET && 'SKALET is not set' };
 // WebGL on the GPU where Chromium headless can have it (macOS, by Metal): on SwiftShader Derby draws a few frames a
@@ -136,7 +136,7 @@ async function drivesOff(game, frame, hold) {
 }
 
 for (const [id, game] of Object.entries(GAMES))
-  test(`${id}: the phones show its layout, and a phone's GAS drives its car`, async (t) => {
+  test(`${id}: the phones show its layout and colours, and a phone's GAS drives its car`, async (t) => {
     const { served, browser } = await start(t);
     const { page, errors } = await screen(browser, served.url + '/?game=' + id);
     await page.waitForFunction(() => window.__controls?.opened.length === 1);
@@ -149,6 +149,10 @@ for (const [id, game] of Object.entries(GAMES))
       { timeout: 30_000 },
     );
     assert.deepEqual((await layouts(page)).at(-1), declared(id), 'the phones show the layout zirbel.json gives');
+    const themes = await page.evaluate(() =>
+      window.__controls.calls.filter((call) => call[0] === 'theme').map((call) => call[1]),
+    );
+    assert.deepEqual(themes.at(-1), declared(id, 'theme'), "and the game's own colours");
     await frame.waitForLoadState('load');
     await page.waitForTimeout(3000);
     await game.drive((control) => tap(page, { [control]: 1 }), frame);

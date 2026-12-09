@@ -285,3 +285,35 @@ var (
 	nodeKeyCode    = regexp.MustCompile(`^[A-Za-z0-9]{1,24}$`)
 	nodePlaceColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 )
+
+// As test/game-pads.test.ts checks it for the Node host: zirbel.json's
+// controls.theme, up to 16 colours by name, each at most 200 characters, or
+// none where one isn't right, leaving the rest.
+func TestAGameGivesItsPhonesATheme(t *testing.T) {
+	described := func(manifest string) string {
+		t.Helper()
+		controls := describedControls(base64.StdEncoding.EncodeToString([]byte(manifest)), true)
+		if controls == nil {
+			return ""
+		}
+		data, _ := json.Marshal(controls)
+		return string(data)
+	}
+	if got := described(`{"controls":{"theme":{"background":"#141414","accent":"#ff5a1f","ink":"black"}}}`); got !=
+		`{"theme":{"accent":"#ff5a1f","background":"#141414","ink":"black"}}` {
+		t.Errorf("a theme: %s", got)
+	}
+	many := map[string]string{}
+	for i := range 17 {
+		many["c"+string(rune('a'+i))] = "red"
+	}
+	tooMany, _ := json.Marshal(many)
+	for _, theme := range []string{`{}`, `{"Accent":"red"}`, `{"accent":3}`, `{"background":"linear-gradient(#000, #fff)"}`, `{"accent":"url(x.png)"}`, string(tooMany), `["red"]`, `"red"`, `null`} {
+		if got := described(`{"controls":{"theme":` + theme + `}}`); got != "" {
+			t.Errorf("%s: %s", theme, got)
+		}
+	}
+	if got := described(`{"controls":{"keys":{"a":"Space"},"theme":{"accent":3}}}`); got != `{"keys":{"a":"Space"}}` {
+		t.Errorf("the rest: %s", got)
+	}
+}

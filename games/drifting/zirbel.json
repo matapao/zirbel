@@ -28,6 +28,7 @@
     },
     "layout": {
       "title": "DRIFTING",
+      "titleColor": "#ff4b52",
       "top": [
         {
           "type": "button",
@@ -61,17 +62,19 @@
       "center": [
         {
           "type": "button",
-          "id": "a",
-          "label": "E-BRAKE",
-          "size": "m"
+          "id": "lt",
+          "label": "BRAKE",
+          "size": "m",
+          "color": "plain"
         }
       ],
       "right": [
         {
           "type": "button",
-          "id": "lt",
-          "label": "BRAKE",
-          "size": "m"
+          "id": "a",
+          "label": "E-BRAKE",
+          "size": "m",
+          "color": "#c96a12"
         },
         {
           "type": "button",
@@ -81,6 +84,17 @@
           "color": "accent"
         }
       ]
+    },
+    "theme": {
+      "background": "#1d1f23",
+      "ink": "#f4f4f4",
+      "surface": "#2b2e34",
+      "accent": "#e3262e",
+      "accentText": "#ffffff",
+      "pressed": "#b81d24",
+      "good": "#4cc36a",
+      "wait": "#f2b134",
+      "bad": "#ff5a4f"
     }
   },
   "entry": "index.html",

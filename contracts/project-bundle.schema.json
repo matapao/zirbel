@@ -543,6 +543,17 @@
                           }
                         },
                         "additionalProperties": false
+                      },
+                      "theme": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z][A-Za-z0-9]{0,31}$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "pattern": "^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\([0-9A-Za-z.,%/ +-]{1,32}\\))$"
+                        }
                       }
                     },
                     "additionalProperties": false

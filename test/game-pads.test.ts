@@ -338,3 +338,24 @@ test('registered objects are copied where structuredClone is missing, as on olde
     assert.notEqual(copy.properties, value.properties);
   }
 });
+
+test("a game's zirbel.json gives its phones' controller a theme: colours by name, sorted, or none where one isn't right", () => {
+  assert.deepEqual(checkedControls({ theme: { background: '#141414', accent: '#ff5a1f', ink: 'black' } }), {
+    theme: { accent: '#ff5a1f', background: '#141414', ink: 'black' },
+  });
+  const many = Object.fromEntries(Array.from({ length: 17 }, (_, i) => ['c' + i, 'red']));
+  for (const theme of [
+    {},
+    { Accent: 'red' },
+    { accent: 3 },
+    { background: 'linear-gradient(#000, #fff)' },
+    { accent: 'url(x.png)' },
+    many,
+    ['red'],
+    'red',
+    null,
+  ])
+    assert.equal(checkedControls({ theme }), undefined, JSON.stringify(theme));
+  // A theme that isn't right leaves the rest.
+  assert.deepEqual(checkedControls({ keys: { a: 'Space' }, theme: { accent: 3 } }), { keys: { a: 'Space' } });
+});

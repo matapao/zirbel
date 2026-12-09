@@ -37,7 +37,19 @@ export type PlaceLabel = { name?: string | undefined; color?: string | undefined
 type ControlPlayer = { keys?: ControlKeys } & PlaceLabel;
 /** A layout's compact JSON, in UTF-8 bytes, as the hosts take one (pad-controls.ts' LAYOUT_BYTES, which comes with Zod). */
 const LAYOUT_BYTES = 8192;
-export type Controls = { keys?: ControlKeys; players?: ControlPlayer[]; layout?: Record<string, unknown> };
+/** A controller theme's colours by name (zirbel.controls.theme's), as zirbel.json gives them. */
+export const THEME_NAME = /^[a-z][A-Za-z0-9]{0,31}$/;
+/** A theme's colour as Skalet's controls take one (schemas/controls, $defs.color): #hex, a name, or a colour
+ *  function of numbers; never a gradient, url() or declaration. */
+export const THEME_COLOR =
+  /^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([0-9A-Za-z.,%/ +-]{1,32}\))$/;
+export const THEME_COLORS = 16;
+export type Controls = {
+  keys?: ControlKeys;
+  players?: ControlPlayer[];
+  layout?: Record<string, unknown>;
+  theme?: Record<string, string>;
+};
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -71,13 +83,26 @@ function checkedLayout(value: unknown): Record<string, unknown> | undefined {
   return new TextEncoder().encode(JSON.stringify(value)).length <= LAYOUT_BYTES ? value : undefined;
 }
 
+/** A controller theme as zirbel.json gives it: up to 16 colours by name, each one the controls take, sorted by name
+ *  (as the Go host writes a map); or nothing, for one that isn't right: the controls would refuse all of it. */
+function checkedTheme(value: unknown): Record<string, string> | undefined {
+  if (!isObject(value)) return undefined;
+  const entries = Object.entries(value);
+  if (!entries.length || entries.length > THEME_COLORS) return undefined;
+  for (const [name, color] of entries) {
+    if (!THEME_NAME.test(name) || typeof color !== 'string' || !THEME_COLOR.test(color)) return undefined;
+  }
+  return Object.fromEntries((entries as [string, string][]).sort(byInput));
+}
+
 /** A game's controls as zirbel.json gives them: its keys, its players (1 to 8, each an object whose keys, name and
- *  colour are right where given; other fields aside) and its layout, each part only where it is right, in the order both
- *  hosts write. */
+ *  colour are right where given; other fields aside), its layout and its controller theme, each part only where it is
+ *  right, in the order both hosts write. */
 export function checkedControls(value: unknown): Controls | undefined {
   if (!isObject(value)) return undefined;
   const keys = checkedKeys(value.keys);
   const layout = checkedLayout(value.layout);
+  const theme = checkedTheme(value.theme);
   const list = value.players;
   let players: ControlPlayer[] | undefined =
     Array.isArray(list) && list.length && list.length <= MAX_PLACES ? [] : undefined;
@@ -90,8 +115,13 @@ export function checkedControls(value: unknown): Controls | undefined {
     }
     players!.push({ ...(own ? { keys: own } : {}), ...label });
   }
-  return keys || players || layout
-    ? { ...(keys ? { keys } : {}), ...(players ? { players } : {}), ...(layout ? { layout } : {}) }
+  return keys || players || layout || theme
+    ? {
+        ...(keys ? { keys } : {}),
+        ...(players ? { players } : {}),
+        ...(layout ? { layout } : {}),
+        ...(theme ? { theme } : {}),
+      }
     : undefined;
 }
 
