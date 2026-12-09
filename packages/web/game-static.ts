@@ -94,6 +94,10 @@ export function staticFrame(send: (type: string, value: unknown) => void, pads: 
         controls.places(list);
         return true;
       }
+      if (type === 'zirbel.self') {
+        controls.self(value);
+        return true;
+      }
       if (type === 'zirbel.input') {
         const list = checkedInput(value);
         if (!list) return true;

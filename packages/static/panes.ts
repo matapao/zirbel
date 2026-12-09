@@ -131,11 +131,14 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
   const { ready, ...shared } = screen;
   const contextOf = (at: number, joins?: Promise<string | undefined>): Context => {
     const own = at === 0 && ready ? { ready } : {};
-    if (count === 1) return { ...shared, ...own, used: () => used(at) };
+    // Its place 0 by its room's name, as it is now: Screen 2's first pane plays P2.
     const seat = at + 1;
+    const self = () => 'P' + numbered(seat);
+    if (count === 1) return { ...shared, ...own, self, used: () => used(at) };
     return {
       ...shared,
       ...own,
+      self,
       used: () => used(at),
       ...seatContext(screen, seat),
       pane: { name: 'P' + numbered(seat), sound: at === 0, ...(joins ? { joins } : {}) },

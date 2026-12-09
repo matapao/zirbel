@@ -115,6 +115,17 @@ test(
     await first.keyboard.press('Enter');
     const together = (value) => value.online && value.peers === 2;
     await status(second, together, 15_000, paneFrame(second, 2));
+    // Each game's place 0 is named by its room's place, held or not (zirbel.controls.self): P3's pane before a phone
+    // holds it, and Screen 1, played by its own keys.
+    const self = async (frame) => (await frame).evaluate(() => window.zirbel?.controls?.self);
+    assert.deepEqual(
+      [
+        await self(first.frames().find((frame) => frame !== first.mainFrame())),
+        await self(paneFrame(second, 1)()),
+        await self(paneFrame(second, 2)()),
+      ],
+      ['P1', 'P2', 'P3'],
+    );
 
     // Its panes: P2's, which the phone holds, and P3's, whose card asks for seat 3 and says P3.
     const frameTitles = await second.locator('.game-frame').evaluateAll((all) => all.map((frame) => frame.title));

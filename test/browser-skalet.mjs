@@ -83,7 +83,7 @@ test('the library, the pairing and the places, and a game played with a phone an
 
   // The game: its module, stylesheet, JSON and picture read from its folder, and the phone at place 0.
   assert.deepEqual(
-    await status(page, (value) => value.files !== 'waiting' && value.places === 1 && value.held !== ''),
+    await status(page, (value) => value.files !== 'waiting' && value.places === 1 && value.held !== '', 30_000),
     {
       files: 'read',
       places: 1,

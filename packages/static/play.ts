@@ -32,6 +32,9 @@ export type Context = {
   say: (text: string) => void;
   /** This screen's own key, click or tap in the game (zirbel.used from its frame). */
   used?: () => void;
+  /** The name of the game's place 0, P1 to P8, whether or not a controller holds it: its room's place (Screen 2's
+   *  P2), and P1 without a room. The game names a player at it by this (zirbel.controls.self). */
+  self?: () => string;
   /** A pane of a split screen: its member's name, whether it is heard (frame-document.ts), and P1's pane's space, which
    *  it joins, or its own space before the page was loaded again, which it joins again where it still can. */
   pane?: { name: string; sound: Sound; joins?: Promise<string | undefined>; again?: string | undefined };
@@ -135,6 +138,8 @@ export async function playGame(view: HTMLElement, context: Context) {
       return pad ? [{ place: placeOf, name: seat.name, kind: 'local', connected: true, ...pad }] : [];
     });
   }
+  /** The name of the game's place 0 (Context.self). */
+  const selfName = () => context.self?.() ?? 'P1';
   const seatAt = (at: number) => context.seats().find((seat) => seat.seat === at + 1);
   // zirbel.controls.rumble goes to the host's controls for any seat (the display rumbles this device's gamepads itself).
   // A browser gamepad's rumble in the frame (zirbel.rumble) comes here for phones only: a gamepad of this device is the
@@ -227,6 +232,7 @@ export async function playGame(view: HTMLElement, context: Context) {
       if (port === next) receive(message);
     };
     post('zirbel.seats', places());
+    post('zirbel.self', selfName());
     if (heard !== undefined) post('zirbel.sound', heard);
     played?.room();
   };
@@ -244,6 +250,7 @@ export async function playGame(view: HTMLElement, context: Context) {
     /** The seats changed: the frame hears of its places. */
     seatsChanged() {
       post('zirbel.seats', places());
+      post('zirbel.self', selfName());
     },
     /** Each phone's input, as the page read it this frame. */
     input(list: PlaceInput[]) {

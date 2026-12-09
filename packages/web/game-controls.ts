@@ -93,6 +93,8 @@ export function gameControls(
   ownPads: () => readonly (Pick<Gamepad, 'buttons' | 'axes'> | null)[] = () => [],
 ) {
   let places: ControlPlace[] = [];
+  /** The name of place 0 as the page gives it, held or not: P1 to P8. */
+  let self = 'P1';
   const listeners = new Set<(places: ControlPlace[]) => void>();
   const sent = new Map<number, InputState>();
   /** Controls pressed since the game's last update, by place, with the value each had. */
@@ -128,6 +130,11 @@ export function gameControls(
   const api = {
     get places() {
       return copy();
+    },
+    /** The name of place 0, P1 to P8, whether or not a controller holds it: its place in the game's room (Screen 2's
+     *  P2), else P1. What a game calls a player at place 0, the screen's own keys, without a controller there. */
+    get self() {
+      return self;
     },
     on(event: string, listener: (places: ControlPlace[]) => void) {
       if (event !== 'places' || typeof listener !== 'function') return () => {};
@@ -218,6 +225,10 @@ export function gameControls(
 
   return {
     api: Object.freeze(api),
+    /** The name of place 0 as the page gives it; anything but P1 to P8 changes nothing. */
+    self(name: unknown) {
+      if (typeof name === 'string' && /^P[1-8]$/.test(name)) self = name;
+    },
     /** The places as the page lists them now. */
     places(next: ControlPlace[]) {
       places = next.map(({ place, name, kind, connected }) => ({ place, name, kind, connected }));
