@@ -148,8 +148,9 @@ for (const host of hosts) {
         }),
         [0, true, true],
       );
-      await second.goBack();
-      await second.waitForURL(player + '/?net=lag:20');
+      // The lobby may come back from the back/forward cache, with no load event: the address, then its games.
+      await second.goBack({ waitUntil: 'commit' });
+      await second.waitForURL(player + '/?net=lag:20', { waitUntil: 'commit' });
       await second.getByRole('button', { name: 'Play Lobby game' }).waitFor();
       assert.deepEqual(await accessibility(second), []);
 

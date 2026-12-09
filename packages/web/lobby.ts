@@ -151,6 +151,15 @@ async function join(token: string) {
   }
 }
 
+// Back from the game can bring the lobby back as it was left (the browser's back/forward cache), still saying it joins:
+// it is the lobby again, with its games as they are now.
+addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  byId('joining').hidden = true;
+  home.hidden = false;
+  void refresh();
+});
+
 byId('back').addEventListener('click', () => {
   started.hidden = true;
   home.hidden = false;
