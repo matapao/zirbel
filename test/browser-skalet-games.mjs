@@ -2,7 +2,9 @@
 // nothing refused, its phones show the layout its zirbel.json gives (controls.layout) as the game starts, and a phone's
 // GAS drives its car: Derby reads it as a gamepad's RT, Drifting as the key W its controls.keys give RT. On the stub
 // controls (test/skalet-stub/controls.js), which have no net module: both are net games, and play alone. With Skalet's
-// binary (SKALET=/path/to/skalet): a real phone's controller page draws the layout, and its GAS reaches the game.
+// binary (SKALET=/path/to/skalet): a real phone's controller page draws the layout, and its GAS reaches the game; and
+// Drifting split in two panes, and on two screens, is one session in which every screen draws every player's car, in
+// its look and in view, each on a grid spot of its own (the game's view() hook says what it draws).
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -221,3 +223,115 @@ for (const [id, game] of Object.entries(GAMES))
       assert.deepEqual(wrong(errors, false), []);
     },
   );
+
+/** Drifting's frame in pane k of a split screen, or the screen's one frame, once the game is ready to drive. */
+async function driftingFrame(page, k) {
+  const locator = page.locator(k ? `.pane[data-place="${k}"] .game-frame` : '.game-frame');
+  const until = Date.now() + 60_000;
+  let frame;
+  while (!(frame = await (await locator.elementHandle().catch(() => null))?.contentFrame())) {
+    if (Date.now() > until) throw new Error('No game frame in pane ' + k);
+    await page.waitForTimeout(200);
+  }
+  await frame.waitForFunction(
+    () => window.gameHooks?.view && window.__drift && !document.getElementById('btnStart').disabled,
+    null,
+    { timeout: 120_000 },
+  );
+  return frame;
+}
+
+/** Every car a frame draws, once it draws them all in the scene and in view, the others in the model and look wanted
+ *  (any but the stand-in box, where none is). */
+const allSeen = (frame, count, wanted) =>
+  frame
+    .waitForFunction(
+      ([count, wanted]) => {
+        const cars = window.gameHooks.view();
+        const others = cars.filter((car) => !car.own);
+        const looks = (car) =>
+          wanted ? car.model === wanted.model && car.drift === wanted.drift : car.model !== 'box';
+        return cars.length === count && others.every((car) => car.shown && car.inView && looks(car)) ? cars : false;
+      },
+      [count, wanted],
+      { timeout: 60_000 },
+    )
+    .then((handle) => handle.jsonValue());
+
+/** Cars that stand apart, each where every screen draws it. */
+function apart(views) {
+  const places = new Map();
+  for (const cars of views)
+    for (const car of cars) {
+      const place = places.get(car.id);
+      if (place)
+        assert.ok(Math.hypot(place.x - car.x, place.z - car.z) < 0.5, `P${car.id} where every screen draws it`);
+      else places.set(car.id, car);
+    }
+  const spots = [...places.values()];
+  for (const [i, one] of spots.entries())
+    for (const other of spots.slice(i + 1))
+      assert.ok(Math.hypot(one.x - other.x, one.z - other.z) > 3, `two cars apart: ${JSON.stringify([one, other])}`);
+  return spots;
+}
+
+test(
+  "with Skalet: drifting split in two, each pane draws the other pane's car, in its look and in view, on a spot of its own",
+  withSkalet,
+  async (t) => {
+    const { served, browser } = await start(t, SKALET);
+    const { page, errors } = await screen(browser, served.url + '/?game=drifting');
+    await page.locator('.picker').waitFor({ timeout: 30_000 });
+    await page.keyboard.press('Digit2');
+    const one = await driftingFrame(page, 1);
+    const two = await driftingFrame(page, 2);
+    // P2 drives an E30 in the drift look; P1 the R32 as it comes.
+    await two.locator('.car-pick[data-car="e30"]').click();
+    await two.locator('.look-pick', { hasText: 'Drift' }).click();
+    await two.waitForFunction(() => !document.getElementById('btnStart').disabled);
+    for (const frame of [one, two]) await frame.locator('#btnStart').click();
+    const seenByOne = await allSeen(one, 2, { model: 'e30', drift: true });
+    const seenByTwo = await allSeen(two, 2, { model: 'r32', drift: false });
+    assert.deepEqual(
+      seenByOne.map((car) => [car.own, car.model, car.drift]),
+      [
+        [true, 'r32', false],
+        [false, 'e30', true],
+      ],
+    );
+    assert.deepEqual(
+      seenByTwo.map((car) => [car.own, car.model, car.drift]),
+      [
+        [true, 'e30', true],
+        [false, 'r32', false],
+      ],
+    );
+    apart([seenByOne, seenByTwo]);
+    assert.deepEqual(wrong(errors, false), []);
+  },
+);
+
+test(
+  "with Skalet: drifting on two screens, each draws the other screen's car in view, on a spot of its own",
+  withSkalet,
+  async (t) => {
+    const { served, browser } = await start(t, SKALET);
+    const first = await screen(browser, served.url + '/?game=drifting');
+    await pickOne(first.page);
+    const one = await driftingFrame(first.page);
+    // The second screen joins by the first one's invitation, as a phone's camera would open it on another screen.
+    await first.page.waitForFunction(() => document.getElementById('invite')?.dataset.link, null, { timeout: 30_000 });
+    const second = await screen(
+      browser,
+      await first.page.evaluate(() => document.getElementById('invite').dataset.link),
+    );
+    // A screen that joins a session asks how many play on it, as the first did.
+    await pickOne(second.page);
+    const two = await driftingFrame(second.page);
+    for (const frame of [one, two]) await frame.locator('#btnStart').click();
+    const seen = [await allSeen(one, 2), await allSeen(two, 2)];
+    assert.notEqual(seen[0].find((car) => car.own).id, seen[1].find((car) => car.own).id);
+    apart(seen);
+    assert.deepEqual([...wrong(first.errors, false), ...wrong(second.errors, false)], []);
+  },
+);
