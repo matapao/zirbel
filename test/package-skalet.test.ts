@@ -47,3 +47,34 @@ test("--controller refuses anything but a plain path of the app's, before it wri
       path,
     );
 });
+
+test('the library links a privacy page that says what is kept, loads nothing and runs no script', (t) => {
+  const out = mkdtempSync(join(tmpdir(), 'zirbel-package-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['scripts/package-skalet.mjs', '--out', out, '--games', join(REPO, 'test/games')], {
+    cwd: REPO,
+    stdio: 'pipe',
+  });
+  const web = join(out, 'package/web');
+  assert.match(
+    readFileSync(join(web, 'index.html'), 'utf8'),
+    /<a class="privacy-link" href="privacy.html">Privacy<\/a>/,
+  );
+  const page = readFileSync(join(web, 'privacy.html'), 'utf8');
+  const text = page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  for (const said of [
+    'no accounts, no cookies, no tracking and no analytics',
+    'Players are only P1, P2',
+    "Games' saves stay in your browser, and on this site they aren't kept at all",
+    "held in the server's memory while it lasts, and is gone when it ends",
+    'one-way keyed hash of the network address',
+    'only while that session is open',
+    'Nothing about you is written to disk',
+    'hosted by Fly.io',
+    'short-lived edge logs',
+  ])
+    assert.ok(text.includes(said), said);
+  assert.doesNotMatch(page, /<script|<iframe|<img|https?:\/\//i);
+  for (const [, href] of page.matchAll(/(?:href|src)="([^"]+)"/g))
+    assert.doesNotMatch(href ?? '', /^[a-z]+:|^\/\//i, String(href));
+});

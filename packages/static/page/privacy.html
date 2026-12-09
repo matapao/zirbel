@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>zirbel · privacy</title>
+    <link rel="icon" href="favicon.svg" />
+    <link rel="stylesheet" href="library.css" />
+    <link rel="stylesheet" href="zirbel.css" />
+  </head>
+  <body class="z-page">
+    <main class="privacy">
+      <p><a href="./">← zirbel</a></p>
+      <h1>Privacy</h1>
+      <p>
+        Zirbel has no accounts, no cookies, no tracking and no analytics. Players are only P1, P2 and so on: no names,
+        no devices, no scores.
+      </p>
+      <h2>In your browser</h2>
+      <p>
+        Your browser keeps what a game in progress needs to come back after a reload, in this tab, until you close it,
+        and the screen keeps the last few games it opened, for a few hours, to take them up again. Games' saves stay in
+        your browser, and on this site they aren't kept at all.
+      </p>
+      <h2>On the server</h2>
+      <p>
+        A game session is held in the server's memory while it lasts, and is gone when it ends. To limit how many
+        sessions one network can open, the server keeps a one-way keyed hash of the network address of whoever opened a
+        session, only while that session is open. Nothing about you is written to disk.
+      </p>
+      <h2>Hosting</h2>
+      <p>zirbel.app is hosted by Fly.io, which keeps its own short-lived edge logs as the host.</p>
+      <h2>Contact</h2>
+      <p>Questions about privacy: <span class="privacy-contact">CONTACT-ADDRESS</span>.</p>
+    </main>
+  </body>
+</html>
