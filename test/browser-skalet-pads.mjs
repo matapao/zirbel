@@ -75,7 +75,13 @@ async function paired(t, id) {
       await phone.waitForTimeout(50);
     }
   };
-  return { tv, phone, errors, hand, at, pad };
+  /** The gamepad as the game reads it now: null if the phone never sent a thing. */
+  const now = () =>
+    frame.evaluate(() => {
+      const gamepad = navigator.getGamepads()[0];
+      return gamepad && { buttons: gamepad.buttons.map((button) => button.value) };
+    });
+  return { tv, phone, errors, hand, at, pad, now };
 }
 
 test(
@@ -138,6 +144,48 @@ test(
     await hand.move(1, await at('#ebrake', 0.5, 0.5));
     await pad((seen) => seen.buttons[7] === 0 && seen.buttons[0] === 1);
     await hand.up(1);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "with Skalet: Drifting's own controller on an old phone turns for the left hand and moves its pedals, sending nothing while it does",
+  withSkalet,
+  async (t) => {
+    const { phone, errors, hand, at, pad, now } = await paired(t, 'drifting');
+    const tap = async (selector) => {
+      await hand.down(9, await at(selector, 0.5, 0.5));
+      await hand.up(9);
+    };
+    await tap('.edit');
+    await phone.locator('.arrange-bar').waitFor();
+    // While arranging, a finger on the gas sends nothing.
+    await hand.down(1, await at('#gas'));
+    await phone.waitForTimeout(500);
+    const seen = await now();
+    assert.ok(!seen || seen.buttons[7] === 0, 'no gas while arranging');
+    await hand.up(1);
+    await tap('[data-act="left"]');
+    const gas = await phone.locator('#gas').boundingBox();
+    const rocker = await phone.locator('#rocker').boundingBox();
+    assert.ok(gas.x < rocker.x, 'for the left hand the pedals are on the left');
+    // Dragged by the pedals' empty corner, 40 pixels right: closer to the steering.
+    const from = await at('#pedals', 0.15, 0.1);
+    await hand.down(2, from);
+    await hand.move(2, { x: from.x + 20, y: from.y });
+    await hand.move(2, { x: from.x + 40, y: from.y });
+    await hand.up(2);
+    const moved = await phone.locator('#gas').boundingBox();
+    assert.ok(Math.abs(moved.x - gas.x - 40) < 6, `the pedals followed the finger (${gas.x} to ${moved.x})`);
+    await tap('[data-act="done"]');
+    const kept = JSON.parse(await phone.evaluate(() => localStorage.getItem('pad-arrange.drifting')));
+    assert.equal(kept.hand, 'left');
+    assert.ok(kept.moved.PEDALS.x < 0, 'kept as the right hand would see it, mirrored');
+    // Played where it now is.
+    await hand.down(3, await at('#gas'));
+    await pad((seen) => seen.buttons[7] === 1);
+    await hand.up(3);
+    await pad((seen) => seen.buttons[7] === 0);
     assert.deepEqual(errors, []);
   },
 );

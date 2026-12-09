@@ -152,6 +152,22 @@ button {
   height: 80%;
 }
 
+/* Rediger: left- or right-handed, and the arrows and the buttons moved (arrange.js). */
+#surface {
+  --arrange: #183059;
+}
+.rediger {
+  left: 20%;
+  top: 3rem;
+  height: 10rem;
+  padding: 0 4rem;
+  border-radius: 5rem;
+  border-width: 0.8rem;
+  box-shadow: 0 0.8rem 0 #183059;
+  font-size: 4.5rem;
+  line-height: 8.4rem;
+}
+
 /* What each control looks like: a round, thick-lined sticker. */
 .k {
   position: absolute;
@@ -308,6 +324,9 @@ button {
   border-radius: 50%;
   border: 1rem solid #183059;
   background: #fff;
+}
+#portrait[hidden] {
+  display: none;
 }
 #title {
   margin: 3rem 0 0;

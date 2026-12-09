@@ -3,8 +3,10 @@
 // (src/game/controller.ts): this page draws it for small hands. Arrows ('dpad.x' or 'dpad.y') are big round buttons
 // for the left thumb; HOPP ('a') is the biggest button there is, for the right; flying is a strip of sky to drag the
 // plane along ('fly', 0 at the top to 1 at the bottom); Vipp ('tilt') steers by turning the phone like a wheel. Plain
-// ES2017 for old phones and tablets: no ?., ?? or object spread.
+// ES2017 for old phones and tablets: no ?., ?? or object spread. Rediger turns it for the left hand and moves the arrows
+// and the buttons (arrange.js).
 import { controls } from '/.skalet/controls.js';
+import { arrange } from './arrange.js';
 
 const surface = document.getElementById('surface');
 const $ = (id) => document.getElementById(id);
@@ -22,7 +24,7 @@ function lay() {
   surface.style.height = h + 'px';
   surface.classList.toggle('turned', turned);
   document.documentElement.style.fontSize = Math.min(h, w / 1.6) / 100 + 'px';
-  measure();
+  arranged.apply();
 }
 function measure() {
   for (const c of all) c.box = boxOf(c.el);
@@ -207,6 +209,9 @@ function draw(layout) {
     const across = c.axes !== 'y';
     const a = make('button', 'k arrow ' + (across ? 'to-left' : 'to-up'), $('left'));
     const b = make('button', 'k arrow ' + (across ? 'to-right' : 'to-down'), $('left'));
+    // Left stays left for either hand.
+    a.dataset.fixed = '';
+    b.dataset.fixed = '';
     if (across) {
       a.style.left = '0';
       a.style.bottom = '4rem';
@@ -263,7 +268,7 @@ function draw(layout) {
   $('title').textContent = typeof layout.title === 'string' ? layout.title.slice(0, 60) : '';
   $('title').style.color = typeof layout.titleColor === 'string' ? layout.titleColor : '';
   $('text').textContent = typeof layout.text === 'string' ? layout.text.slice(0, 160) : '';
-  measure();
+  arranged.apply();
 }
 
 // Fingers by touch id ('m' the mouse): the sky strip's for good, any other's until it slides onto the next.
@@ -330,6 +335,25 @@ document.addEventListener('mousemove', (e) => move('m', e.clientX, e.clientY));
 document.addEventListener('mouseup', () => up('m'));
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('blur', letGo);
+// Left- or right-handed, and the arrows and the buttons where this child's thumbs want them (arrange.js).
+const arranged = arrange({
+  game: 'kattene-hopper',
+  surface: surface,
+  sections: [$('left'), $('right')],
+  toSurface: onSurface,
+  button: $('top'),
+  buttonClass: 'k rediger',
+  words: {
+    edit: 'Rediger',
+    left: 'Venstrehendt',
+    right: 'Høyrehendt',
+    reset: 'Tilbakestill',
+    done: 'Ferdig',
+    hint: 'Dra pilene og knappene dit tomlene vil ha dem',
+  },
+  onEdit: letGo,
+  onLaid: measure,
+});
 addEventListener('resize', lay);
 addEventListener('orientationchange', () => setTimeout(lay, 150));
 lay();
