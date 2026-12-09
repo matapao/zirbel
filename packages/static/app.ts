@@ -179,9 +179,9 @@ function start(game: CatalogGame, push: boolean) {
 /** Plays the game in count panes (ready: the room's member for P1's). */
 async function run(game: CatalogGame, count: number, ready?: Ready) {
   starting = true;
-  // The screen's own keys used at a seat make a phone that comes next a new player, with one more place in the room.
+  // Several here: keys used at a seat make the next phone a new player (one more place). One here: they share P1.
   const room = ready?.session.space.id;
-  places.growBy(room ? () => addPlace(room, game.maxPlayers) : undefined);
+  places.growBy(room && count > 1 ? () => addPlace(room, game.maxPlayers) : undefined);
   const turn = ++entered;
   call((shown) => shown.layout({ ...STANDARD_LAYOUT, title: game.title.slice(0, 200) }));
   try {
@@ -200,7 +200,7 @@ async function run(game: CatalogGame, count: number, ready?: Ready) {
         return shown ? { link: shown.link, code: shown.code } : undefined;
       },
       numbered: (seat) => places.place(seat),
-      used: (seat) => places.keysPlay(seat),
+      ...(count > 1 ? { used: (seat: number) => places.keysPlay(seat) } : {}),
     });
     // Left while it started: it goes at once.
     if (turn !== entered) return started.close(REMOTE_LAYOUT);

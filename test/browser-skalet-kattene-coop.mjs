@@ -297,7 +297,7 @@ test(
 );
 
 test(
-  "with Skalet: a phone that comes once the screen's own keys play is a new player, P2, not a second P1",
+  "with Skalet: one playing on a screen is one player: a phone that comes once the screen's own keys play is P1 too",
   withSkalet,
   async (t) => {
     const { served, browser } = await start(t, SKALET);
@@ -305,31 +305,27 @@ test(
     const page = await screen(browser, served.url + '/?game=kattene-hopper', errors);
     await page.locator('[data-key="panes:1"]').click();
     const frame = await gameFrame(page);
-    // The screen's own keys play: P1.
+    // The screen's own keys play (or get past a menu): still the one player this screen said it has.
     await frame.locator('body').press('ArrowRight');
-    // A phone scans the screen's code: a new player, P2, which the game's words on the phone call Spiller 2.
     const card = page.locator('.phone-card');
     await page.waitForFunction(() => document.querySelector('.phone-card')?.dataset.link);
     const phone = await (
       await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
     ).newPage();
     await phone.goto(await card.first().getAttribute('data-link'));
-    await phone.waitForFunction(
-      () => document.querySelector('.ctl-status-text')?.textContent?.trim() === 'Spiller 2',
-      null,
-      {
-        timeout: 30_000,
-      },
-    );
+    // The phone goes to the game's own controller, as P1, the screen's one player.
+    await phone.waitForURL(/\/games\/kattene-hopper\/pad\/#join\./, { timeout: 30_000 });
+    await phone.waitForFunction(() => document.getElementById('seat')?.textContent === 'P1', null, { timeout: 30_000 });
+    await page.waitForTimeout(1500);
     const seen = await until(
       () => view(frame),
-      (one) => one.players.length === 2,
+      (one) => one.players.length >= 1,
       30_000,
-      'two players',
+      'its player',
     );
     assert.deepEqual(
       seen.players.map((p) => p.name),
-      ['P1', 'P2'],
+      ['P1'],
     );
     assert.deepEqual(wrong(errors), []);
   },
