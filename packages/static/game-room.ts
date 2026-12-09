@@ -4,13 +4,14 @@
 // going back to the room it was in, whose member the host still holds a while (a room closes as its last member
 // leaves). Alone, a choice of how many play here starts the game at once, as it did before there were
 // rooms; once another screen is in, a choice says how many play here, and Screen 1's Start starts the game on every
-// screen in the room. A screen that comes once the game started starts at once with its choice. Where the host has no
+// screen in the room. A screen that comes once the game started starts at once with its choice. The room's places
+// this screen has are its seats' numbers from the moment it is in the room (places, app.ts). Where the host has no
 // Spaces, it is the question alone; where it refuses a space, the game plays on this screen alone, and says so.
 import { joinSession, sessionOf } from './multiplayer.ts';
 import type { CatalogGame } from './game-load.ts';
 import { panePicker } from './pane-picker.ts';
 import { gameFrame, sessionIn, type RoomSession } from './play.ts';
-import { chooseCount, roomNow, startRoom, watchRoom } from './room.ts';
+import { chooseCount, placesIf, roomNow, startRoom, watchRoom } from './room.ts';
 import { roomPanel } from './room-view.ts';
 
 /** The room's member a game plays its first pane in, with the frame it shares its space with. */
@@ -36,11 +37,12 @@ function keep(id: string, link: string) {
 }
 
 /** Asks in view how many play game on this screen, in its room where there is one; play hears the count and the room's
- *  member for the first pane (none: the game finds its own session, as without rooms), and say a line for the screen. */
+ *  member for the first pane (none: the game finds its own session, as without rooms), say a line for the screen, and
+ *  places this screen's places in the room as they change (none: no room, and its seat k is P(k)). */
 export function gameRoom(
   view: HTMLElement,
   game: CatalogGame,
-  options: { play(count: number, ready?: Ready): void; say(text: string): void },
+  options: { play(count: number, ready?: Ready): void; say(text: string): void; places(places: number[]): void },
 ) {
   const most = game.screen?.players ?? 1;
   /** How many play here: one until this screen chooses. */
@@ -71,6 +73,8 @@ export function gameRoom(
     phase = 'played';
     unwatch();
     if (given) startRoom(given.session.space.id, false);
+    // The places it starts with stay its own as it plays.
+    options.places(ownPlaces(given));
     options.play(chosen, given);
   }
   /** Start: the game starts here, and from Screen 1 before it started, on every screen in the room. */
@@ -95,15 +99,23 @@ export function gameRoom(
   }
 
   const focusOn = (key: string) => view.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
+  /** This screen's places in the room of given, now. */
+  function ownPlaces(given: Ready | undefined) {
+    const now = given && roomNow(given.session.space.id);
+    return now?.screens.find((screen) => screen.ours)?.places ?? [];
+  }
   function draw() {
     const id = ready?.session.space.id;
     const now = id ? roomNow(id) : undefined;
     box.classList.toggle('joining', phase === 'joining');
     box.classList.toggle('alone', phase === 'none');
+    options.places(phase === 'room' ? ownPlaces(ready) : []);
     if (!now) return panel.draw(undefined, phase === 'joining' ? 'Opening the room…' : '', undefined);
     const others = now.screens.length > 1;
     const free = game.maxPlayers - now.screens.reduce((sum, screen) => sum + (screen.ours ? 0 : screen.count), 0);
     picker.limit(free);
+    // Its panes as they would be, by the places they would have: Screen 2's P2 and P3.
+    picker.places((chosen) => placesIf(id!, chosen));
     // More than the places left: as many as are left.
     if (!now.started && count > Math.max(1, free)) {
       count = Math.max(1, free);

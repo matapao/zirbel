@@ -116,11 +116,10 @@ export function roomPanel(options: { title: string; most: number; start(): void 
     /** Draws the room as it is now (none: still joining, or no room at all), with what it waits for, and its button:
      *  Start on Screen 1, or Play once the game started (none: no button). */
     draw(now: RoomNow | undefined, text: string, button: string | undefined) {
-      const filled = (now?.screens ?? []).flatMap((screen, at) =>
-        Array.from({ length: screen.count }, () => ({ screen: at + 1, ours: screen.ours })),
-      );
+      const screens = now?.screens ?? [];
       const rows = Array.from({ length: options.most }, (_, at) => {
-        const place = filled[at];
+        const index = screens.findIndex((screen) => screen.places.includes(at + 1));
+        const place = index < 0 ? undefined : { screen: index + 1, ours: screens[index]?.ours };
         const row = el('li', 'room-place' + (place ? ' filled' : '') + (place?.ours ? ' ours' : ''));
         row.style.setProperty('--seat', PLACE_COLORS[at] ?? PLACE_COLORS[0]);
         row.append(el('b', '', 'P' + (at + 1)));

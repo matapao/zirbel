@@ -211,7 +211,10 @@ test("a keyboard game's keys from a phone, three.js with a model beside it, and 
   await page.waitForFunction(() => window.__controls.calls.some((call) => call[0] === 'assets'));
   const [[, pictures]] = await calls(page, 'assets');
   assert.ok(Object.keys(pictures).includes('cat-0'));
-  assert.equal((await calls(page, 'theme'))[0]?.[1]?.accent, '#ff7a1a');
+  // The phones show its colours and its own words, which name a seat by its number: in a room, its place's.
+  const [, theme, texts] = (await calls(page, 'theme')).find(([, colours]) => colours.accent) ?? [];
+  assert.equal(theme?.accent, '#ff7a1a');
+  assert.equal(texts?.playing, 'Spiller {seat} · {display}');
   assert.deepEqual(
     errors.filter((text) => !/GL Driver|WebGL|pair\.example/.test(text)),
     [],

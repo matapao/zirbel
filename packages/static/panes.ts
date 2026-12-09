@@ -22,6 +22,8 @@ type Screen = Omit<Context, 'pane' | 'used'> & {
   pairing: (seat?: number) => Shown | undefined;
   /** This screen's own key, click or tap in a pane's game. */
   used?: () => void;
+  /** The place, P(k), of this screen's seat: its room's (room-seats.ts), or the seat's own. */
+  numbered?: (seat: number) => number;
 };
 
 /** What a pane's game asks of its controllers, as its seat's: its place 0 is seat, and no other place is its own. */
@@ -48,6 +50,7 @@ export const seatContext = (
 /** Plays the game in count panes in view. */
 export async function playScreen(view: HTMLElement, count: number, screen: Screen) {
   const { game } = screen;
+  const numbered = (seat: number) => screen.numbered?.(seat) ?? seat;
   const grid = document.createElement('div');
   grid.className = 'panes';
   grid.dataset.count = String(count);
@@ -83,7 +86,7 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
   const cards: PhoneCard[] =
     count > 1
       ? panes.map((pane, at) => {
-          const card = phoneCard({ size: 'pane', place: at + 1 });
+          const card = phoneCard({ size: 'pane', place: numbered(at + 1) });
           const cover = document.createElement('div');
           cover.className = 'pane-cover';
           cover.append(card.element);
@@ -135,7 +138,7 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
       ...own,
       used: () => used(at),
       ...seatContext(screen, seat),
-      pane: { name: 'P' + seat, sound: at === 0, ...(joins ? { joins } : {}) },
+      pane: { name: 'P' + numbered(seat), sound: at === 0, ...(joins ? { joins } : {}) },
     };
   };
   const end = (playing: readonly Playing[], layout: object) => {
@@ -163,7 +166,7 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
     end(playing, {});
     throw failed?.reason ?? new Error('The game could not start.');
   }
-  if (count > 1) playing.forEach((one, at) => (one.frame.title = game.title + ' · P' + (at + 1)));
+  if (count > 1) playing.forEach((one, at) => (one.frame.title = game.title + ' · P' + numbered(at + 1)));
   drawCards();
 
   return {
