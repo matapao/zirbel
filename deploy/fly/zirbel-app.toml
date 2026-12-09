@@ -3,7 +3,8 @@
 # with deps/skalet checked out at a Skalet whose serve takes --public, once zirbel-next has been checked:
 #   fly deploy . --config deploy/fly/zirbel-app.toml --dockerfile deploy/fly/Dockerfile \
 #     --ignorefile deploy/fly/Dockerfile.dockerignore --ha=false
-# One machine alone (--ha=false), as for zirbel-next: the sessions and spaces live in its memory.
+# One machine alone (--ha=false), as for zirbel-next: the sessions and spaces live in its memory. No volume: nothing
+# about a visitor is kept on disk.
 app = "zirbel"
 primary_region = "arn"
 kill_signal = "SIGTERM"
@@ -14,12 +15,6 @@ kill_timeout = "10s"
 [env]
   SKALET_PUBLIC = "zirbel/play=https://zirbel.app zirbel/play=https://www.zirbel.app"
   SKALET_CLIENT_ADDRESS_HEADER = "Fly-Client-IP"
-
-# The app's volume holds what the earlier zirbel.app kept (its game store). Skalet reads none of it: it is mounted
-# apart from Skalet's own state, so it stays as it was.
-[[mounts]]
-  source = "zirbel_data"
-  destination = "/var/earlier-zirbel"
 
 [http_service]
   # The app's lan listener, play: the only port the proxy reaches.
