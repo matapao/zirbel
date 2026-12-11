@@ -28,6 +28,8 @@ import { CHANNEL, ControlsRules, type Saved } from './controls-rules.ts';
 import { RoomLane } from './room-lane.ts';
 import { connectRooms, type RoomMember, type Rooms, type WebSocketClass, type Welcome } from './rooms.ts';
 
+const NO_LIMIT = Number.MAX_SAFE_INTEGER;
+
 /** What a room's opener says of it, in its meta. */
 export interface Meta {
   rules: string | null;
@@ -83,7 +85,8 @@ export class RoomSpace implements Space {
     this.id = w.room;
     this.rules = { id: this.#meta.rules };
     this.member = this.#info(w.you);
-    this.limits = { jsonBytes: w.limits.bytes, binaryBytes: w.limits.bytes - 3, messagesPerSecond: w.limits.perSecond };
+    // The host's rooms cap no size or rate: the largest number Skalet's code still does plain arithmetic with.
+    this.limits = { jsonBytes: NO_LIMIT, binaryBytes: NO_LIMIT, messagesPerSecond: NO_LIMIT };
     const binary = this.#meta.binary && o.binary === true;
     this.features = ['members.v1', 'state.v1', 'leader.v1', 'time.v1', ...(binary ? ['bin.v1'] : [])];
     if (binary) this.binary = this.#lane = new RoomLane(rooms);

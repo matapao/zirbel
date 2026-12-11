@@ -1,12 +1,9 @@
 // A space's binary lane over a room: each message one binary frame of the room's, [channel][to][flags][bytes]. A
 // stream's messages are droppable: not sent while this socket is behind, nor passed to a reader that is. Reliable ones
-// wait while the room is out of reach, up to a megabyte, and go once this page is back in it.
+// wait while the room is out of reach, all of them, and go once this page is back in it.
 import { Emitter } from '../../deps/skalet/web/spaces/emitter.ts';
 import type { BinaryLane, BinaryListener, BinaryStats, BinaryTo, Bytes } from '../../deps/skalet/web/spaces/types.ts';
 import type { Rooms, To } from './rooms.ts';
-
-/** What waits while the room is out of reach. */
-const WAITING_BYTES = 1 << 20;
 
 const bytesOf = (b: Bytes): Uint8Array =>
   b instanceof ArrayBuffer ? new Uint8Array(b) : new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
@@ -16,7 +13,6 @@ export class RoomLane implements BinaryLane {
   readonly #rooms: Rooms;
   readonly #events = new Emitter<{ message: BinaryListener }>();
   #waiting: { to: To; channel: number; bytes: Uint8Array }[] = [];
-  #waitingBytes = 0;
   #online = true;
 
   constructor(rooms: Rooms) {
@@ -32,9 +28,7 @@ export class RoomLane implements BinaryLane {
     if (to === 'rules') return;
     const b = bytesOf(bytes);
     if (this.#online && this.#out(to, channel, b, false)) return;
-    if (this.#waitingBytes + b.length > WAITING_BYTES) return;
     this.#waiting.push({ to, channel, bytes: b.slice() });
-    this.#waitingBytes += b.length;
   }
 
   stream(to: BinaryTo, channel: number, bytes: Bytes): void {
@@ -54,7 +48,6 @@ export class RoomLane implements BinaryLane {
     this.#online = on;
     if (!on) return;
     const waiting = this.#waiting.splice(0);
-    this.#waitingBytes = 0;
     for (const m of waiting) this.send(m.to, m.channel, m.bytes);
   }
 

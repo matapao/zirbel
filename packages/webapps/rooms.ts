@@ -19,7 +19,6 @@ export interface Welcome {
   resume: string;
   you: RoomMember;
   members: RoomMember[];
-  limits: { bytes: number; state: number; perSecond: number };
 }
 
 interface RoomEvents {
