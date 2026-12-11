@@ -4,14 +4,10 @@
 // covers a part of the screen): its HUD keeps clear of the pane's back button. Its frame has no storage (it is
 // sandboxed), and the game goes on without it, quietly; only the focused pane is heard.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
-import { serveSkalet } from './skalet-serve.mjs';
+import { serve } from './skalet-browser-fixture.mjs';
 
-const ROOT = 'dist-skalet-test/package';
-if (!existsSync(ROOT + '/skalet.json')) throw new Error('Build the test package first: pnpm test:skalet.');
 // WebGL on the GPU where Chromium headless can have it (macOS, by Metal); elsewhere SwiftShader, slower.
 const GPU = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : [];
 const LOAD = 120_000;
@@ -80,7 +76,7 @@ const heard = async (page, k) =>
   });
 
 test('Kattene Hopper in two panes: two instances that load, draw and start by the focused pane’s keys', async (t) => {
-  const served = await serveSkalet({ root: path.resolve(ROOT) });
+  const served = await serve();
   const browser = await chromium.launch({ args: GPU });
   t.after(async () => {
     await browser.close();

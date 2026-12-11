@@ -4,19 +4,17 @@
 // or a view each. The game's gameHooks.view() says which views a frame shows and which of them each cat is in: every
 // cat is in the world, in the shared view, and in the view of its own player.
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
-import { serveSkalet } from './skalet-serve.mjs';
+import { serve, SKALET } from './skalet-browser-fixture.mjs';
 
-const SKALET = process.env.SKALET;
 const withSkalet = { skip: !SKALET && 'SKALET is not set' };
 // WebGL on the GPU where Chromium headless can have it (macOS, by Metal), as browser-skalet-kattene.mjs has it.
 const GPU = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : [];
 const LOAD = 120_000;
 
 async function start(t, skalet) {
-  const served = await serveSkalet({ root: path.resolve('dist-skalet-test/package'), skalet });
+  const served = await serve(skalet);
   const browser = await chromium.launch({ args: GPU });
   t.after(async () => {
     await browser.close();

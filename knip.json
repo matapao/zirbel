@@ -6,6 +6,7 @@
         "packages/server/cli.ts",
         "packages/web/{workspace,player,game-sdk,lobby,tv,pad}.ts",
         "packages/static/app.ts",
+        "packages/webapps/{spaces,pad}.ts",
         "test/*.{ts,mjs}"
       ],
       "ignore": ["deps/**", "test/games/**"],

@@ -8,7 +8,7 @@
 // codes, its phones' controller pages, its toasts and in its game.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { screen, SKALET, start, status } from './skalet-browser-fixture.mjs';
+import { screen, SKALET, start, status, WEBAPPS } from './skalet-browser-fixture.mjs';
 
 const withSkalet = { skip: !SKALET && 'SKALET is not set' };
 const paneFrame = (page, k) => async () =>
@@ -209,10 +209,11 @@ test('with Skalet: a game sharing state on two screens, one each, which Screen 1
   await status(second, together, 15_000);
 });
 
-// A guest's address opens 3 spaces at most on a local host: the controls' session of each screen and one room.
+// A guest's address opens 3 spaces at most on a local host: the controls' session of each screen and one room. WebApps
+// keeps no count by address, so there it never refuses one.
 test(
   'with Skalet: where the host refuses a room, the game plays on this screen alone, and says so',
-  withSkalet,
+  { skip: (!SKALET && 'SKALET is not set') || (WEBAPPS && 'WebApps counts no rooms by address') },
   async (t) => {
     const { served, browser } = await start(t, SKALET);
     const first = await screen(browser, served.url + '/?game=net-dots');

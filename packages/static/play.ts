@@ -10,7 +10,7 @@
 // (zirbel.sound).
 import { MAX_PLACES } from '../sdk/controls.ts';
 import { isPlace, rumbleEffect, type PlaceInput } from '../web/game-controls.ts';
-import { CONTROLLER_TEXTS, type Display, type Seat } from './controls.ts';
+import { CONTROLLER_TEXTS, hostModuleUrl, type Display, type Seat } from './controls.ts';
 import type { Sound } from './frame-document.ts';
 import { fileAnswer, loadGame, type CatalogGame, type Place } from './game-load.ts';
 import { joinSession, sessionOf, type Joined } from './multiplayer.ts';
@@ -109,9 +109,10 @@ export async function playGame(view: HTMLElement, context: Context) {
   const net = new Map<string, string>();
   if (game.net)
     await Promise.all(
-      ['/.skalet/net.js', '/.skalet/spaces.js'].map(async (path) => {
+      ['net.js', 'spaces.js'].map(async (file) => {
         try {
-          net.set(place.origin + path, new TextDecoder().decode(await place.read(place.origin + path)));
+          // At the address a game imports it by, from where the host has it.
+          net.set(place.origin + '/.skalet/' + file, new TextDecoder().decode(await place.read(hostModuleUrl(file))));
         } catch {
           // no host modules here: the game plays alone, as its import fails
         }

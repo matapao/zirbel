@@ -1,19 +1,31 @@
 // What the static player's browser tests share (browser-skalet.mjs, browser-skalet-panes.mjs): the package pnpm
 // test:skalet builds, served as a Skalet listener serves it (skalet-serve.mjs) with the stub controls or Skalet's binary
-// (SKALET=), a browser, a screen's page, and the stub's controls (test/skalet-stub/controls.js), its calls and a phone's
-// taps; and a game frame's status, its body's data-status.
+// (SKALET=), or the app pnpm test:webapps builds, as WebApps serves it (webapps-serve.mjs, WEBAPPS= its binary); a
+// browser, a screen's page, and the stub's controls (test/skalet-stub/controls.js), its calls and a phone's taps; and a
+// game frame's status, its body's data-status.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { serveSkalet } from './skalet-serve.mjs';
+import { serveWebApps } from './webapps-serve.mjs';
 
-export const SKALET = process.env.SKALET;
-const ROOT = 'dist-skalet-test/package';
-if (!existsSync(ROOT + '/skalet.json')) throw new Error('Build the test package first: pnpm test:skalet.');
+/** WebApps' binary: the tests that need a host's spaces and controls run on it as they run on Skalet's. */
+export const WEBAPPS = process.env.WEBAPPS;
+export const SKALET = process.env.SKALET ?? WEBAPPS;
+const ROOT = WEBAPPS ? 'dist-webapps-test/zirbel' : 'dist-skalet-test/package';
+if (!existsSync(ROOT + (WEBAPPS ? '/app.json' : '/skalet.json')))
+  throw new Error('Build the test package first: pnpm test:skalet, or pnpm test:webapps.');
+
+/** The package served: by WebApps where WEBAPPS is set, else as a Skalet listener serves it, with skalet's binary or
+ *  the stub controls. */
+export const serve = (skalet) =>
+  WEBAPPS
+    ? serveWebApps({ binary: WEBAPPS, app: path.resolve(ROOT) })
+    : serveSkalet({ root: path.resolve(ROOT), skalet });
 
 /** A browser and the served package, both closed after the test. */
 export async function start(t, skalet) {
-  const served = await serveSkalet({ root: path.resolve(ROOT), skalet });
+  const served = await serve(skalet);
   const browser = await chromium.launch();
   t.after(async () => {
     await browser.close();

@@ -53,6 +53,13 @@ const LISTENER = 'play';
 
 // A module of the host's, loaded at run time rather than bundled into the page.
 const load = (path: string) => import(path) as Promise<Record<string, unknown>>;
+/** Where the host's modules are, as the build says: the app's own runtime folder where they are built over WebApps'
+ *  rooms (scripts/package-webapps.mjs), else a host's own, at /.skalet/. */
+declare const ZIRBEL_HOST_MODULES: string | undefined;
+/** A host's module's address: spaces.js, controls.js or net.js. */
+export const hostModuleUrl = (file: string) =>
+  new URL((typeof ZIRBEL_HOST_MODULES === 'string' ? ZIRBEL_HOST_MODULES : '/.skalet/') + file, location.href).href;
+export const hostModule = (file: string) => load(hostModuleUrl(file));
 
 /** The seats as the display lists them, checked: P1 to P8 alone, each called by its place, whatever the host named it. */
 export function checkedSeats(value: unknown): Seat[] {
@@ -94,7 +101,7 @@ export function seatPairing(display: Pick<Display, 'pairing' | 'pairingFor'>, se
 export async function openControls(name: string): Promise<Display | 'none' | undefined> {
   let controls: { open?: (options: object) => Promise<Display> } | undefined;
   try {
-    controls = (await load('/.skalet/controls.js')).controls as typeof controls;
+    controls = (await hostModule('controls.js')).controls as typeof controls;
   } catch {
     return 'none';
   }

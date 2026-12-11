@@ -232,6 +232,17 @@ test("a net game's link for other screens: the host's pageLink to ?game=<id>, el
       playLink('https://play.test/pad#' + keys + 'space=0123456789ab&' + keys + 'invite=i1&level=2', 'derby'),
       'https://play.test/?game=derby#skalet.space=0123456789ab&skalet.invite=i1',
     );
+  // An app a host serves under a path links to its own page there.
+  const g = globalThis as { location?: { href: string } };
+  g.location = { href: 'https://play.test/apps/zirbel/?game=derby' };
+  try {
+    assert.equal(
+      playLink('https://play.test/apps/zirbel/pad/#space=0123456789ab&invite=i1', 'derby'),
+      'https://play.test/apps/zirbel/?game=derby#skalet.space=0123456789ab&skalet.invite=i1',
+    );
+  } finally {
+    delete g.location;
+  }
   assert.equal(linkKeys('https://play.test/#space=0123456789ab&join.space=ba9876543210')?.keys, '');
   assert.equal(linkKeys('https://play.test/#level=2'), undefined);
 });

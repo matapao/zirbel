@@ -103,9 +103,10 @@ test(
     await hand.down(3, await at('#nitro'));
     await pad((seen) => seen.buttons[2] === 1);
     await hand.up(3);
-    // The screen leaves the game: the phone goes back to Skalet's controller page, still P1.
+    // The screen leaves the game: the phone goes back to the host's controller page (the app's own pad/ on WebApps),
+    // still P1.
     await tv.goBack();
-    await phone.waitForURL(/\/\.skalet\/controller#/, { timeout: 30_000 });
+    await phone.waitForURL(/(\/\.skalet\/controller|\/apps\/zirbel\/pad\/)#/, { timeout: 30_000 });
     await phone.waitForFunction(() => document.querySelector('.ctl-status-text')?.textContent.includes('1'));
     assert.deepEqual(errors, []);
   },

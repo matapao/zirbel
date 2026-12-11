@@ -7,15 +7,11 @@
 // Drifting split in two panes, and on two screens, is one session in which every screen draws every player's car, in
 // its look and in view, each on a grid spot of its own (the game's view() hook says what it draws).
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
-import { serveSkalet } from './skalet-serve.mjs';
+import { serve, SKALET } from './skalet-browser-fixture.mjs';
 
-const SKALET = process.env.SKALET;
-const ROOT = 'dist-skalet-test/package';
-if (!existsSync(ROOT + '/skalet.json')) throw new Error('Build the test package first: pnpm test:skalet.');
 const declared = (id, part = 'layout') => JSON.parse(readFileSync(`games/${id}/zirbel.json`, 'utf8')).controls[part];
 
 const withSkalet = { skip: !SKALET && 'SKALET is not set' };
@@ -25,7 +21,7 @@ const GPU = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-
 
 /** The served package and a browser, both closed after the test. */
 async function start(t, skalet) {
-  const served = await serveSkalet({ root: path.resolve(ROOT), skalet });
+  const served = await serve(skalet);
   const browser = await chromium.launch({ args: GPU });
   t.after(async () => {
     await browser.close();

@@ -4,18 +4,16 @@
 // own, at the same place, and the members are numbered in the panes' order; each pane's player is called by its place in
 // the room. The game's window.derbyProbe reads what a frame shows.
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
-import { SKALET } from './skalet-browser-fixture.mjs';
-import { serveSkalet } from './skalet-serve.mjs';
+import { serve, SKALET } from './skalet-browser-fixture.mjs';
 
 const withSkalet = { skip: !SKALET && 'SKALET is not set' };
 // WebGL on the GPU where Chromium headless can have it (macOS, by Metal), as browser-skalet-games.mjs has it.
 const GPU = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : [];
 
 async function start(t) {
-  const served = await serveSkalet({ root: path.resolve('dist-skalet-test/package'), skalet: SKALET });
+  const served = await serve(SKALET);
   const browser = await chromium.launch({ args: GPU });
   t.after(async () => {
     await browser.close();

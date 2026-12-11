@@ -10,6 +10,7 @@
 // a member of its own, P1's pane's space joined again by its link by every other pane, one at a time (asAnother); on
 // the library's split screen, a pane joins another pane's space so as it chose to (split.ts).
 import type { CatalogGame } from './game-load.ts';
+import { hostModule } from './controls.ts';
 import { linkKeys, playLink } from './space-link.ts';
 
 type Member = { id: string; n: number; name: string; role: 'participant' | 'observer'; connected: boolean };
@@ -44,10 +45,9 @@ export type Room = {
 };
 
 // A module of the host's, loaded at run time rather than bundled into the page.
-const load = (path: string) => import(path) as Promise<Record<string, unknown>>;
 let loading: Promise<Spaces | undefined> | undefined;
 const spacesSdk = () =>
-  (loading ??= load('/.skalet/spaces.js').then(
+  (loading ??= hostModule('spaces.js').then(
     (module) => module.spaces as Spaces,
     () => undefined,
   ));
