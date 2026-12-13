@@ -44,3 +44,7 @@ ignoredOptionalDependencies:
 #   reads a long prompt would end the editor. The runtime's patch adds the listener, and nothing else.
 patchedDependencies:
   '@openai/codex-sdk@0.171.0': patches/@openai__codex-sdk@0.171.0.patch
+# cross-spawn before 7.1 has three advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f); the MCP
+# SDK under the agent SDK asks for ^7.0, which 7.1.2 meets.
+overrides:
+  cross-spawn: ^7.1.2
