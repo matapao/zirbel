@@ -47,7 +47,7 @@ export async function renderPairing(pairing: Pairing | null | undefined, alone: 
   corner.classList.toggle('alone', alone);
   pairCard.element.classList.toggle('alone', alone);
   if (!pairing) return pairCard.hide();
-  await pairCard.show({ link: pairing.link, code: pairing.code, hint: alone });
+  await pairCard.show({ link: pairing.link, hint: alone });
 }
 
 /** A seat as people read it: P1, in its place's colour, and nothing else. */

@@ -86,14 +86,6 @@
   height: 1.2em;
   color: var(--card-accent);
 }
-.phone-card-at {
-  white-space: pre;
-}
-.phone-card-code {
-  font: 700 1.1em var(--card-mono);
-  letter-spacing: 0.08em;
-  color: var(--card-accent);
-}
 .phone-card-hint {
   max-width: 17em;
   font-size: 0.86em;
@@ -149,12 +141,6 @@
   row-gap: 0.15em;
   font-size: 1.1em;
   white-space: normal;
-}
-.phone-card.card-corner .phone-card-at {
-  flex-basis: 100%;
-}
-.phone-card.card-corner .phone-card-dot {
-  display: none;
 }
 .phone-card.card-corner .phone-card-hint {
   max-width: none;

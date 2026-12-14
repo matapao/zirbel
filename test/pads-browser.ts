@@ -194,9 +194,10 @@ test(
     );
     await page.locator('#toast.shown').filter({ hasText: 'P1 connected' }).waitFor();
 
-    // The panel: the code (the card holds the one QR code), and P1 and the places held, each with its controller and
-    // what it drives.
-    assert.equal(await panel.locator('.pad-code').textContent(), 'K7QX');
+    // The panel: how phones join (by the card's QR code, no code to type), and P1 and the places held, each with its
+    // controller and what it drives.
+    assert.match((await panel.locator('.join-phones').textContent())!, /scan the card’s QR code/);
+    assert.equal(await panel.locator('.pad-code').count(), 0);
     assert.equal(await panel.locator('img').count(), 0);
     const rows = await panel.locator('.places li').allTextContents();
     assert.equal(rows.length, 2);

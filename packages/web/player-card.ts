@@ -44,7 +44,7 @@ export function playerCard(
         return;
       }
       // The link carries the screen's token, which lasts as long as the screen; the code changes every 10 minutes.
-      void card.show({ link: location.origin + '/pad#' + token, code: controllers?.info?.code });
+      void card.show({ link: location.origin + '/pad#' + token });
     },
     /** The Controllers panel opened or closed: the card stays while it is open. */
     panel(open: boolean) {

@@ -1,5 +1,5 @@
 // The phone card: how a phone joins a screen, for someone who has never done it. A phone's outline, "Play with your
-// phone" and the code to type at the door, a QR code of the controller's link on a white quiet zone, and the line that
+// phone", a QR code of the controller's link on a white quiet zone, and the line that
 // says what to do with it. One card in three sizes: small in the static player's library (the hint only while nobody
 // has joined), corner in a game (bottom left, its QR code big enough to scan across a room), and pane in a split
 // screen's pane (centred, with the pane's place). public/phone-card.css draws it. It never takes focus from the game
@@ -15,7 +15,7 @@ export type CardOptions = {
   /** More…: what the card's small button opens (the hosts' Controllers panel); none, no button. */
   more?: () => void;
 };
-export type Shown = { link: string; code?: string | null | undefined; hint?: boolean };
+export type Shown = { link: string; hint?: boolean };
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HINT = 'Scan with your phone’s camera to use it as a controller';
@@ -51,11 +51,8 @@ export function phoneCard(options: CardOptions) {
   card.dataset.state = 'hidden';
   const qr = el('span', 'phone-card-qr');
   const text = el('span', 'phone-card-text');
-  const code = el('b', 'phone-card-code');
-  const codeLine = el('span', 'phone-card-at');
-  codeLine.append(el('span', 'phone-card-dot', ' · '), code);
   const title = el('span', 'phone-card-title');
-  title.append(phoneOutline(), el('span', '', 'Play with your phone'), codeLine);
+  title.append(phoneOutline(), el('span', '', 'Play with your phone'));
   const hint = el('span', 'phone-card-hint', HINT);
   if (options.place !== undefined) text.append(el('span', 'phone-card-place', 'P' + options.place));
   text.append(title, hint);
@@ -78,10 +75,8 @@ export function phoneCard(options: CardOptions) {
     get link() {
       return card.dataset.state === 'shown' ? shownLink : '';
     },
-    /** Shows the card with the controller's link (and the code at the door, and the hint unless hint is false). */
-    async show({ link, code: typed, hint: withHint = true }: Shown) {
-      code.textContent = typed ?? '';
-      codeLine.hidden = !typed;
+    /** Shows the card with the controller's link (and the hint unless hint is false). */
+    async show({ link, hint: withHint = true }: Shown) {
       hint.hidden = !withHint;
       card.dataset.link = link;
       card.dataset.state = 'shown';

@@ -34,7 +34,8 @@ test('the library, the pairing and the places, and a game played with a phone an
   const about = page.getByRole('group', { name: 'About Drifting', includeHidden: true });
   assert.equal((await about.locator('.cart-credits li').count()) > 0, true);
   assert.doesNotMatch(await about.textContent(), /Made by/);
-  assert.equal(await page.locator('#pair .phone-card-code').innerText(), 'K7Q2');
+  // No code to type: a phone joins by the QR code alone.
+  assert.equal(await page.locator('#pair .phone-card-code').count(), 0);
   await page.locator('#pair .phone-card-qr img.qr').waitFor();
   assert.match(await page.locator('#pair .phone-card').getAttribute('data-link'), /\/\.skalet\/controller#/);
   assert.deepEqual(await page.evaluate(() => window.__controls.opened), [
@@ -143,7 +144,7 @@ test('the library, the pairing and the places, and a game played with a phone an
 
   // The host ends the session: the display opens another, with a pairing of its own.
   await stub(page, 'renew', 'R3NW');
-  await page.waitForFunction(() => document.querySelector('#pair .phone-card-code')?.textContent === 'R3NW');
+  await page.waitForFunction(() => document.querySelector('#pair .phone-card')?.dataset.link?.endsWith('#renewed'));
   assert.match(await page.locator('#pair .phone-card').getAttribute('data-link'), /#renewed$/);
   assert.deepEqual(errors, []);
 });
@@ -290,7 +291,7 @@ test('with Skalet: a phone paired by the QR code chooses a game and plays it', w
   const { served, browser } = await start(t, SKALET);
   const tv = await screen(browser, served.url + '/');
   await tv.waitForFunction(() => document.querySelector('#pair .phone-card')?.dataset.link);
-  assert.match(await tv.locator('#pair .phone-card-code').innerText(), /^[A-Z0-9]{4,8}$/);
+  assert.equal(await tv.locator('#pair .phone-card-code').count(), 0);
   const phone = await (await browser.newContext({ viewport: { width: 800, height: 400 }, hasTouch: true })).newPage();
   await phone.goto(await tv.locator('#pair .phone-card').getAttribute('data-link'));
   await tv.waitForFunction(() => document.querySelector('#players .chip')?.textContent === 'P1');

@@ -12,9 +12,9 @@ import { lanAddresses } from '../packages/server/http.ts';
 import { hostsUnderTest, launch, REAL_SPACES, rights, tempDir } from './helpers.ts';
 import { encoded, gameFrame, logged, startHost, until } from './pads-browser-fixture.ts';
 
-// The real thing over each host's /pads: a laptop on the LAN listener is a screen, a phone joins it with its code and
-// plays its game, and the laptop shows the game on the box's own screen (any screen from loopback: here a second player
-// page standing in for the TV) and becomes its controller.
+// The real thing over each host's /pads: a laptop on the LAN listener is a screen, a phone joins it by the phone
+// card's link (its QR code) and plays its game, and the laptop shows the game on the box's own screen (any screen
+// from loopback: here a second player page standing in for the TV) and becomes its controller.
 for (const host of hostsUnderTest())
   test(
     'over the ' +
@@ -59,8 +59,9 @@ for (const host of hostsUnderTest())
       // The phone card's More… opens the Controllers panel.
       await laptop.locator('#game .phone-card').getByRole('button', { name: 'More…' }).click();
       const panel = laptop.locator('#controllers-panel');
-      const code = (await panel.locator('.pad-code').textContent({ timeout: 10_000 }))!;
-      assert.match(code, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
+      await panel.locator('.join-phones').waitFor({ timeout: 10_000 });
+      assert.equal(await panel.locator('.pad-code').count(), 0);
+      const link = (await laptop.locator('#game .phone-card').getAttribute('data-link'))!;
       assert.equal(await panel.getByRole('button', { name: 'Show on TV' }).count(), 0);
 
       // The phone takes the first free place, P1, with the name and colour the game gives it, and its A is P1's key.
@@ -73,7 +74,7 @@ for (const host of hostsUnderTest())
           return true;
         };
       });
-      await phone.goto(lan + '/pad/' + code.toLowerCase());
+      await phone.goto(link);
       await phone.locator('#place').filter({ hasText: 'P1 · Red car' }).waitFor();
       const a = (await phone.locator('[data-button="0"]').boundingBox())!;
       const touch = await phone.context().newCDPSession(phone);

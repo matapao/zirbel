@@ -1,8 +1,8 @@
 // The spaces the app's pages share, as rooms of the host's: the browser client Zirbel's player, its controller page,
 // the controls and the net module are built with in place of a host's own (scripts/package-webapps.mjs). It takes and
 // gives what that client does: join(), open(), bridge() and pageLink(), with a space in the page where an address
-// names none, and a frame's share of its parent's. A space's link is the controller page's (#space=…&invite=…), and
-// its code, where it asked for one, the room's, which that page takes too.
+// names none, and a frame's share of its parent's. A space's link is the controller page's (#space=…&invite=…): a
+// phone joins by its QR code or the link, never by a typed code, so no room asks for one.
 import { bridge } from '../../deps/skalet/web/spaces/bridge.ts';
 import { joinViaParent } from '../../deps/skalet/web/spaces/frame.ts';
 import { givenLink, pageLink } from '../../deps/skalet/web/spaces/link.ts';
@@ -38,12 +38,12 @@ async function open(o: OpenOptions): Promise<Opened> {
       participants: controls ? 1 : asked,
       observers: controls ? Math.min(CONTROLLERS, asked) : (o.members?.observers ?? 4),
       ...(o.graceSeconds === undefined ? {} : { grace: o.graceSeconds }),
-      code: o.code === true,
+      code: false,
       meta: { rules: o.rules ?? null, binary: o.binary === true, config: o.config ?? null },
     });
     const page = new URL('../pad/', import.meta.url);
     page.hash = 'space=' + opened.room + '&invite=' + opened.invite;
-    return { space: opened.room, link: page.href, ...(opened.code ? { code: opened.code } : {}) };
+    return { space: opened.room, link: page.href };
   } catch (error) {
     const code = (error as { code?: unknown }).code;
     throw new SpaceError(typeof code === 'string' ? code : 'unavailable', String((error as Error).message));

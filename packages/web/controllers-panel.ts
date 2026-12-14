@@ -1,5 +1,5 @@
 // The player page's Controllers panel, which the phone card's More… opens (player-card.ts): how phones join this screen
-// (its code in large letters; the card holds the one QR code), P1 and every other place a controller holds, each in its
+// (by the card's QR code), P1 and every other place a controller holds, each in its
 // colour with whether it is connected and what it drives there (never what the controller is, or how it came),
 // "Press A to take Pk", swapping two places, letting a controller go, and Show on TV while the host shows a screen of
 // its own (its TV page).
@@ -42,11 +42,7 @@ export function controllersPanel(
 
     if (info) {
       const join = element('section', '', 'join-phones');
-      join.append(
-        element('p', 'Phones open ' + location.host + '/pad and enter', ''),
-        element('p', info.code, 'pad-code'),
-        element('p', 'or scan the card’s QR code with the phone’s camera.', 'quiet'),
-      );
+      join.append(element('p', 'Phones scan the card’s QR code with their camera.', ''));
       parts.push(join);
     }
 

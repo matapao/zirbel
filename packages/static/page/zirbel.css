@@ -301,12 +301,6 @@ button {
   font-size: 1em;
   white-space: nowrap;
 }
-.phone-card.card-corner.compact .phone-card-at {
-  flex-basis: auto;
-}
-.phone-card.card-corner.compact .phone-card-dot {
-  display: inline;
-}
 .phone-card.card-corner.compact .phone-card-hint {
   max-width: 15em;
 }

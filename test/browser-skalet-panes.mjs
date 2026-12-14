@@ -41,7 +41,7 @@ test("a game is an entry in the history: Back leaves it, and nothing of Zirbel's
     await corner.getAttribute('data-link'),
     /\/\.skalet\/controller#skalet\.space=0123456789ab&skalet\.invite=stub$/,
   );
-  assert.equal(await corner.locator('.phone-card-title').textContent(), 'Play with your phone · K7Q2');
+  assert.equal(await corner.locator('.phone-card-title').textContent(), 'Play with your phone');
   assert.equal(
     await corner.locator('.phone-card-hint').textContent(),
     'Scan with your phone’s camera to use it as a controller',
