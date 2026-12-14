@@ -3,7 +3,7 @@
 [![Checks](https://github.com/matapao/zirbel/actions/workflows/checks.yml/badge.svg)](https://github.com/matapao/zirbel/actions/workflows/checks.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/matapao/zirbel/badge)](https://scorecard.dev/viewer/?uri=github.com/matapao/zirbel)
 
-Zirbel is a games console in the browser. Open [zirbel.app](https://zirbel.app) on a TV or a laptop, scan the QR code with a phone, and the phone is your controller. There are no accounts and nothing to install.
+Zirbel is a games console in the browser. Open [zirbel.app](https://zirbel.app) on a TV or a laptop, scan the QR code with a phone, and the phone is the controller. There are no accounts and nothing to install.
 
 ## Play
 
@@ -31,7 +31,7 @@ A player is P1 to P8 and nothing more.
 
 ## Develop
 
-You need Node 26 with pnpm 12, Go 1.27 and git. Clone with `--recurse-submodules`: `deps/skalet` is [Skalet](https://github.com/matapao/skalet), the host Zirbel runs on.
+Building it takes Node 26 with pnpm 12, Go 1.27 and git. Clone with `--recurse-submodules`: `deps/skalet` is [Skalet](https://github.com/matapao/skalet), the host Zirbel runs on.
 
 ```sh
 pnpm run deps                     # build Skalet's SDK and spaces kernel
@@ -56,7 +56,7 @@ fly deploy . --config deploy/fly/zirbel-app.toml --dockerfile deploy/fly/Dockerf
 
 ## The editor
 
-The repository also holds Zirbel's editor, where a coding agent (Codex or Claude Code) writes and changes games, each revision a git commit. `pnpm build && pnpm start --open` opens it at http://127.0.0.1:4173/. It listens on loopback only, except in box mode (`--box`) for a computer on your network, where other devices must pair first. It runs game code in a sandboxed frame, so only play games from creators you trust. `node dist/server.mjs --help` lists its options.
+The repository also holds Zirbel's editor, where a coding agent (Codex or Claude Code) writes and changes games, each revision a git commit. `pnpm build && pnpm start --open` opens it at http://127.0.0.1:4173/. It listens on loopback only, except in box mode (`--box`) for a computer on the local network, where other devices must pair first. It runs game code in a sandboxed frame, so games belong only from trusted creators. `node dist/server.mjs --help` lists its options.
 
 ## Security and license
 

@@ -2,14 +2,14 @@
 
 Zirbel is a local web-game editor, player and host: TypeScript ESM on Node 26 (esbuild, no framework) and a native Go host in `host/` (standard library only); it runs on its own as a web app, or as an app of a host that runs apps, whose SDK and spaces kernel are its one submodule (`deps/skalet`); games with their own netcode play over that kernel. This file is for the people and coding agents who change it; README.md is for the people who use it.
 
-## Check your work
+## Checks
 
 Setup: Node 26.13.1 (`.nvmrc`), pnpm 12 (`packageManager`, which pnpm switches itself to), Go 1.27 and git 2.38 or later.
 
 ```sh
 git submodule update --init && pnpm run deps  # check out and build the submodule: its core, UI and SDK, and the kernel with Go
 pnpm install --frozen-lockfile
-pnpm check                                    # the one gate: must pass before you say a change works
+pnpm check                                    # the one gate: must pass before a change is said to work
 ```
 
 The host's repository is the one submodule, `deps/skalet`, pinned to the commit this repository records. Its SDK is Zirbel's one `link:` dependency (`link:deps/skalet/sdk`): it links the core and the UI beside it, and none of the three commits its `dist/`, so `pnpm run deps` installs and builds the core, then the UI, then the SDK, each with its own lockfile, before Zirbel's install (CI's too), and then builds the spaces kernel's binary into `deps/skalet/bin/`. Dependabot proposes updates. Type errors in `harness-activity.ts`, `local-harnesses.ts` or `app-host.ts` usually mean the submodule is not at that commit or not built (`git submodule update --init`, then `pnpm run deps`).
