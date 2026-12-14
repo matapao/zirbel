@@ -12,8 +12,12 @@ if (hooks) {
     // The game's page runs in a sandboxed frame, which joins the space its parent page shares with it. On a page of
     // its own it joins the space its address names, if any.
     const framed = globalThis.parent !== undefined && globalThis.parent !== globalThis;
-    const session = sync(hooks, { mode: 'snapshot', rate: 20, f32: true, ...(framed ? { join: { via: 'parent' } } : {}) });
+    // Tuned for this game: the world and every screen's cats go out each frame (60 a second), and each body says when
+    // its screen made it on the session's shared clock, so every screen carries the others' cats on to now
+    // (src/game/carried.ts), however long the way.
+    const session = sync(hooks, { mode: 'snapshot', rate: 60, tick: 60, f32: true, ...(framed ? { join: { via: 'parent' } } : {}) });
     session.on('online', () => hooks.online(session.net?.name ?? ''));
+    hooks.clock?.(() => session.net?.now() ?? Number.NaN);
     // A screen whose link drops: its players step out of the team until it is back.
     session.on('away', (id) => {
       if (session.isLeader()) hooks.control(id, null);
