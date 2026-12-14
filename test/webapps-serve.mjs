@@ -28,7 +28,8 @@ export async function serveWebApps({ binary, app }) {
     let said = '';
     const hear = (chunk) => {
       said += chunk;
-      if (said.includes('/#token=')) resolve();
+      // Serving: newer shells say where their MCP server is and print no token; older ones print the home's link.
+      if (said.includes(`127.0.0.1:${port}/mcp`) || said.includes('/#token=')) resolve();
     };
     child.stdout.on('data', hear);
     child.stderr.on('data', hear);
