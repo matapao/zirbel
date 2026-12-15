@@ -80,13 +80,18 @@ export function bridge(frame: FrameLike, space: Space, options: BridgeOptions = 
     // A MessagePort has no target origin.
     port?.postMessage(message);
   };
+  // A full queue is a rejection with no action sequence of its own.
+  const unavailable = (message: string): void =>
+    post({ t: 'rejected', rejection: { seq: 0, code: 'unavailable', message } });
   // What waits for the frame, and how many binary bytes of it.
   let held: { message: Record<string, unknown>; bytes: number }[] = [],
-    heldBytes = 0;
+    heldBytes = 0,
+    evicted = false;
   const keep = (message: Record<string, unknown>, bytes = 0): void => {
     if (port) return post(message);
     held.push({ message, bytes });
     heldBytes += bytes;
+    if (held.length > HOLD.messages || heldBytes > HOLD.bytes) evicted = true;
     while (held.length > HOLD.messages) heldBytes -= held.shift()?.bytes ?? 0;
     while (heldBytes > HOLD.bytes) {
       const oldest = held.findIndex((h) => h.bytes > 0); // past the bytes, the oldest binary message goes
@@ -143,9 +148,7 @@ export function bridge(frame: FrameLike, space: Space, options: BridgeOptions = 
       if (b.reliable === true) lane.send(b.to as BinaryTo, b.channel as number, b.bytes);
       else lane.stream(b.to as BinaryTo, b.channel as number, b.bytes);
     } catch (error) {
-      // Ignore invalid frames. A full parent queue is a rejection, with no action sequence of its own.
-      if (error instanceof SpaceError && error.code === 'unavailable')
-        post({ t: 'rejected', rejection: { seq: 0, code: error.code, message: error.message } });
+      if (error instanceof SpaceError && error.code === 'unavailable') unavailable(error.message);
     }
   };
 
@@ -194,6 +197,8 @@ export function bridge(frame: FrameLike, space: Space, options: BridgeOptions = 
       if (port === next) handle(e.data);
     };
     post({ t: 'welcome', space: describe(space) });
+    if (evicted) unavailable('Spaces: some messages were lost while the frame was away.');
+    evicted = false;
     for (const { message } of held) post(message);
     held = [];
     heldBytes = 0;

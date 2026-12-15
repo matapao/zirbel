@@ -36,8 +36,6 @@ const { version, description } = JSON.parse(fs.readFileSync(path.join(REPO, 'pac
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(runtime, { recursive: true });
 fs.cpSync(path.join(REPO, 'packages/static/page'), out, { recursive: true });
-// The privacy page says what this host keeps, and where it runs.
-fs.copyFileSync(path.join(REPO, 'packages/webapps/privacy.html'), path.join(out, 'privacy.html'));
 for (const file of ['library.css', 'zirbel-address.woff2', 'zirbel-address-OFL.txt', 'phone-card.css'])
   fs.copyFileSync(path.join(REPO, 'public', file), path.join(out, file));
 const app = {

@@ -2,6 +2,7 @@
    read from across a room and moved around by focus, and a game full screen. Its type grows with the screen, and the
    cartridges with it. */
 :root {
+  --safe-top: env(safe-area-inset-top, 0px);
   font: 400 clamp(14px, 1.1vw, 34px) / 1.45 var(--z-text);
 }
 *,
@@ -31,14 +32,14 @@ button {
   flex-direction: column;
   min-height: 100vh;
   /* Room below for the pairing in its corner, under a row of cartridges as wide as the screen. */
-  padding: 1.2rem 2rem 6.8rem;
+  padding: calc(1.2rem + var(--safe-top)) 2rem 6.8rem;
 }
 /* The library's tools, top left: full screen, and split screen (split.ts). */
 .tools {
   position: fixed;
   z-index: 3;
-  top: 1.1rem;
-  left: 1.2rem;
+  top: calc(1.1rem + var(--safe-top));
+  left: calc(1.2rem + env(safe-area-inset-left, 0px));
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -140,8 +141,8 @@ button {
 /* The pairing: one calm corner, the phone card (phone-card.css). */
 .pair {
   position: fixed;
-  left: 1.4rem;
-  bottom: 1.3rem;
+  left: calc(1.4rem + env(safe-area-inset-left, 0px));
+  bottom: calc(1.3rem + env(safe-area-inset-bottom, 0px));
   font-size: 0.92rem;
 }
 .qr {
@@ -155,8 +156,8 @@ button {
 /* The privacy page's link, quiet in the library's free corner; the page itself (privacy.html), plain text. */
 .privacy-link {
   position: fixed;
-  right: 1.4rem;
-  bottom: 1.1rem;
+  right: calc(1.4rem + env(safe-area-inset-right, 0px));
+  bottom: calc(1.1rem + env(safe-area-inset-bottom, 0px));
   font-size: 0.8rem;
   color: var(--z-mute);
   opacity: 0.7;
@@ -164,7 +165,7 @@ button {
 .privacy {
   max-width: 38rem;
   margin: 0 auto;
-  padding: 2rem 1.4rem 3rem;
+  padding: calc(2rem + var(--safe-top)) 1.4rem 3rem;
 }
 .privacy a {
   color: var(--z-mute);
@@ -173,8 +174,8 @@ button {
 /* The players, as they join: a chip each, in its place's colour. */
 .players {
   position: fixed;
-  top: 1.1rem;
-  right: 1.2rem;
+  top: calc(1.1rem + var(--safe-top));
+  right: calc(1.2rem + env(safe-area-inset-right, 0px));
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -241,7 +242,7 @@ button {
 .toast {
   position: fixed;
   z-index: 10;
-  top: 1rem;
+  top: calc(1rem + var(--safe-top));
   left: 50%;
   margin: 0;
   padding: 0.3em 1em 0.3em 0.35em;

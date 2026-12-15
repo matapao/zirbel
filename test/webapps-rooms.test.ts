@@ -4,10 +4,11 @@ import { test, type TestContext } from 'node:test';
 import { ControllerLink } from '../packages/runtime/controls/controller/client.ts';
 import { followFrom, leaveFor } from '../packages/runtime/controls/controller/pages.ts';
 import { keep } from '../packages/runtime/controls/session.ts';
+import { connect } from '../packages/runtime/net/client.ts';
 import { givenLink, pageLink } from '../packages/runtime/spaces/link.ts';
 import { seatPairing } from '../packages/static/controls.ts';
 import { playLink } from '../packages/static/space-link.ts';
-import { spaces, type Space } from '../packages/webapps/spaces.ts';
+import { spaces, SpaceError, type Space } from '../packages/webapps/spaces.ts';
 import { env, type MessageEventLike, type PortLike, type WindowLike } from '../packages/runtime/spaces/env.ts';
 
 const room = '0123456789ab';
@@ -27,6 +28,8 @@ function client(t: TestContext, supported?: boolean) {
     send: t.mock.fn(),
     sendBytes: t.mock.fn((_bytes: Uint8Array) => true),
     state: t.mock.fn(),
+    time: async () => ({ time: 0, rtt: 0 }),
+    leave: async () => {},
     async open(o: object): Promise<object> {
       opened.push(o);
       return { room, invite: 'i', ...(supported ? { key } : {}) };
@@ -329,3 +332,94 @@ test('a game in a sandboxed frame can play locally without a room or access to i
   assert.equal(local.status, 'connected');
   await local.leave();
 });
+
+test('before joining, a full sender refuses only the new reliable message, including its loopback', async (t) => {
+  const { space, rooms } = await sealedGame(t);
+  const net = connect({ space, loopback: true });
+  t.after(() => net.close());
+  const local: number[] = [];
+  net.on('message', (_from, channel, reader) => local.push(channel, reader.u8()));
+  const joined = new Promise<void>((resolve) => net.on('open', () => resolve()));
+  const block = new Uint8Array(1 << 20);
+  net.send(2, 1, block);
+  block[0] = 1;
+  assert.throws(() => net.send(0, 2, 'x'), { code: 'unavailable' });
+  assert.throws(() => net.stream(2, 2, new Uint8Array(1001)), { code: 'unavailable' });
+  net.stream(2, 3, 'x');
+  await joined;
+  assert.equal(net.stats.dropped, 1);
+  assert.deepEqual(local, []);
+  assert.equal(rooms.sendBytes.mock.callCount(), 1);
+  assert.equal(rooms.sendBytes.mock.calls[0]?.arguments[0][0], 0);
+  net.send(0, 4, net.begin().u8(7));
+  net.begin().u8(9);
+  net.flush();
+  assert.deepEqual(local, [4, 7]);
+});
+
+test('manual flush bounds empty messages and drops only unreliable overflow', async (t) => {
+  const { space, rooms } = await sealedGame(t);
+  const net = connect({ space, autoFlush: false, loopback: true });
+  t.after(() => net.close());
+  await new Promise<void>((resolve) => net.on('open', () => resolve()));
+  for (const to of [2, 1]) {
+    for (let i = 0; i < 2048; i++) net.send(to, 1);
+    assert.throws(() => net.send(to, 1), { code: 'unavailable' });
+    net.stream(to, 1);
+    net.flush();
+  }
+  assert.equal(net.stats.dropped, 2);
+  assert.equal(rooms.sendBytes.mock.callCount(), 2048);
+  net.send(2, 1, new Uint8Array(net.maxMsg));
+  net.flush();
+  assert.equal(rooms.sendBytes.mock.callCount(), 2049);
+});
+
+test('manual flush retries a refused send and the following messages in order, once each', async (t) => {
+  const { space, lane } = await sealedGame(t);
+  const net = connect({ space, autoFlush: false });
+  t.after(() => net.close());
+  await new Promise<void>((resolve) => net.on('open', () => resolve()));
+  const accepted: number[] = [];
+  let busy = true;
+  t.mock.method(lane, 'send', (_to: number, channel: number) => {
+    if (channel === 2 && busy) throw new SpaceError('unavailable', 'busy');
+    accepted.push(channel);
+  });
+  for (const channel of [1, 2, 3]) net.send(2, channel);
+  assert.throws(() => net.flush(), { code: 'unavailable' });
+  busy = false;
+  net.send(2, 4);
+  net.flush();
+  net.flush();
+  assert.deepEqual(accepted, [1, 2, 3, 4]);
+});
+
+for (const limit of ['messages', 'bytes']) {
+  test('a returning frame learns of evicted ' + limit + ' before receiving what still fits', async (t) => {
+    const { space, events } = await sealedGame(t);
+    const { game, left } = await framed(t, space);
+    await game.leave();
+    await left.promise;
+    const message = (d: number) => events.emit('message', { from: 2, channel: 3, data: { d } });
+    const packet = (size: number, droppable = false) =>
+      events.emit('bytes', { from: 2, channel: 4, bytes: new Uint8Array(size), droppable });
+    if (limit === 'messages') {
+      for (let i = 0; i < 1026; i++) message(i);
+    } else {
+      message(1);
+      packet(4 << 20);
+      packet(2);
+    }
+    packet(3, true);
+    const next = await spaces.join({ via: 'parent' });
+    const heard: unknown[] = [];
+    next.on('rejected', (event) => heard.push([event.seq, event.code]));
+    next.on('message', (_from, _channel, value) => heard.push(value));
+    next.binary?.on('message', (_from, _channel, bytes) => heard.push(bytes.length));
+    await next.time();
+    const kept = limit === 'messages' ? Array.from({ length: 1024 }, (_, i) => i + 2) : [1, 2];
+    assert.deepEqual(heard, [[0, 'unavailable'], ...kept]);
+    await next.leave();
+  });
+}

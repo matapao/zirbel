@@ -3,7 +3,8 @@
  * one frame, reliable messages first. A message to yourself goes round through the loopback queue; before the space is
  * joined, and with autoFlush off, messages wait here until flush().
  */
-import type { BinaryLane, BinaryTo } from '../../webapps/spaces.ts';
+import { MAX_WRITES } from '../../webapps/room-lane.ts';
+import { SpaceError, type BinaryLane, type BinaryTo } from '../../webapps/spaces.ts';
 import { Reader, Writer, toBytes, utf8len, utf8write, type Payload } from './codec.ts';
 import type { ConnectionEvents } from './connection.ts';
 import { Emitter } from './emitter.ts';
@@ -15,6 +16,11 @@ interface Held {
   readonly channel: number;
   readonly bytes: Uint8Array;
   readonly unreliable: boolean;
+}
+
+// Bound even empty messages. A joined space may allow one message larger than the usual batch.
+function full(count: number, nextBytes: number): boolean {
+  return count >= MAX_WRITES || (count > 0 && nextBytes > LIMITS.message);
 }
 
 /** The Spaces client's name for a destination. */
@@ -35,9 +41,10 @@ export abstract class Sender extends Emitter<ConnectionEvents> {
   protected dropped = 0;
   readonly #loopback: boolean;
   readonly #autoFlush: boolean;
-  #held: Held[] = [];
+  readonly #held: Held[] = [];
   #heldBytes = 0;
   #lb: Held[] = [];
+  #lbBytes = 0;
   readonly #user = new Writer(512);
   readonly #text = new Writer(256);
   readonly #reader = new Reader();
@@ -66,15 +73,14 @@ export abstract class Sender extends Emitter<ConnectionEvents> {
   flush(): void {
     this.#queued = false;
     const bin = this.bin;
-    if (bin && this.#held.length) {
-      const held = this.#held;
-      this.#held = [];
-      this.#heldBytes = 0;
-      for (const m of held) {
-        if (m.unreliable && !this.connected) this.dropped++;
-        else if (m.unreliable) bin.stream(dest(m.to), m.channel, m.bytes);
-        else bin.send(dest(m.to), m.channel, m.bytes);
-      }
+    while (bin && this.#held[0]) {
+      // If the lane refuses a message, retry it and the rest on the next flush.
+      const m = this.#held[0];
+      if (m.unreliable && !this.connected) this.dropped++;
+      else if (m.unreliable) bin.stream(dest(m.to), m.channel, m.bytes);
+      else bin.send(dest(m.to), m.channel, m.bytes);
+      this.#held.shift();
+      this.#heldBytes -= m.bytes.length;
     }
     bin?.flush();
     if (this.#lb.length) this.#runLoopback();
@@ -100,7 +106,8 @@ export abstract class Sender extends Emitter<ConnectionEvents> {
       throw new RangeError(`net.js: a message of ${b.length} bytes is over the space's limit of ${this.maxMsg}`);
     }
     if (unreliable && b.length > LIMITS.unreliablePayload) unreliable = false;
-    if (this.#loopback && (self || to === ALL)) this.#lb.push({ to, channel, bytes: b.slice(), unreliable });
+    const local = this.#loopback && (self || to === ALL);
+    if (local && full(this.#lb.length, this.#lbBytes + b.length)) return this.#overflow(unreliable);
     if (!self) {
       const bin = this.bin;
       if (unreliable && !this.connected) this.dropped++;
@@ -109,14 +116,15 @@ export abstract class Sender extends Emitter<ConnectionEvents> {
         if (unreliable) bin.stream(dest(to), channel, b);
         else bin.send(dest(to), channel, b);
       } else {
-        if (this.#heldBytes > LIMITS.message) {
-          // Bound what waits before the space is joined.
-          this.#held = [];
-          this.#heldBytes = 0;
-        }
+        if (full(this.#held.length, this.#heldBytes + b.length)) return this.#overflow(unreliable);
         this.#held.push({ to, channel, bytes: b.slice(), unreliable });
         this.#heldBytes += b.length;
       }
+    }
+    // Only echo an accepted send.
+    if (local) {
+      this.#lb.push({ to, channel, bytes: b.slice(), unreliable });
+      this.#lbBytes += b.length;
     }
     if (this.#autoFlush && !this.#queued) {
       this.#queued = true;
@@ -124,11 +132,17 @@ export abstract class Sender extends Emitter<ConnectionEvents> {
     }
   }
 
+  #overflow(unreliable: boolean): void {
+    if (!unreliable) throw new SpaceError('unavailable', 'net.js: too many messages are waiting.');
+    this.dropped++;
+  }
+
   #runLoopback(): void {
     if (this.#inLoopback) return; // a handler that flushes: its messages wait for the next round
     this.#inLoopback = true;
     const queue = this.#lb;
     this.#lb = []; // handlers may send while these are read
+    this.#lbBytes = 0;
     try {
       for (const m of queue) this.dispatch(this.id, m.channel, m.bytes, 0, m.bytes.length, !m.unreliable);
     } finally {

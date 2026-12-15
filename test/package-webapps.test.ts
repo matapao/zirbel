@@ -14,10 +14,8 @@ test("the WebApps app's privacy page says what its host keeps and where it runs,
     cwd: REPO,
     stdio: 'pipe',
   });
-  assert.match(
-    readFileSync(join(out, 'index.html'), 'utf8'),
-    /<a class="privacy-link" href="privacy.html">Privacy<\/a>/,
-  );
+  const player = readFileSync(join(out, 'index.html'), 'utf8');
+  assert.match(player, /<a class="privacy-link" href="privacy.html">Privacy<\/a>/);
   const controller = readFileSync(join(out, 'pad/index.html'), 'utf8');
   assert.match(controller, /<script type="module" src="app.js"><\/script>/);
   assert.match(controller, /nomodule defer src="\/\.webapps\/rooms.legacy.js"[^]*nomodule defer src="app.legacy.js"/);
@@ -25,17 +23,15 @@ test("the WebApps app's privacy page says what its host keeps and where it runs,
   assert.match(classic, /webappsRooms/);
   assert.doesNotMatch(classic, /\bimport\s*[(.]/);
   const page = readFileSync(join(out, 'privacy.html'), 'utf8');
+  for (const html of [player, controller, page]) {
+    assert.match(html, /viewport-fit=cover/);
+    assert.match(html, /name="apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+  }
   const text = page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  for (const said of [
-    'no accounts, no cookies, no tracking and no analytics',
-    "held in the server's memory while it lasts, and is gone when it ends",
-    'not even your network address',
-    'Nothing about you is written to disk',
-    'hosting providers in the European Union',
-  ])
-    assert.ok(text.includes(said), said);
-  for (const gone of ['Fly.io', 'Scaleway', 'Amsterdam', 'keyed hash', 'zirbel.app'])
-    assert.ok(!text.includes(gone), gone);
+  assert.match(text, /room links and game state/);
+  assert.match(text, /in memory until the room closes/);
+  assert.match(text, /HTTPS.*European Union/);
+  assert.doesNotMatch(text, /GDPR|not even|network address|written to disk|Fly\.io|zirbel\.app/i);
   assert.doesNotMatch(page, /<script|<iframe|<img/i);
   const outside = [...page.matchAll(/(?:href|src)="([^"]+)"/g)]
     .map((m) => m[1] ?? '')
