@@ -10,6 +10,11 @@ import { serve } from './browser-fixture.mjs';
 
 // WebGL on the GPU where Chromium headless can have it (macOS, by Metal), as browser-games.mjs has it.
 const GPU = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : [];
+// Two or more races drawn at once, which software WebGL (SwiftShader, where Chromium headless has no GPU) draws too
+// slowly to count down: these run where it has one.
+const RACES = {
+  skip: GPU.length === 0 && 'two races at once need a GPU, which Chromium headless has here only on macOS',
+};
 
 async function start(t) {
   const served = await serve(true);
@@ -130,7 +135,7 @@ function seeEachOther(seen) {
       assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 4, 'spawns apart: ' + JSON.stringify([a, b]));
 }
 
-test('live: Derby split in two, each pane draws the other pane’s car, from a spawn of its own', async (t) => {
+test('live: Derby split in two, each pane draws the other pane’s car, from a spawn of its own', RACES, async (t) => {
   const { served, browser } = await start(t);
   const errors = [];
   const page = await screen(browser, served.url + '/?game=derby', errors);
@@ -147,49 +152,53 @@ test('live: Derby split in two, each pane draws the other pane’s car, from a s
   assert.deepEqual(wrong(errors), []);
 });
 
-test('live: Derby in a room on two screens, the second split in two, every pane draws every other’s car', async (t) => {
-  const { served, browser } = await start(t);
-  const errors = [];
-  const first = await screen(browser, served.url + '/?game=derby', errors);
-  // The room's door: another screen comes in by its link, and splits in two; Screen 1 plays alone, and starts.
-  const door = first.locator('.room-panel .screen-door:not([hidden])');
-  await door.waitFor({ timeout: 30_000 });
-  const second = await screen(browser, await door.getAttribute('data-link'), errors);
-  await first.waitForFunction(() => document.querySelectorAll('.room-place.filled').length === 2, null, {
-    timeout: 30_000,
-  });
-  await second.locator('[data-key="panes:2"]').click();
-  await first.waitForFunction(() => document.querySelectorAll('.room-place.filled').length === 3, null, {
-    timeout: 30_000,
-  });
-  await first.locator('[data-key="panes:1"]').click();
-  await first.locator('.room-start').click();
-  const frames = [await derbyFrame(first), await derbyFrame(second, 1), await derbyFrame(second, 2)];
-  const seen = await play(frames);
-  assert.deepEqual(
-    seen.map((one) => one.role),
-    ['host', 'replica', 'replica'],
-  );
-  assert.ok(seen[0].seat < seen[1].seat && seen[1].seat < seen[2].seat, 'P1, P2, P3 in the panes’ order');
-  seeEachOther(await Promise.all(frames.map(probe)));
-  // Each pane's player is called by its place in the room, as the panes are: P1 on Screen 1, P2 and P3 on Screen 2.
-  const titles = await second.locator('.game-frame').evaluateAll((all) => all.map((frame) => frame.title));
-  assert.deepEqual(titles.sort(), ['Derby · P2', 'Derby · P3']);
-  const tag = (frame) => frame.locator('.vp-tag .pn').first().textContent();
-  assert.deepEqual(await Promise.all(frames.map(tag)), ['P1', 'P2', 'P3']);
-  // A phone takes P3's pane by its card: the pane's game reads the phone's place by the room's name, and so does its
-  // player's tag.
-  const card = second.locator('.pane[data-place="2"] .phone-card');
-  await card.locator('img.qr').waitFor({ timeout: 30_000 });
-  const phone = await (
-    await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
-  ).newPage();
-  await phone.goto(await card.getAttribute('data-link'));
-  await frames[2].waitForFunction(
-    () => window.zirbel?.controls?.places?.some((one) => one.place === 0 && one.name === 'P3'),
-    null,
-    { timeout: 30_000 },
-  );
-  assert.equal(await tag(frames[2]), 'P3');
-  assert.deepEqual(wrong(errors), []);
-});
+test(
+  'live: Derby in a room on two screens, the second split in two, every pane draws every other’s car',
+  RACES,
+  async (t) => {
+    const { served, browser } = await start(t);
+    const errors = [];
+    const first = await screen(browser, served.url + '/?game=derby', errors);
+    // The room's door: another screen comes in by its link, and splits in two; Screen 1 plays alone, and starts.
+    const door = first.locator('.room-panel .screen-door:not([hidden])');
+    await door.waitFor({ timeout: 30_000 });
+    const second = await screen(browser, await door.getAttribute('data-link'), errors);
+    await first.waitForFunction(() => document.querySelectorAll('.room-place.filled').length === 2, null, {
+      timeout: 30_000,
+    });
+    await second.locator('[data-key="panes:2"]').click();
+    await first.waitForFunction(() => document.querySelectorAll('.room-place.filled').length === 3, null, {
+      timeout: 30_000,
+    });
+    await first.locator('[data-key="panes:1"]').click();
+    await first.locator('.room-start').click();
+    const frames = [await derbyFrame(first), await derbyFrame(second, 1), await derbyFrame(second, 2)];
+    const seen = await play(frames);
+    assert.deepEqual(
+      seen.map((one) => one.role),
+      ['host', 'replica', 'replica'],
+    );
+    assert.ok(seen[0].seat < seen[1].seat && seen[1].seat < seen[2].seat, 'P1, P2, P3 in the panes’ order');
+    seeEachOther(await Promise.all(frames.map(probe)));
+    // Each pane's player is called by its place in the room, as the panes are: P1 on Screen 1, P2 and P3 on Screen 2.
+    const titles = await second.locator('.game-frame').evaluateAll((all) => all.map((frame) => frame.title));
+    assert.deepEqual(titles.sort(), ['Derby · P2', 'Derby · P3']);
+    const tag = (frame) => frame.locator('.vp-tag .pn').first().textContent();
+    assert.deepEqual(await Promise.all(frames.map(tag)), ['P1', 'P2', 'P3']);
+    // A phone takes P3's pane by its card: the pane's game reads the phone's place by the room's name, and so does its
+    // player's tag.
+    const card = second.locator('.pane[data-place="2"] .phone-card');
+    await card.locator('img.qr').waitFor({ timeout: 30_000 });
+    const phone = await (
+      await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+    ).newPage();
+    await phone.goto(await card.getAttribute('data-link'));
+    await frames[2].waitForFunction(
+      () => window.zirbel?.controls?.places?.some((one) => one.place === 0 && one.name === 'P3'),
+      null,
+      { timeout: 30_000 },
+    );
+    assert.equal(await tag(frames[2]), 'P3');
+    assert.deepEqual(wrong(errors), []);
+  },
+);
