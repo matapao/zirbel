@@ -48,12 +48,15 @@ jobs:
       - name: pnpm check --coverage
         working-directory: zirbel
         run: pnpm check --coverage
+      # One test file at a time: the runner has no GPU, so Chromium draws WebGL in software, and games drawn by several
+      # files at once take turns at the CPU until their waits run out.
       - name: The browser tests, on webapps-shell
         working-directory: zirbel
         run: |
           go build -C ../webapps-shell -o "$RUNNER_TEMP/webapps-shell" .
           pnpm exec playwright install --with-deps chromium
-          WEBAPPS="$RUNNER_TEMP/webapps-shell" pnpm test:browser
+          node scripts/package-webapps.mjs --out dist-webapps-test/zirbel --games games --games test/games
+          WEBAPPS="$RUNNER_TEMP/webapps-shell" node --test --test-concurrency=1 test/browser-*.mjs
 
   checks:
     name: Checks
