@@ -75,7 +75,8 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           go build -C ../webapps-shell -o "$RUNNER_TEMP/webapps-shell" .
-          pnpm exec playwright install --with-deps chromium
+          # Use the Chromium libraries on the Ubuntu runner. The suite needs no third-party apt feeds.
+          pnpm exec playwright install chromium
           node scripts/package-webapps.mjs --out dist-webapps-test/zirbel --games games --games test/games
           WEBAPPS="$RUNNER_TEMP/webapps-shell" node --test --test-concurrency=1 --test-shard="$PART/3" test/browser-*.mjs
 
