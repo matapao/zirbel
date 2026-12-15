@@ -1,7 +1,7 @@
 name: Checks
 # Every push to main, pull request and merge queue entry: `pnpm check --coverage` (the one gate, scripts/check.mjs) and
-# the browser tests, on webapps-shell built at the commit named below. The last job, Checks, is the one required check:
-# it fails unless every other job succeeded.
+# the browser tests in three parts side by side, on webapps-shell built at the commit named below. The last job, Checks,
+# is the one required check: it fails unless every other job succeeded.
 on:
   push:
     branches: [main]
@@ -19,7 +19,31 @@ jobs:
   check:
     name: Build, check and test
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: pnpm check --coverage
+        run: pnpm check --coverage
+
+  # Node's --test-shard gives each part every third test file. Within a part, one file at a time: the runner has no
+  # GPU, so Chromium draws WebGL in software, and games drawn by several files at once take turns at the CPU until
+  # their waits run out.
+  browser:
+    name: Browser tests ${{ matrix.part }} of 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,23 +69,20 @@ jobs:
       - name: Install
         working-directory: zirbel
         run: pnpm install --frozen-lockfile
-      - name: pnpm check --coverage
-        working-directory: zirbel
-        run: pnpm check --coverage
-      # One test file at a time: the runner has no GPU, so Chromium draws WebGL in software, and games drawn by several
-      # files at once take turns at the CPU until their waits run out.
       - name: The browser tests, on webapps-shell
         working-directory: zirbel
+        env:
+          PART: ${{ matrix.part }}
         run: |
           go build -C ../webapps-shell -o "$RUNNER_TEMP/webapps-shell" .
           pnpm exec playwright install --with-deps chromium
           node scripts/package-webapps.mjs --out dist-webapps-test/zirbel --games games --games test/games
-          WEBAPPS="$RUNNER_TEMP/webapps-shell" node --test --test-concurrency=1 test/browser-*.mjs
+          WEBAPPS="$RUNNER_TEMP/webapps-shell" node --test --test-concurrency=1 --test-shard="$PART/3" test/browser-*.mjs
 
   checks:
     name: Checks
     if: always()
-    needs: [check]
+    needs: [check, browser]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

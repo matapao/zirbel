@@ -26,7 +26,8 @@ installs the app in a shell of its own, on a scratch data folder and a free port
 live, with the runtime's controls, spaces and netcode, or with the stub controls (`test/stub-controls.js`) for the
 runtime's and neither spaces nor netcode, where the test sets the seats and their input itself
 (`test/browser-fixture.mjs`). CI builds the shell from `matapao/webapps-shell` at the commit
-`.github/workflows/checks.yml` names; move that commit on when the app needs something newer of the shell.
+`.github/workflows/checks.yml` names (move it on when the app needs something newer of the shell) and runs the browser
+tests in three jobs side by side (`--test-shard`), one file at a time in each.
 
 Add `pnpm check:security` after changing dependencies, workflows or anything at the trust boundary: the lockfile (one
 YAML document, every package from the registry with its hash), hidden characters, licences, secrets in every commit
