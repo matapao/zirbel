@@ -39,8 +39,11 @@ async function paired(t, id) {
       type,
       touchPoints: [...points].map(([id, at]) => ({ id, x: at.x, y: at.y })),
     });
+  // A control a new layout draws may come a moment after the one before: wait for it to show.
   const at = async (selector, across = 0.5, down = 0.7) => {
-    const box = await phone.locator(selector).first().boundingBox();
+    const control = phone.locator(selector).first();
+    await control.waitFor({ timeout: 30_000 });
+    const box = await control.boundingBox();
     return { x: box.x + box.width * across, y: box.y + box.height * down };
   };
   const hand = {

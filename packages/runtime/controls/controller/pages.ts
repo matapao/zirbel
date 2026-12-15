@@ -43,7 +43,7 @@ export function leaveFor(layout: Layout | null, here: Here, before?: () => void)
   try {
     storage()?.setItem(HOME, here.pathname);
   } catch {
-    // full or blocked: the app's page comes back to the host's own path for the controller page
+    // full or blocked: the app's page comes back to the controller page at the app's pad/
   }
   here.replace(pageLink(here.href, page));
   return true;
@@ -67,6 +67,11 @@ export function followFrom(layout: Layout | null, here: Here, before?: () => voi
   } catch {
     home = null;
   }
-  here.replace((home && PAGE.test(home) ? home : '/.zirbel/controller') + here.hash);
+  here.replace((home && PAGE.test(home) ? home : controllerPage()) + here.hash);
   return true;
+}
+
+/** The controller page: the app's pad/, beside the folder this module is served from (runtime/ or pad/). */
+function controllerPage(): string {
+  return new URL('../pad/', import.meta.url).pathname;
 }
