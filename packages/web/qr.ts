@@ -5,7 +5,7 @@ import QRCode from 'qrcode';
 
 /** A picture of a QR code that holds text (a link), described by alt. */
 export async function qrPicture(text: string, alt: string) {
-  const svg = await QRCode.toString(text, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' });
+  const svg = await QRCode.toString(text, { type: 'svg', margin: 4, errorCorrectionLevel: 'M' });
   const picture = document.createElement('img');
   picture.className = 'qr';
   picture.alt = alt;

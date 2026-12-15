@@ -24,7 +24,9 @@ const filled = (page, count) =>
   page.waitForFunction((want) => document.querySelectorAll('.room-place.filled').length === want, count);
 /** A phone opens a controller link or a game's room. */
 async function phoneAt(browser, link, viewport = { width: 844, height: 390 }) {
-  const phone = await (await browser.newContext({ viewport, hasTouch: true, isMobile: true })).newPage();
+  const phone = await (
+    await browser.newContext({ viewport, screen: viewport, hasTouch: true, isMobile: true })
+  ).newPage();
   await phone.goto(link);
   return phone;
 }
@@ -82,6 +84,37 @@ test('live: a room on two screens, the second split in two, which Screen 1 start
   await status(first, together, 15_000, paneFrame(first, 1));
   await status(second, together, 15_000, paneFrame(second, 1));
   await status(second, together, 15_000, paneFrame(second, 2));
+  assert.deepEqual(errors, []);
+});
+
+test('live: a room keeps its player choices, invitation and Start within reach in either split direction', async (t) => {
+  const { served, browser } = await start(t, true);
+  const errors = [];
+  const first = await screen(browser, served.url + '/?game=net-dots', errors, { width: 640, height: 800 });
+  const second = await screen(browser, await link(first), errors);
+  await link(second);
+  await filled(first, 2);
+  const picker = first.locator('.picker');
+  const begin = picker.locator('.room-start');
+  for (const [width, height, count] of [
+    [640, 800, 2],
+    [1280, 400, 1],
+  ]) {
+    await first.setViewportSize({ width, height });
+    await picker.evaluate((node) => node.scrollTo(0, 0));
+    const choice = picker.locator(`[data-key="panes:${count}"]`);
+    await choice.click();
+    assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+    for (const item of [picker.locator('.picker-title'), picker.locator('.picker-preview .mini'), door(first), begin]) {
+      await item.scrollIntoViewIfNeeded();
+      const box = await item.boundingBox();
+      assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+    }
+    assert.ok(await picker.evaluate((node) => node.scrollWidth === node.clientWidth));
+  }
+  await begin.click();
+  await first.locator('.game-frame').waitFor();
+  await second.locator('.game-frame').waitFor();
   assert.deepEqual(errors, []);
 });
 

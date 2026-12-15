@@ -17,8 +17,11 @@ export type Fold = 'compact' | 'open' | 'folded';
 /** A screen as small as a phone's, where even the compact card would cover much of the game. */
 const smallScreen = () => globalThis.matchMedia?.('(max-width: 600px), (max-height: 600px)').matches ?? false;
 
-// Decide once, with the library, so rotating the screen keeps a game's player count and controls in sync.
-export const phoneDisplay = smallScreen() && navigator.maxTouchPoints > 0;
+// A narrow pane on a tablet still belongs to a tablet. Only the card folds with the pane.
+// Decide once, so turning the device keeps player counts and controls in sync.
+const shortSide = Math.min(globalThis.screen?.width, globalThis.screen?.height);
+export const phoneDisplay =
+  globalThis.navigator?.maxTouchPoints > 0 && (shortSide > 0 ? shortSide <= 600 : smallScreen());
 
 export function phoneCorner(
   view: HTMLElement,

@@ -14,6 +14,8 @@
 }
 .picker-here {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
   gap: 1.2rem;
   justify-items: center;
 }
@@ -229,20 +231,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (max-width: 500px) {
+  .room-panel .screen-door:not(.phone-invite) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .room-panel .screen-door-qr {
+    align-self: center;
+  }
+}
 
 /* A game that gives a phone one view keeps the invitation and the start action together. */
 .phone-room {
-  display: flex;
-  align-items: flex-start;
-  overflow: auto;
   padding: calc(1.5rem + var(--safe-top)) calc(1rem + env(safe-area-inset-right, 0px))
     calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
 }
 .phone-room .picker-frame {
-  margin: auto;
   width: min(32rem, 100%);
   padding: 1.5rem 1rem 1rem;
-  grid-template-columns: minmax(0, 1fr);
   gap: 0.85rem;
 }
 .phone-room .picker-help {

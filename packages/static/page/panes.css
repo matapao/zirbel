@@ -43,9 +43,11 @@
   position: absolute;
   inset: 0;
   z-index: 2;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: flex-start;
+  overflow: auto;
   padding: 4vh 4vw;
+  padding-top: max(4vh, 1.5rem + var(--safe-top));
   background:
     radial-gradient(ellipse 80% 60% at 50% 42%, #2a2350 0%, rgba(27, 23, 51, 0) 70%),
     linear-gradient(180deg, var(--z-bg, #1b1733), #151129);
@@ -54,8 +56,11 @@
 .picker-frame {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.4rem;
   justify-items: center;
+  /* Centre when there is room, start at the top when the pane needs to scroll. */
+  margin: auto;
   width: min(62rem, 100%);
   padding: 2.4rem 2.2rem 1.6rem;
   border: 1px solid var(--z-line2, #f2efe730);
@@ -130,6 +135,12 @@
 .picker-preview {
   width: min(30rem, 70vw);
   color: var(--z-line2, #f2efe730);
+}
+@media (max-width: 900px), (max-height: 540px) {
+  /* The preview has the pane's aspect ratio, so 24vw keeps it to a quarter of the pane's height. */
+  .picker-preview {
+    max-width: 24vw;
+  }
 }
 .picker-preview .mini {
   border-color: rgba(242, 239, 231, 0.42);

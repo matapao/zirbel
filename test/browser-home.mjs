@@ -58,3 +58,39 @@ test('live: the home pairs a phone once and the same pad plays the chosen game',
   await press('a', game.locator('#boosts'));
   await press('boost', game.locator('#boosts').filter({ hasText: /^1$/ }));
 });
+
+test('live: a half-tablet app stays a tablet and its own QR pairs a phone directly to the game player', async (t) => {
+  const served = await serve(true);
+  t.after(() => served.close());
+  const site = await homeServer(t, served.url);
+  const browser = await chromium.launch({ args: ['--ignore-certificate-errors-spki-list=' + site.spki] });
+  t.after(() => browser.close());
+  const viewport = { width: 1024, height: 768 };
+  const tablet = await browser.newPage({ viewport, screen: viewport, hasTouch: true });
+  await tablet.goto(site.home);
+  await tablet.evaluate((src) => {
+    const frame = document.querySelector('iframe');
+    frame.style.width = '50%';
+    frame.style.transform = 'rotate(180deg)';
+    frame.src = src;
+  }, site.display);
+  const player = tablet.frameLocator('iframe');
+  const card = player.locator('#pair .phone-card[data-link]');
+  await card.locator('img.qr').waitFor();
+  const link = await card.getAttribute('data-link');
+  assert.ok(link.startsWith(site.display + 'pad/#'));
+  const phone = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
+  await phone.goto(link);
+  await player.locator('#players .chip').filter({ hasText: /^P1$/ }).waitFor();
+  assert.equal(new URL(phone.url()).origin, new URL(site.display).origin);
+  await tablet.evaluate(() => {
+    const frame = document.querySelector('iframe');
+    frame.style.width = '100%';
+    frame.style.height = '50%';
+  });
+  const game = player.locator('[data-key="game:kattene-hopper"]');
+  await game.focus();
+  await tablet.keyboard.press('Enter');
+  await player.locator('.picker [data-key="panes:2"]').waitFor();
+  assert.equal(await player.locator('.phone-room').count(), 0);
+});
