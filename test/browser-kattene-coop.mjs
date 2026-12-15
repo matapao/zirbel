@@ -209,9 +209,10 @@ test('live: Kattene Hopper split in two panes is one session, each pane followin
     frames.map((frame) =>
       until(
         () => view(frame),
-        (one) => one.players.length === 2,
+        // A pane first has a local P1. Wait for both assigned names to round-trip through the leader.
+        (one) => one.players.length === 2 && new Set(one.players.map((player) => player.name)).size === 2,
         60_000,
-        'one session',
+        'one session with both assigned places',
       ),
     ),
   );

@@ -10,6 +10,7 @@
         "test/*.{ts,mjs}"
       ],
       "ignore": ["test/games/**"],
+      "ignoreBinaries": ["openssl"],
       "project": ["packages/**/*.ts", "scripts/**/*.mjs", "test/**/*.{ts,mjs}"]
     }
   }
