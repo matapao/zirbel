@@ -10,10 +10,10 @@ import { serve } from './browser-fixture.mjs';
 
 // WebGL on the GPU where Chromium headless can have it (macOS, by Metal), as browser-games.mjs has it.
 const GPU = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : [];
-// Two or more races drawn at once, which software WebGL (SwiftShader, where Chromium headless has no GPU) draws too
-// slowly to count down: these run where it has one.
+// Two Derby races drawn at once, which software WebGL (SwiftShader, where Chromium headless has no GPU, as in CI) draws
+// too slowly to count down: these run where it has one. Drifting's run everywhere (browser-games.mjs).
 const RACES = {
-  skip: GPU.length === 0 && 'two races at once need a GPU, which Chromium headless has here only on macOS',
+  skip: GPU.length === 0 && 'two Derby races at once need a GPU, which Chromium headless has here only on macOS',
 };
 
 async function start(t) {

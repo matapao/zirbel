@@ -17,11 +17,6 @@ const declared = (id, part = 'layout') => JSON.parse(readFileSync(`games/${id}/z
 // WebGL on the GPU where Chromium headless can have it (macOS, by Metal): on SwiftShader Derby draws a few frames a
 // second, and its countdown takes a minute.
 const GPU = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : [];
-// Two or more races drawn at once, which software WebGL (SwiftShader, where Chromium headless has no GPU) draws too
-// slowly to count down: these run where it has one.
-const RACES = {
-  skip: GPU.length === 0 && 'two races at once need a GPU, which Chromium headless has here only on macOS',
-};
 
 /** The served package and a browser, both closed after the test. */
 async function start(t, live) {
@@ -275,65 +270,57 @@ function apart(views) {
   return spots;
 }
 
-test(
-  "live: drifting split in two, each pane draws the other pane's car, in its look and in view, on a spot of its own",
-  RACES,
-  async (t) => {
-    const { served, browser } = await start(t, true);
-    const { page, errors } = await screen(browser, served.url + '/?game=drifting');
-    await page.locator('.picker').waitFor({ timeout: 30_000 });
-    await page.keyboard.press('Digit2');
-    const one = await driftingFrame(page, 1);
-    const two = await driftingFrame(page, 2);
-    // P2 drives an E30 in the drift look; P1 the R32 as it comes.
-    await two.locator('.car-pick[data-car="e30"]').click();
-    await two.locator('.look-pick', { hasText: 'Drift' }).click();
-    await two.waitForFunction(() => !document.getElementById('btnStart').disabled);
-    for (const frame of [one, two]) await frame.locator('#btnStart').click();
-    const seenByOne = await allSeen(one, 2, { model: 'e30', drift: true });
-    const seenByTwo = await allSeen(two, 2, { model: 'r32', drift: false });
-    assert.deepEqual(
-      seenByOne.map((car) => [car.own, car.model, car.drift]),
-      [
-        [true, 'r32', false],
-        [false, 'e30', true],
-      ],
-    );
-    assert.deepEqual(
-      seenByTwo.map((car) => [car.own, car.model, car.drift]),
-      [
-        [true, 'e30', true],
-        [false, 'r32', false],
-      ],
-    );
-    apart([seenByOne, seenByTwo]);
-    assert.deepEqual(wrong(errors, false), []);
-  },
-);
+test("live: drifting split in two, each pane draws the other pane's car, in its look and in view, on a spot of its own", async (t) => {
+  const { served, browser } = await start(t, true);
+  const { page, errors } = await screen(browser, served.url + '/?game=drifting');
+  await page.locator('.picker').waitFor({ timeout: 30_000 });
+  await page.keyboard.press('Digit2');
+  const one = await driftingFrame(page, 1);
+  const two = await driftingFrame(page, 2);
+  // P2 drives an E30 in the drift look; P1 the R32 as it comes.
+  await two.locator('.car-pick[data-car="e30"]').click();
+  await two.locator('.look-pick', { hasText: 'Drift' }).click();
+  await two.waitForFunction(() => !document.getElementById('btnStart').disabled);
+  for (const frame of [one, two]) await frame.locator('#btnStart').click();
+  const seenByOne = await allSeen(one, 2, { model: 'e30', drift: true });
+  const seenByTwo = await allSeen(two, 2, { model: 'r32', drift: false });
+  assert.deepEqual(
+    seenByOne.map((car) => [car.own, car.model, car.drift]),
+    [
+      [true, 'r32', false],
+      [false, 'e30', true],
+    ],
+  );
+  assert.deepEqual(
+    seenByTwo.map((car) => [car.own, car.model, car.drift]),
+    [
+      [true, 'e30', true],
+      [false, 'r32', false],
+    ],
+  );
+  apart([seenByOne, seenByTwo]);
+  assert.deepEqual(wrong(errors, false), []);
+});
 
-test(
-  "live: drifting on two screens, each draws the other screen's car in view, on a spot of its own",
-  RACES,
-  async (t) => {
-    const { served, browser } = await start(t, true);
-    const first = await screen(browser, served.url + '/?game=drifting');
-    // A game for several screens opens its room. The second screen opens its link, as a phone's camera would open it
-    // on another screen, and lands in the same room.
-    const door = first.page.locator('.room-panel .screen-door:not([hidden])');
-    await door.waitFor({ timeout: 30_000 });
-    const second = await screen(browser, await door.getAttribute('data-link'));
-    await first.page.waitForFunction(() => document.querySelectorAll('.room-place.filled').length === 2, null, {
-      timeout: 30_000,
-    });
-    // Screen 1 plays one on its screen, and its Start starts the game on both.
-    await first.page.locator('[data-key="panes:1"]').click();
-    await first.page.locator('[data-key="room:start"]').click();
-    const one = await driftingFrame(first.page);
-    const two = await driftingFrame(second.page);
-    for (const frame of [one, two]) await frame.locator('#btnStart').click();
-    const seen = [await allSeen(one, 2), await allSeen(two, 2)];
-    assert.notEqual(seen[0].find((car) => car.own).id, seen[1].find((car) => car.own).id);
-    apart(seen);
-    assert.deepEqual([...wrong(first.errors, false), ...wrong(second.errors, false)], []);
-  },
-);
+test("live: drifting on two screens, each draws the other screen's car in view, on a spot of its own", async (t) => {
+  const { served, browser } = await start(t, true);
+  const first = await screen(browser, served.url + '/?game=drifting');
+  // A game for several screens opens its room. The second screen opens its link, as a phone's camera would open it
+  // on another screen, and lands in the same room.
+  const door = first.page.locator('.room-panel .screen-door:not([hidden])');
+  await door.waitFor({ timeout: 30_000 });
+  const second = await screen(browser, await door.getAttribute('data-link'));
+  await first.page.waitForFunction(() => document.querySelectorAll('.room-place.filled').length === 2, null, {
+    timeout: 30_000,
+  });
+  // Screen 1 plays one on its screen, and its Start starts the game on both.
+  await first.page.locator('[data-key="panes:1"]').click();
+  await first.page.locator('[data-key="room:start"]').click();
+  const one = await driftingFrame(first.page);
+  const two = await driftingFrame(second.page);
+  for (const frame of [one, two]) await frame.locator('#btnStart').click();
+  const seen = [await allSeen(one, 2), await allSeen(two, 2)];
+  assert.notEqual(seen[0].find((car) => car.own).id, seen[1].find((car) => car.own).id);
+  apart(seen);
+  assert.deepEqual([...wrong(first.errors, false), ...wrong(second.errors, false)], []);
+});
