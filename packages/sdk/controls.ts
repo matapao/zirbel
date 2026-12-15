@@ -4,7 +4,7 @@
 // place (P1 to P8) its own keys, and the name and colour of what it drives, and where it is given controls.keys is not
 // used. controls.layout is what the phones show while the game runs and hasn't sent a layout of its own: one it could
 // send with zirbel.controls.layout, which the frame sends for it as the game starts. controls.page is the game's own
-// controller page, an HTML file of its folder: while the game runs, its phones draw that instead of Skalet's controller
+// controller page, an HTML file of its folder: while the game runs, its phones draw that instead of the host's controller
 // page (the player names it in every layout the game sets). The map is the folder's, never part of the game itself. No
 // Zod: the game frame reads these too.
 import { boundedJson } from './bounded.ts';
@@ -41,7 +41,7 @@ type ControlPlayer = { keys?: ControlKeys } & PlaceLabel;
 const LAYOUT_BYTES = 8192;
 /** A controller theme's colours by name (zirbel.controls.theme's), as zirbel.json gives them. */
 export const THEME_NAME = /^[a-z][A-Za-z0-9]{0,31}$/;
-/** A theme's colour as Skalet's controls take one (schemas/controls, $defs.color): #hex, a name, or a colour
+/** A theme's colour as the host's controls take one (schemas/controls, $defs.color): #hex, a name, or a colour
  *  function of numbers; never a gradient, url() or declaration. */
 export const THEME_COLOR =
   /^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{1,30}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([0-9A-Za-z.,%/ +-]{1,32}\))$/;

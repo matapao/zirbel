@@ -1,9 +1,8 @@
-// The host's controls, as the static player uses them: its display client, /.skalet/controls.js, which opens a session
-// (a space with the built-in rules controls-v1) that phones join by its QR code or its code, running the host's own
-// controller page (/.skalet/controller, the manifest's join page), and the device's own gamepads by local(). A seat is a
+// The controls, as the player uses them: their display client, runtime/controls.js, which opens a session (a space
+// with the rules controls-v1) that phones join by its QR code or its code, running the app's controller page (pad/),
+// and the device's own gamepads by local(). A seat is a
 // place: seat 1 is P1, and that is all a player is called. Whatever name the host gives a controller (a phone's kind,
-// from its browser) goes no further than checkedSeats: no screen, toast or game ever shows it. The module is loaded at run time, never bundled; where the host has none (a plain web server),
-// the player plays with the keyboard and the device's own gamepads alone.
+// from its browser) goes no further than checkedSeats: no screen, toast or game ever shows it. The module is loaded at run time, never bundled; where it can't be loaded, the player plays with the keyboard and the device's own gamepads alone.
 import type { InputState } from '../web/standard-pad.ts';
 import { linkKeys } from './space-link.ts';
 
@@ -37,7 +36,7 @@ export type Display = {
   theme(theme: unknown, texts?: unknown): void;
   rumble(seat: number, effect: Rumble): void;
   local(id: string, name: string, on: boolean): void;
-  /** Moves the phone that is member n to seat: the one sitting there takes its seat (Skalet's controls since seat links). */
+  /** Moves the phone that is member n to seat: the one sitting there takes its seat (the host's controls since seat links). */
   seat?(n: number, seat: number): void;
   close(): void;
 };
@@ -51,14 +50,11 @@ export const ZONES = ['top', 'left', 'center', 'right'] as const;
 /** The listener phones come by: the manifest's lan listener. */
 const LISTENER = 'play';
 
-// A module of the host's, loaded at run time rather than bundled into the page.
+// A module of the runtime's, loaded at run time rather than bundled into the page.
 const load = (path: string) => import(path) as Promise<Record<string, unknown>>;
-/** Where the host's modules are, as the build says: the app's own runtime folder where they are built over WebApps'
- *  rooms (scripts/package-webapps.mjs), else a host's own, at /.skalet/. */
-declare const ZIRBEL_HOST_MODULES: string | undefined;
-/** A host's module's address: spaces.js, controls.js or net.js. */
-export const hostModuleUrl = (file: string) =>
-  new URL((typeof ZIRBEL_HOST_MODULES === 'string' ? ZIRBEL_HOST_MODULES : '/.skalet/') + file, location.href).href;
+/** A runtime module's address: spaces.js, controls.js or net.js, built over the host's rooms in the app's own runtime
+ *  folder (scripts/package-webapps.mjs). */
+export const hostModuleUrl = (file: string) => new URL('runtime/' + file, location.href).href;
 export const hostModule = (file: string) => load(hostModuleUrl(file));
 
 /** The seats as the display lists them, checked: P1 to P8 alone, each called by its place, whatever the host named it. */
@@ -85,14 +81,14 @@ export function checkedSeats(value: unknown): Seat[] {
 
 /** The pairing for one seat (a pane's of a split screen): a phone that scans its link asks for that seat, and takes
  *  it where it is free. The host's own where its controls have one (pairingFor); else the pairing's link with the seat
- *  in its hash, in the form of the link's own keys (seat=<seat> after space=…, skalet.seat=<seat> after skalet.space=…,
- *  as a controller page reads one form per link; skalet.seat where it has none), which a controller page that knows it
+ *  in its hash, in the form of the link's own keys (seat=<seat> after space=…, join.seat=<seat> after join.space=…,
+ *  as a controller page reads one form per link; seat where it has none), which a controller page that knows it
  *  asks for, and one that doesn't leaves alone, taking the next free seat as from the pairing's own. */
 export function seatPairing(display: Pick<Display, 'pairing' | 'pairingFor'>, seat: number): Pairing | null {
   if (typeof display.pairingFor === 'function') return display.pairingFor(seat);
   const { pairing } = display;
   if (!pairing) return null;
-  const keys = linkKeys(pairing.link)?.keys ?? 'skalet.';
+  const keys = linkKeys(pairing.link)?.keys ?? '';
   return { link: pairing.link + (pairing.link.includes('#') ? '&' : '#') + keys + 'seat=' + seat, code: pairing.code };
 }
 

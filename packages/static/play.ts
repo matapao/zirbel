@@ -112,7 +112,7 @@ export async function playGame(view: HTMLElement, context: Context) {
       ['net.js', 'spaces.js'].map(async (file) => {
         try {
           // At the address a game imports it by, from where the host has it.
-          net.set(place.origin + '/.skalet/' + file, new TextDecoder().decode(await place.read(hostModuleUrl(file))));
+          net.set(place.origin + '/.zirbel/' + file, new TextDecoder().decode(await place.read(hostModuleUrl(file))));
         } catch {
           // no host modules here: the game plays alone, as its import fails
         }
@@ -167,7 +167,7 @@ export async function playGame(view: HTMLElement, context: Context) {
   const controller = (() => {
     const page = game.controls?.page;
     if (!page || !Object.prototype.hasOwnProperty.call(game.files, page)) return undefined;
-    // An index.html as its folder, as Skalet serves it (it sends index.html on to its folder).
+    // An index.html as its folder, as the host serves it (it sends index.html on to its folder).
     return new URL(page, place.base).pathname.replace(/\/index\.html$/, '/');
   })();
 

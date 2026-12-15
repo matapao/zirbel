@@ -1,4 +1,4 @@
-// Zirbel as a static app of the host (packages/static/skalet.json): the library of the games bundled with it, played full
+// Zirbel as a web app of the host (scripts/package-webapps.mjs): the library of the games bundled with it, played full
 // screen in a sandboxed frame on this page, the TV and the player in one. It is a display of the host's controls from
 // the moment it opens (controls.ts): phones join by its QR code or code and run the host's controller page, and this
 // device's own gamepads take places as they are first pressed (own-pads.ts). The library moves with a remote's or a

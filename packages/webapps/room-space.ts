@@ -3,10 +3,10 @@
 // that leads its room, the display that opened it, the room's only participant (its controllers join after it, as the
 // room's observers). What the app sends goes as {d}; to the rules {a}; from them {s} (the state), {r} (a message) and
 // {x} (a rejection). A reload resumes the member by the token this tab keeps.
-import { Emitter } from '../../deps/skalet/web/spaces/emitter.ts';
-import { clearToken, loadToken, saveToken, type Link } from '../../deps/skalet/web/spaces/link.ts';
-import { SpaceError } from '../../deps/skalet/web/spaces/rpc.ts';
-import { boundedJson, STATE_REJECTED } from '../../deps/skalet/web/spaces/shared-state.ts';
+import { Emitter } from '../runtime/spaces/emitter.ts';
+import { clearToken, loadToken, saveToken, type Link } from '../runtime/spaces/link.ts';
+import { SpaceError } from '../runtime/spaces/rpc.ts';
+import { boundedJson, STATE_REJECTED } from '../runtime/spaces/shared-state.ts';
 import type {
   BinaryLane,
   ClosedReason,
@@ -23,7 +23,7 @@ import type {
   SpaceTime,
   Status,
   To,
-} from '../../deps/skalet/web/spaces/types.ts';
+} from '../runtime/spaces/types.ts';
 import { CHANNEL, ControlsRules, type Saved } from './controls-rules.ts';
 import { RoomLane } from './room-lane.ts';
 import { connectRooms, type RoomMember, type Rooms, type WebSocketClass, type Welcome } from './rooms.ts';
@@ -85,7 +85,7 @@ export class RoomSpace implements Space {
     this.id = w.room;
     this.rules = { id: this.#meta.rules };
     this.member = this.#info(w.you);
-    // The host's rooms cap no size or rate: the largest number Skalet's code still does plain arithmetic with.
+    // The host's rooms cap no size or rate: the largest number the host's code still does plain arithmetic with.
     this.limits = { jsonBytes: NO_LIMIT, binaryBytes: NO_LIMIT, messagesPerSecond: NO_LIMIT };
     const binary = this.#meta.binary && o.binary === true;
     this.features = ['members.v1', 'state.v1', 'leader.v1', 'time.v1', ...(binary ? ['bin.v1'] : [])];

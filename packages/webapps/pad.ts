@@ -1,7 +1,7 @@
 // The controller page a phone opens: by a display's QR code, with the room in its address, it joins and draws what the
 // display sets (the controller page's own, mountController). Opened without one, it says to scan the screen's QR code.
-import { mountController } from '../../deps/skalet/web/controls/controller/ui.ts';
-import { fragmentOf } from '../../deps/skalet/web/spaces/link.ts';
+import { mountController } from '../runtime/controls/controller/ui.ts';
+import { fragmentOf } from '../runtime/spaces/link.ts';
 import { spaces } from './spaces.ts';
 
 /** Opened without a screen's link: how to get one. */

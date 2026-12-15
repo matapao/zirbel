@@ -21,7 +21,7 @@ import { writeLibrary } from '../packages/static/catalog.ts';
 import { check } from './package-check.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '..');
-const SKALET_WEB = path.join(REPO, 'deps/skalet/web');
+const RUNTIME = path.join(REPO, 'packages/runtime');
 const MIB = 2 ** 20;
 const { values } = parseArgs({
   options: {
@@ -55,22 +55,11 @@ fs.cpSync(path.join(REPO, 'node_modules/three/examples/jsm'), path.join(runtime,
   filter: (file) => !file.endsWith('.md'),
 });
 
-// The spaces are the rooms': every import of a host's spaces client takes packages/webapps/spaces.ts instead, and the
-// rooms' own client stays the host's, loaded from the page's origin at run time.
+// The rooms' own client stays the host's, loaded from the page's origin at run time.
 const rooms = {
   name: 'rooms',
   setup(b) {
-    b.onResolve({ filter: /spaces\/index\.ts$/ }, (a) =>
-      a.importer.startsWith(SKALET_WEB) ? { path: path.join(REPO, 'packages/webapps/spaces.ts') } : undefined,
-    );
     b.onResolve({ filter: /^\/\.webapps\// }, (a) => ({ path: a.path, external: true }));
-    // The controller page a game's own page goes back to is this app's, where a tab kept no other.
-    b.onLoad({ filter: /controller[\\/]pages\.ts$/ }, (a) => ({
-      contents: fs
-        .readFileSync(a.path, 'utf8')
-        .replace("'/.skalet/controller'", "new URL('../pad/', import.meta.url).pathname"),
-      loader: 'ts',
-    }));
   },
 };
 // For the browsers the player runs in, a TV's among them: as old as Chromium 89.
@@ -80,18 +69,12 @@ const browser = {
   target: 'chrome89',
   minify: true,
   plugins: [rooms],
-  define: { ZIRBEL_HOST_MODULES: '"runtime/"' },
 };
-// What older browsers lack (queueMicrotask and the like), in the pages that join rooms: as Skalet's own spaces have it.
-const legacy = { inject: [path.join(SKALET_WEB, 'shared/legacy.ts')] };
+// What older browsers lack (queueMicrotask and the like), in the pages that join rooms.
+const legacy = { inject: [path.join(RUNTIME, 'shared/legacy.ts')] };
 const pad = path.join(out, 'pad');
 fs.mkdirSync(pad);
-fs.writeFileSync(
-  path.join(pad, 'index.html'),
-  fs
-    .readFileSync(path.join(SKALET_WEB, 'controls/controller/index.html'), 'utf8')
-    .replaceAll('/.skalet/controller/', ''),
-);
+fs.copyFileSync(path.join(RUNTIME, 'controls/controller/index.html'), path.join(pad, 'index.html'));
 await Promise.all([
   build({ ...browser, entryPoints: ['packages/static/app.ts'], outfile: path.join(out, 'zirbel.js'), format: 'esm' }),
   build({
@@ -109,8 +92,8 @@ await Promise.all([
   }),
   ...[
     ['packages/webapps/spaces.ts', 'spaces.js'],
-    [path.join(SKALET_WEB, 'controls/index.ts'), 'controls.js'],
-    [path.join(SKALET_WEB, 'net/index.ts'), 'net.js'],
+    [path.join(RUNTIME, 'controls/index.ts'), 'controls.js'],
+    [path.join(RUNTIME, 'net/index.ts'), 'net.js'],
   ].map(([entry, file]) =>
     build({
       ...browser,
@@ -127,11 +110,11 @@ await Promise.all([
     outdir: pad,
     format: 'esm',
   }),
-  build({ ...browser, entryPoints: { app: path.join(SKALET_WEB, 'controls/controller/app.css') }, outdir: pad }),
+  build({ ...browser, entryPoints: { app: path.join(RUNTIME, 'controls/controller/app.css') }, outdir: pad }),
 ]);
 
 // The games as they are, but that a game's own controller page imports the controls from the runtime folder beside the
-// games, where its address on a host's origin was.
+// games rather than by the address the player gives them (/.zirbel/controls.js).
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'zirbel-games-'));
 const folders = values.games.map((folder, i) => {
   const to = path.join(stage, String(i));
@@ -143,9 +126,9 @@ const folders = values.games.map((folder, i) => {
       if (!file.endsWith('.js')) continue;
       const at = path.join(game, file);
       const text = fs.readFileSync(at, 'utf8');
-      if (!text.includes("'/.skalet/controls.js'")) continue;
+      if (!text.includes("'/.zirbel/controls.js'")) continue;
       const relative = path.posix.relative(path.posix.join('games', id, path.dirname(file)), 'runtime/controls.js');
-      fs.writeFileSync(at, text.replaceAll("'/.skalet/controls.js'", JSON.stringify(relative)));
+      fs.writeFileSync(at, text.replaceAll("'/.zirbel/controls.js'", JSON.stringify(relative)));
     }
   }
   return to;

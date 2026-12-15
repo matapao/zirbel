@@ -3,12 +3,12 @@
 // gives what that client does: join(), open(), bridge() and pageLink(), with a space in the page where an address
 // names none, and a frame's share of its parent's. A space's link is the controller page's (#space=…&invite=…): a
 // phone joins by its QR code or the link, never by a typed code, so no room asks for one.
-import { bridge } from '../../deps/skalet/web/spaces/bridge.ts';
-import { joinViaParent } from '../../deps/skalet/web/spaces/frame.ts';
-import { givenLink, pageLink } from '../../deps/skalet/web/spaces/link.ts';
-import { LocalSpace } from '../../deps/skalet/web/spaces/local.ts';
-import { SpaceError } from '../../deps/skalet/web/spaces/rpc.ts';
-import type { JoinOptions, OpenOptions, Opened, Space, SpaceInfo } from '../../deps/skalet/web/spaces/types.ts';
+import { bridge } from '../runtime/spaces/bridge.ts';
+import { joinViaParent } from '../runtime/spaces/frame.ts';
+import { givenLink, pageLink } from '../runtime/spaces/link.ts';
+import { LocalSpace } from '../runtime/spaces/local.ts';
+import { SpaceError } from '../runtime/spaces/rpc.ts';
+import type { JoinOptions, OpenOptions, Opened, Space, SpaceInfo } from '../runtime/spaces/types.ts';
 import { RoomSpace } from './room-space.ts';
 import { connectRooms } from './rooms.ts';
 
@@ -60,6 +60,6 @@ function info(): Promise<SpaceInfo> {
 export const spaces = Object.freeze({ join, open, info, bridge, pageLink });
 
 export { SpaceError };
-export type { FrameLike } from '../../deps/skalet/web/spaces/bridge.ts';
-export type { WebSocketConstructor, WebSocketLike } from '../../deps/skalet/web/spaces/env.ts';
-export type * from '../../deps/skalet/web/spaces/types.ts';
+export type { FrameLike } from '../runtime/spaces/bridge.ts';
+export type { WebSocketConstructor, WebSocketLike } from '../runtime/spaces/env.ts';
+export type * from '../runtime/spaces/types.ts';

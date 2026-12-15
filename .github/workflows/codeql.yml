@@ -29,14 +29,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # This repository's languages: actions, javascript-typescript, go (build-mode autobuild).
+        # This repository's languages: actions, javascript-typescript.
         include:
           - language: actions
             build-mode: none
           - language: javascript-typescript
             build-mode: none
-          - language: go
-            build-mode: autobuild
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

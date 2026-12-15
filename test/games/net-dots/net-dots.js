@@ -15,7 +15,7 @@ addEventListener('keyup', (event) => keys.delete(event.code));
 
 let net;
 try {
-  const { connect, ALL } = await import('/.skalet/net.js');
+  const { connect, ALL } = await import('/.zirbel/net.js');
   net = connect({ via: 'parent' });
   net.on('open', ({ id }) => {
     status.online = true;

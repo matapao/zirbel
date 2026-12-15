@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { compactProperties, MAX_REGISTERED_OBJECTS } from './bounded.ts';
+import { compactProperties } from './bounded.ts';
 import {
   CONTROL_INPUTS,
   CONTROLLER_PAGE,
@@ -14,7 +14,7 @@ import {
 import { GAME_FILE_TYPES } from './file-types.ts';
 import { padLayout } from './pad-controls.ts';
 
-export { boundedJson, MAX_REGISTERED_OBJECTS } from './bounded.ts';
+export { boundedJson } from './bounded.ts';
 
 // A game imported as a built folder also has files: each path beside index.html, stored by its content hash and
 // served beside the document in the game's sandbox, with the type its extension gives (file-types.ts, Zod-free).
@@ -66,7 +66,7 @@ export const SHARED_PLAYERS = 4;
 export const NET_PLAYERS = 16;
 
 // The document owns the game's rendering, input, objects and rules. A game with net brings its own
-// netcode, in a space of the spaces kernel the host runs (/.skalet/net.js): up to 16 players. Without it, players
+// netcode, in a space of the spaces kernel the host runs (/.zirbel/net.js): up to 16 players. Without it, players
 // share state through window.zirbel: up to 4.
 const gameFields = z.strictObject({
   html: z.string().trim().min(1).max(400_000),
@@ -88,23 +88,11 @@ const ownAdapter = (game: {
   game.adapter === undefined ||
   (game.net === true && game.files !== undefined && Object.hasOwn(game.files, game.adapter));
 const adapterError = { message: 'An adapter is one of the game’s own files, in a game with net.', path: ['adapter'] };
-export const gameDocument = gameFields.refine(withinPlayers, playersError).refine(ownAdapter, adapterError);
+const gameDocument = gameFields.refine(withinPlayers, playersError).refine(ownAdapter, adapterError);
 export type GameDocument = z.infer<typeof gameDocument>;
-// What a proposal or a harness writes: files only arrive with their bytes, from an import, and so do the adapter and the
-// controls their zirbel.json names.
-export const editableGame = gameFields
-  .omit({ files: true, adapter: true, controls: true })
-  .refine(withinPlayers, playersError);
 
 const registeredObject = z.strictObject({
   id: z.string().min(1).max(120),
   properties: z.custom<Record<string, unknown>>(compactProperties, 'Provide compact JSON properties.'),
 });
 export type RegisteredObject = z.infer<typeof registeredObject>;
-export const objectRegistry = z
-  .custom<unknown[]>(
-    (value) => Array.isArray(value) && value.length <= MAX_REGISTERED_OBJECTS,
-    'Provide at most 512 registered objects.',
-  )
-  .pipe(z.array(registeredObject))
-  .refine((objects) => new Set(objects.map(({ id }) => id)).size === objects.length, 'Object IDs must be unique.');

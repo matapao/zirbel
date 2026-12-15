@@ -3,16 +3,14 @@
   "workspaces": {
     ".": {
       "entry": [
-        "packages/server/cli.ts",
-        "packages/web/{workspace,player,game-sdk,lobby,tv,pad}.ts",
         "packages/static/app.ts",
+        "packages/web/game-sdk.ts",
         "packages/webapps/{spaces,pad}.ts",
+        "packages/runtime/{controls,net}/index.ts",
         "test/*.{ts,mjs}"
       ],
-      "ignore": ["deps/**", "test/games/**"],
-      "project": ["packages/**/*.ts", "scripts/**/*.mjs", "test/**/*.{ts,mjs}"],
-      "ignoreDependencies": ["@openai/codex-sdk"],
-      "ignoreBinaries": ["go", "rundll32.exe", "xdg-open"]
+      "ignore": ["test/games/**"],
+      "project": ["packages/**/*.ts", "scripts/**/*.mjs", "test/**/*.{ts,mjs}"]
     }
   }
 }

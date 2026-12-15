@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fc from 'fast-check';
-import { gitRef } from '../packages/sdk/contracts.ts';
 import { boundedJson, GAME_FILE_TYPES, gameFilePath } from '../packages/sdk/game.ts';
 import { decodePad, encodePad, MAX_PAD_FRAME } from '../packages/sdk/pads.ts';
 
@@ -74,17 +73,6 @@ test('a game file path the contract takes stays inside the game’s folder, at m
     .tuple(fc.array(segment, { maxLength: 7 }), segment, fc.constantFrom(...extensions))
     .map(([folders, name, type]) => [...folders, name + '.' + type].join('/'));
   fc.assert(fc.property(plain, (candidate) => assert.ok(gameFilePath.safeParse(candidate).success, candidate)));
-});
-
-test('a git ref the import takes can be neither an option nor a second refspec, and is a name git keeps', () => {
-  const character = fc.constantFrom(...'aZ09._/-@{}:^~ *?\\'.split(''));
-  fc.assert(
-    fc.property(fc.oneof(fc.string({ unit: character, maxLength: 24 }), fc.string({ maxLength: 24 })), (ref) => {
-      if (!gitRef.safeParse(ref).success) return;
-      assert.match(ref, /^[A-Za-z0-9]/, 'never an option');
-      assert.doesNotMatch(ref, /[\s:^~*?\\@{}]|\.\.|\/\/|\/\.|\/$|\.$|\.lock$/, ref);
-    }),
-  );
 });
 
 test('bounded JSON is JSON a frame can send as it is, and anything nested too deep is refused', () => {

@@ -1,3 +1,0 @@
-[submodule "deps/skalet"]
-	path = deps/skalet
-	url = https://github.com/matapao/skalet.git

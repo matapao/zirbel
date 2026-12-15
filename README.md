@@ -3,7 +3,7 @@
 [![Checks](https://github.com/matapao/zirbel/actions/workflows/checks.yml/badge.svg)](https://github.com/matapao/zirbel/actions/workflows/checks.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/matapao/zirbel/badge)](https://scorecard.dev/viewer/?uri=github.com/matapao/zirbel)
 
-Zirbel is a games console in the browser. Open [zirbel.app](https://zirbel.app) on a TV or a laptop, scan the QR code with a phone, and the phone is the controller. There are no accounts and nothing to install.
+Zirbel is a games console in the browser. Open [zirbel.webapps.sh](https://zirbel.webapps.sh/apps/zirbel/) on a TV or a laptop, scan the QR code with a phone, and the phone is the controller. There are no accounts and nothing to install.
 
 ## Play
 
@@ -31,32 +31,20 @@ A player is P1 to P8 and nothing more.
 
 ## Develop
 
-Building it takes Node 26 with pnpm 12, Go 1.27 and git. Clone with `--recurse-submodules`: `deps/skalet` is [Skalet](https://github.com/matapao/skalet), the host Zirbel runs on.
+Zirbel is a web app of [WebApps](https://github.com/matapao/webapps-shell): a shell installs it, serves it at `/apps/zirbel/`, and its screens and phones meet in the shell's rooms. Zirbel has no server of its own. Building it takes Node 26 with pnpm 12; the browser tests also take a `webapps-shell` binary.
 
 ```sh
-pnpm run deps                     # build Skalet's SDK and spaces kernel
 pnpm install --frozen-lockfile
-pnpm check                        # what every change must pass
+pnpm check                                        # what every change must pass
+pnpm package                                      # the app, in dist-webapps/zirbel/
+WEBAPPS=<webapps-shell binary> pnpm test:browser  # the player in Chromium, on a shell of its own
 ```
 
-[AGENTS.md](AGENTS.md) has the layout and the rules. To add a game, build it as [game-format.md](packages/server/guides/game-format.md) describes and copy it into `games/<id>/` with `scripts/copy-game.mjs`.
-
-## Run the player
-
-`pnpm package:skalet` builds the player and the games in `games/` into `dist-skalet/zirbel-<version>.tgz`, and `skalet install dist-skalet/zirbel-*.tgz` installs it in a Skalet. `SKALET=<skalet binary> pnpm test:skalet` plays them in a browser against a real Skalet.
+`webapps-shell install -data <data folder> dist-webapps/zirbel` installs the package in a shell. [AGENTS.md](AGENTS.md) has the layout and the rules. A game is its built folder with a `zirbel.json`; `pnpm games:copy <id> <folder>` copies one into `games/<id>/`.
 
 ## Deploy
 
-zirbel.app runs on fly.io as Skalet with Zirbel installed: `deploy/fly/` builds the image, and visitors see only Zirbel. Check out `deps/skalet` at the Skalet to ship, deploy to the test app, check it, then deploy to zirbel.app:
-
-```sh
-fly deploy . --config deploy/fly/fly.toml --dockerfile deploy/fly/Dockerfile --ignorefile deploy/fly/Dockerfile.dockerignore --ha=false        # zirbel-next.fly.dev
-fly deploy . --config deploy/fly/zirbel-app.toml --dockerfile deploy/fly/Dockerfile --ignorefile deploy/fly/Dockerfile.dockerignore --ha=false  # zirbel.app
-```
-
-## The editor
-
-The repository also holds Zirbel's editor, where a coding agent (Codex or Claude Code) writes and changes games, each revision a git commit. `pnpm build && pnpm start --open` opens it at http://127.0.0.1:4173/. It listens on loopback only, except in box mode (`--box`) for a computer on the local network, where other devices must pair first. It runs game code in a sandboxed frame, so games belong only from trusted creators. `node dist/server.mjs --help` lists its options.
+zirbel.webapps.sh is a webapps-shell with Zirbel installed. A new version is the package from `pnpm package`, installed in that shell over the one before, and the shell restarted.
 
 ## Security and license
 

@@ -14,20 +14,8 @@ export type Pad = Omit<PadState, 'slot'>;
 /** A screen's controller as its host lists it, and what the game's frame hears of it. */
 export type PadEntry = { slot: number; kind: 'phone'; name: string; connected: boolean };
 
-/** Each slot's colour, which the pad page, the screen's panel and its list show alike. */
-const SLOT_COLOURS = ['#f2c14e', '#5ab4f0', '#f0706a', '#79d48a', '#c595ee', '#f39c4a', '#4ccfc4', '#e9e4d0'] as const;
-export const slotColour = (slot: number) => SLOT_COLOURS[slot % SLOT_COLOURS.length]!;
-/** Text that reads on a place's colour (#rrggbb, which the game may choose): dark on a light colour, white on a dark one. */
-export function inkOn(colour: string) {
-  const [red, green, blue] = [1, 3, 5].map((at) => {
-    const channel = parseInt(colour.slice(at, at + 2), 16) / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.18 ? '#111812' : '#ffffff';
-}
-
 const up = (): PadButton => ({ pressed: false, value: 0 });
-export const down = (): PadButton => ({ pressed: true, value: 1 });
+const down = (): PadButton => ({ pressed: true, value: 1 });
 export const restingPad = (): Pad => ({
   standard: true,
   buttons: Array.from({ length: STANDARD_BUTTONS }, up),
@@ -84,8 +72,6 @@ const KEYBOARD_STICK: Readonly<Record<string, readonly [axis: number, toward: nu
 };
 const own = <T>(table: Readonly<Record<string, T>>, code: string) =>
   Object.prototype.hasOwnProperty.call(table, code) ? table[code] : undefined;
-export const isPadKey = (code: string) =>
-  own(KEYBOARD_BUTTONS, code) !== undefined || own(KEYBOARD_STICK, code) !== undefined;
 
 /** The pad a keyboard plays while these codes are held. */
 export function keyboardPad(held: ReadonlySet<string>): Pad {

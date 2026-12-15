@@ -8,7 +8,7 @@ const hooks = globalThis.gameHooks;
 
 if (hooks) {
   try {
-    const { sync } = await import('/.skalet/net.js');
+    const { sync } = await import('/.zirbel/net.js');
     // The game's page runs in a sandboxed frame, which joins the space its parent page shares with it. On a page of
     // its own it joins the space its address names, if any.
     const framed = globalThis.parent !== undefined && globalThis.parent !== globalThis;

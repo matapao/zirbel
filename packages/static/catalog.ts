@@ -1,4 +1,4 @@
-// The static player's library, read at build time (scripts/package-skalet.mjs) from a folder of games: each game a folder
+// The static player's library, read at build time (scripts/package-webapps.mjs) from a folder of games: each game a folder
 // games/<id>/ with its index.html at the top and its files beside it, as a game is built (the paths a game's files
 // may have, sdk/game.ts), and its zirbel.json, which says how many play it and over what (core/game-files.ts). A game
 // sharing state, not bringing its own netcode, says so in .zirbel/game.json as a git clone of a game does

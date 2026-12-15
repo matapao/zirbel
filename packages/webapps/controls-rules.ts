@@ -5,8 +5,8 @@
 // state is small: the display, the seats and who waits for one, a phone known by its seat alone (P1 …), never by its
 // device's name. Only the room's opener displays; everyone else is a controller. What the display itself does is
 // trusted, as its page runs these rules; what a controller sends is checked.
-import { cleanState, LIMITS } from '../../deps/skalet/web/controls/protocol.ts';
-import type { Json } from '../../deps/skalet/web/spaces/types.ts';
+import { cleanState, LIMITS } from '../runtime/controls/protocol.ts';
+import type { Json } from '../runtime/spaces/types.ts';
 
 /** The channel the rules' messages go on, as controls-v1's. */
 export const CHANNEL = 1;

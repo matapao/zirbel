@@ -4,14 +4,7 @@
 # Generated: GitHub folds these in pull requests and leaves them out of the language bar, and scripts/check-files.mjs
 # leaves them out of the line limit.
 pnpm-lock.yaml linguist-generated=true -diff
-go.sum linguist-generated=true -diff
-# The JSON Schemas, the MCP server's tools and its Game app page, written by `pnpm contracts` from the Zod schemas.
-contracts/*.schema.json linguist-generated=true
-contracts/mcp-tools.json linguist-generated=true
-contracts/mcp-game.html linguist-generated=true
-# The player runtime the Go host embeds, copied there by `pnpm build:host`.
-host/webfiles/web/** linguist-generated=true
-# Kattene Hopper as its own repository builds it (`npm run build:zirbel`), copied into the static app's library.
+# Kattene Hopper as its own repository builds it (`npm run build:zirbel`), copied into the library.
 games/kattene-hopper/** linguist-vendored=true
 # DERBY01 as its own repository builds it (its zirbel-library branch, `npm run zirbel`, dist/zirbel/derby01), copied in
 # by `pnpm games:copy derby <that folder>`, which keeps the library's own zirbel.json and cover.
@@ -22,11 +15,5 @@ games/drifting/** linguist-vendored=true
 
 # Markdown that is the product's content or a test's data, not the repository's documentation: scripts/check-files.mjs
 # allows only README.md and AGENTS.md besides these. One line per path, with what reads it.
-# The guides the project MCP server serves agents as resources (mcp-guides.ts; the build copies them to dist/web).
-packages/server/guides/*.md content
-# The skill every player listener serves as /zirbel-net/SKILL.md, and the MCP server's multiplayer guide.
-skills/zirbel-multiplayer/SKILL.md content
-# zirbel-net's API, which the MCP server serves as its net-api guide.
-packages/net/README.md content
 
 # Data kept by hand that is not code (a catalog, a fixture): no line limit. One line per path, with what it is.

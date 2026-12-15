@@ -1,10 +1,10 @@
-// Derby's controller page: Skalet's controller page sends a phone here while Derby runs (zirbel.json controls.page),
+// Derby's controller page: Zirbel's controller page sends a phone here while Derby runs (zirbel.json controls.page),
 // as the same player in the same seat. The left thumb steers anywhere on the left half (where it lands is straight
 // ahead; drag sideways to steer, 'ls.x'); the right thumb works the pedals, GAS ('rt') and BRAKE/REVERSE ('lt'), each
 // harder the lower the thumb sits on it, with the HAND BRAKE ('a') over the brake and NITRO ('x') over the gas, at the
 // edge, away from the steering. CAM is 'b', pause 'start'. EDIT turns it for the left hand and moves the steering and
 // the pedals (arrange.js). Plain ES2017 for old phones: no ?., ?? or object spread.
-import { controls } from '/.skalet/controls.js';
+import { controls } from '/.zirbel/controls.js';
 import { arrange } from './arrange.js';
 
 const surface = document.getElementById('surface');

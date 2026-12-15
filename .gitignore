@@ -7,19 +7,8 @@ dist/
 !.env.example
 *.tgz
 .zirbel/
-auth.json
-service.json
-harnesses/
-grants/
-turns/
-archived-preview-projects/
-removed-projects/
 test-results/
 playwright-report/
-__pycache__/
-host/bin/
-host/webfiles/web/*
-!host/webfiles/web/.gitkeep
 
 
 # Coding agents' own files: never part of the repository.
@@ -28,11 +17,7 @@ host/webfiles/web/*
 .cursor/
 CLAUDE.local.md
 
-# Packages for a host that runs apps (pnpm package).
-dist-package/
-# The static app's package (pnpm package:skalet), and the one its browser test builds with the test games.
-dist-skalet/
-dist-skalet-test/
+# The app's package (pnpm package), and the one its browser tests build with the test games.
 dist-webapps/
 dist-webapps-test/
 # A bundled game's own description (packages/static/catalog.ts), unlike a project's .zirbel/ folder above.

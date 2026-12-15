@@ -1,7 +1,7 @@
 name: Checks
-# Every push to main, pull request and merge queue entry: `pnpm check --coverage` (the one gate, scripts/check.mjs), the
-# contracts, the cross-built Go hosts and the browser tests. The last job, Checks, is the one required check: it fails
-# unless every other job succeeded.
+# Every push to main, pull request and merge queue entry: `pnpm check --coverage` (the one gate, scripts/check.mjs) and
+# the browser tests, on webapps-shell built at the commit named below. The last job, Checks, is the one required check:
+# it fails unless every other job succeeded.
 on:
   push:
     branches: [main]
@@ -24,7 +24,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: zirbel
-          submodules: true
+          persist-credentials: false
+      # The host the browser tests install the app on, at a commit of its own repository's main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: matapao/webapps-shell
+          ref: 68a8174ca1f2e48066550393aaf7650dfb6dc221
+          path: webapps-shell
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -34,27 +40,20 @@ jobs:
           node-version-file: zirbel/.nvmrc
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: zirbel/go.mod
-          cache: false # the module is stdlib-only; tools are pinned in scripts/
-      # The submodules in deps/, at the commits this repository records: the two link: dependencies, and the host's
-      # core, UI and SDK, installed and built in that order before Zirbel's install, with its spaces kernel's binary.
-      - name: Build the submodule dependencies
-        working-directory: zirbel
-        run: pnpm run deps
+          go-version-file: webapps-shell/go.mod
+          cache: false
       - name: Install
         working-directory: zirbel
         run: pnpm install --frozen-lockfile
       - name: pnpm check --coverage
         working-directory: zirbel
         run: pnpm check --coverage
-      - name: Contracts, cross-built hosts and the browser tests
+      - name: The browser tests, on webapps-shell
         working-directory: zirbel
         run: |
-          pnpm contracts --check
-          pnpm build:host "" linux/amd64 linux/arm64 linux/arm/7
-          node dist/server.mjs --help
+          go build -C ../webapps-shell -o "$RUNNER_TEMP/webapps-shell" .
           pnpm exec playwright install --with-deps chromium
-          pnpm test:browser
+          WEBAPPS="$RUNNER_TEMP/webapps-shell" pnpm test:browser
 
   checks:
     name: Checks

@@ -1,0 +1,323 @@
+/* The controller page's controls: buttons, the d-pad, sliders and sticks (app.css). */
+/* ---------- buttons ---------- */
+.ctl-btn {
+  display: grid;
+  place-items: center;
+  border: 5px solid var(--ctl-ink);
+  box-shadow: 0 7px 0 var(--ctl-ink);
+  transition: transform 0.05s;
+}
+.ctl-btn.ctl-plain {
+  background: var(--ctl-surface);
+  color: var(--ctl-ink);
+}
+.ctl-btn.ctl-accent {
+  background: var(--ctl-accent);
+  color: var(--ctl-accent-text);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+.ctl-btn.ctl-on {
+  transform: translateY(5px);
+  box-shadow: 0 2px 0 var(--ctl-ink);
+  filter: brightness(1.08);
+}
+.ctl-btn.ctl-plain.ctl-on {
+  background: var(--ctl-pressed);
+}
+.ctl-btn svg {
+  width: 46%;
+  height: 46%;
+}
+.ctl-btn .ctl-label {
+  font-weight: 700;
+  line-height: 1.05;
+  text-wrap: balance;
+  text-align: center;
+}
+
+.ctl-m {
+  width: min(calc(36 * var(--ch)), calc(17 * var(--cw)));
+  height: min(calc(36 * var(--ch)), calc(17 * var(--cw)));
+  border-radius: 50%;
+}
+.ctl-m .ctl-label {
+  font-size: min(calc(6.5 * var(--ch)), calc(3.1 * var(--cw)));
+}
+.ctl-l {
+  width: min(calc(50 * var(--ch)), calc(23 * var(--cw)));
+  height: min(calc(50 * var(--ch)), calc(23 * var(--cw)));
+  border-radius: 50%;
+  padding: 8%;
+}
+.ctl-l .ctl-label {
+  font-size: min(calc(8.5 * var(--ch)), calc(4 * var(--cw)));
+}
+.ctl-s {
+  min-width: min(calc(34 * var(--ch)), calc(17 * var(--cw)));
+  padding: calc(2.4 * var(--ch)) calc(5 * var(--ch)) calc(2.8 * var(--ch));
+  border-radius: 999px;
+  border-width: 4px;
+  box-shadow: 0 6px 0 var(--ctl-ink);
+}
+.ctl-s .ctl-label {
+  font-size: min(calc(6.5 * var(--ch)), calc(3.2 * var(--cw)));
+}
+.ctl-s svg {
+  width: 1.4em;
+  height: 1.4em;
+}
+.ctl-s.ctl-icon-only {
+  min-width: 0;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border-radius: 50%;
+  border-width: 3px;
+  box-shadow: 0 4px 0 var(--ctl-ink);
+}
+.ctl-s.ctl-icon-only svg {
+  width: 60%;
+  height: 60%;
+}
+.ctl-s.ctl-icon-only.ctl-on {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ctl-ink);
+}
+
+/* A tilt's glyph as big as its button lets it be: a third of it over its label, half of it alone. */
+.ctl-tilt.ctl-m svg,
+.ctl-tilt.ctl-l svg {
+  width: min(calc(12 * var(--ch)), calc(5.8 * var(--cw)));
+  height: min(calc(12 * var(--ch)), calc(5.8 * var(--cw)));
+}
+.ctl-tilt.ctl-l svg {
+  width: min(calc(17 * var(--ch)), calc(7.8 * var(--cw)));
+  height: min(calc(17 * var(--ch)), calc(7.8 * var(--cw)));
+}
+.ctl-tilt.ctl-m.ctl-icon-only svg {
+  width: min(calc(18 * var(--ch)), calc(8.5 * var(--cw)));
+  height: min(calc(18 * var(--ch)), calc(8.5 * var(--cw)));
+}
+.ctl-tilt.ctl-l.ctl-icon-only svg {
+  width: min(calc(25 * var(--ch)), calc(11.5 * var(--cw)));
+  height: min(calc(25 * var(--ch)), calc(11.5 * var(--cw)));
+}
+/* A tilt that is on: the theme's pressed colour, whatever its own, ringed in its accent. */
+.ctl-btn.ctl-tilt.ctl-on {
+  /* over a colour of the layout's own, which is the button's style */
+  background: var(--ctl-pressed) !important;
+  color: var(--ctl-ink);
+  text-shadow: none;
+  outline: 5px solid var(--ctl-accent);
+  outline-offset: 3px;
+}
+
+/* Four buttons on the right sit as a gamepad's diamond: the first on top, the second left, the third right, the
+   fourth at the bottom (Y X B A in STANDARD_LAYOUT), each small enough for three rows. */
+.ctl-right[data-count='4'] {
+  display: grid;
+  grid-template: repeat(3, auto) / repeat(3, auto);
+  gap: calc(1 * var(--ch)) calc(1.2 * var(--cw));
+  place-content: center end;
+}
+.ctl-right[data-count='4'] > .ctl-btn {
+  width: min(calc(24 * var(--ch)), calc(12 * var(--cw)));
+  height: min(calc(24 * var(--ch)), calc(12 * var(--cw)));
+  padding: 0;
+}
+.ctl-right[data-count='4'] > .ctl-btn .ctl-label {
+  font-size: min(calc(7 * var(--ch)), calc(3.4 * var(--cw)));
+}
+.ctl-right[data-count='4'] > :nth-child(1) {
+  grid-area: 1 / 2;
+}
+.ctl-right[data-count='4'] > :nth-child(2) {
+  grid-area: 2 / 1;
+}
+.ctl-right[data-count='4'] > :nth-child(3) {
+  grid-area: 2 / 3;
+}
+.ctl-right[data-count='4'] > :nth-child(4) {
+  grid-area: 3 / 2;
+}
+
+/* ---------- d-pad ---------- */
+.ctl-dpad {
+  display: flex;
+  gap: calc(4 * var(--cw));
+}
+.ctl-dpad-y {
+  flex-direction: column;
+  gap: calc(3 * var(--ch));
+}
+.ctl-dpad-y .ctl-m {
+  width: min(calc(33 * var(--ch)), calc(16 * var(--cw)));
+  height: min(calc(33 * var(--ch)), calc(16 * var(--cw)));
+}
+.ctl-dpad-xy {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  grid-template-rows: repeat(3, auto);
+  gap: calc(1 * var(--ch));
+}
+.ctl-dpad-xy .ctl-m {
+  width: min(calc(25 * var(--ch)), calc(12 * var(--cw)));
+  height: min(calc(25 * var(--ch)), calc(12 * var(--cw)));
+}
+.ctl-dpad-xy .ctl-dir-up {
+  grid-area: 1 / 2;
+}
+.ctl-dpad-xy .ctl-dir-left {
+  grid-area: 2 / 1;
+}
+.ctl-dpad-xy .ctl-dir-right {
+  grid-area: 2 / 3;
+}
+.ctl-dpad-xy .ctl-dir-down {
+  grid-area: 3 / 2;
+}
+
+/* ---------- slider ---------- */
+.ctl-slider {
+  position: relative;
+  overflow: hidden;
+  border: 5px solid var(--ctl-ink);
+  border-radius: 999px;
+  background: linear-gradient(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.6));
+  box-shadow: 0 7px 0 var(--ctl-ink);
+}
+.ctl-slider.ctl-axis-y {
+  width: min(calc(34 * var(--ch)), calc(16 * var(--cw)));
+  height: 100%;
+  max-height: calc(80 * var(--ch));
+}
+.ctl-slider.ctl-axis-x {
+  height: min(calc(30 * var(--ch)), calc(14 * var(--cw)));
+  width: 100%;
+  max-width: calc(40 * var(--cw));
+}
+.ctl-slider.ctl-on {
+  background: linear-gradient(#fff6cf, var(--ctl-pressed));
+}
+.ctl-slider span {
+  position: absolute;
+  font-weight: 700;
+  font-size: min(calc(5.5 * var(--ch)), calc(2.6 * var(--cw)));
+  opacity: 0.55;
+}
+.ctl-axis-y .ctl-slider-start {
+  top: 6%;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.ctl-axis-y .ctl-slider-end {
+  bottom: 6%;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.ctl-axis-x .ctl-slider-start {
+  left: 8%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ctl-axis-x .ctl-slider-end {
+  right: 8%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ctl-knob {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  transition:
+    top 0.25s ease-out,
+    left 0.25s ease-out;
+}
+.ctl-on .ctl-knob {
+  transition: none;
+}
+.ctl-axis-y .ctl-knob {
+  left: 50%;
+  top: var(--ctl-v, 50%);
+  width: 82%;
+}
+.ctl-axis-x .ctl-knob {
+  top: 50%;
+  left: var(--ctl-v, 50%);
+  height: 82%;
+}
+.ctl-knob img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ctl-knob-dot {
+  /* Round: as high as wide, 55% of a knob 82% across the slider inside its 5px borders. */
+  width: calc((var(--ctl-across) - 10px) * 0.451);
+  height: calc((var(--ctl-across) - 10px) * 0.451);
+  border-radius: 50%;
+  background: var(--ctl-accent);
+  border: 4px solid var(--ctl-ink);
+}
+.ctl-axis-y .ctl-knob-dot {
+  --ctl-across: min(calc(34 * var(--ch)), calc(16 * var(--cw)));
+}
+.ctl-axis-x .ctl-knob-dot {
+  --ctl-across: min(calc(30 * var(--ch)), calc(14 * var(--cw)));
+}
+
+/* ---------- stick ---------- */
+.ctl-stick {
+  position: relative;
+  width: min(calc(62 * var(--ch)), calc(28 * var(--cw)));
+  height: min(calc(62 * var(--ch)), calc(28 * var(--cw)));
+  border-radius: 50%;
+  border: 5px solid var(--ctl-ink);
+  background: var(--ctl-surface);
+  box-shadow: 0 7px 0 var(--ctl-ink);
+}
+.ctl-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42%;
+  height: 42%;
+  border-radius: 50%;
+  background: var(--ctl-accent);
+  border: 4px solid var(--ctl-ink);
+  transform: translate(calc(-50% + var(--ctl-x, 0) * 70%), calc(-50% + var(--ctl-y, 0) * 70%));
+  transition: transform 0.15s ease-out;
+}
+.ctl-stick.ctl-on .ctl-stick-knob {
+  transition: none;
+}
+/* The centre column is the narrow one: a stick there leaves room for the controls on both sides. */
+.ctl-center .ctl-stick {
+  width: min(calc(50 * var(--ch)), calc(21 * var(--cw)));
+  height: min(calc(50 * var(--ch)), calc(21 * var(--cw)));
+}
+
+/* A browser with no gap in a flexbox (iOS before 14.1, Chrome before 84; ui.ts tells): the same room, as margins. */
+.ctl-no-gap .ctl-bar > * + *:not(.ctl-zone-top) {
+  margin-left: 12px;
+}
+.ctl-no-gap .ctl-status > * + *,
+.ctl-no-gap .ctl-zone-top > * + * {
+  margin-left: 8px;
+}
+.ctl-no-gap .ctl-left > * + *,
+.ctl-no-gap .ctl-dpad:not(.ctl-dpad-y):not(.ctl-dpad-xy) > * + * {
+  margin-left: calc(4 * var(--cw));
+}
+.ctl-no-gap .ctl-center-controls > * + * {
+  margin-left: calc(3 * var(--cw));
+}
+.ctl-no-gap .ctl-right:not([data-count='4']) > * + *,
+.ctl-no-gap .ctl-dpad-y > * + * {
+  margin-top: calc(3 * var(--ch));
+}
+.ctl-no-gap .ctl-center > * + * {
+  margin-top: calc(1.5 * var(--ch));
+}

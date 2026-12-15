@@ -18,31 +18,9 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
     ignore:
-      # The SDK, a link: dependency, is a submodule in deps/; the gitsubmodule entry below updates it.
-      - dependency-name: skalet
       # Node 26 is the runtime (.nvmrc, engines), so its types stay on 26.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
-  - package-ecosystem: gitsubmodule
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-    cooldown:
-      default-days: 7
-    groups:
-      submodules:
-        patterns: ['*']
-  - package-ecosystem: gomod
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-    cooldown:
-      default-days: 7
-    groups:
-      go:
-        patterns: ['*']
   - package-ecosystem: github-actions
     directory: /
     schedule:

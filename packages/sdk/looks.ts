@@ -9,7 +9,7 @@ const STAGES = ['alpha', 'beta', 'released'] as const;
 export type Stage = (typeof STAGES)[number];
 export type Credit = { work: string; artist?: string; slot?: string; license?: string; url?: string };
 /** Who made a game: a name, and an https link to them where given. */
-export type Maker = { name: string; url?: string };
+type Maker = { name: string; url?: string };
 export type Looks = {
   title?: string;
   hue?: number;

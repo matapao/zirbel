@@ -1,11 +1,11 @@
-// Kattene Hopper's controller page: Skalet's controller page sends a phone here while the game runs in Zirbel
+// Kattene Hopper's controller page: Zirbel's controller page sends a phone here while the game runs in Zirbel
 // (zirbel.json controls.page), as the same player in the same seat. The game still says what each scene needs
 // (src/game/controller.ts): this page draws it for small hands. Arrows ('dpad.x' or 'dpad.y') are big round buttons
 // for the left thumb; HOPP ('a') is the biggest button there is, for the right; flying is a strip of sky to drag the
 // plane along ('fly', 0 at the top to 1 at the bottom); Vipp ('tilt') steers by turning the phone like a wheel. Plain
 // ES2017 for old phones and tablets: no ?., ?? or object spread. Rediger turns it for the left hand and moves the arrows
 // and the buttons (arrange.js).
-import { controls } from '/.skalet/controls.js';
+import { controls } from '/.zirbel/controls.js';
 import { arrange } from './arrange.js';
 
 const surface = document.getElementById('surface');
@@ -50,7 +50,7 @@ function make(tag, cls, parent, text) {
   return el;
 }
 
-// The phone's motion as Skalet's tilt reads it (web/controls/controller/tilt.ts): where a marble on the surface would
+// The phone's motion as Zirbel's controller page reads a tilt: where a marble on the surface would
 // roll, x toward its right edge, y toward its bottom, 1 at 30°, y from the pitch it began at.
 const RAD = Math.PI / 180;
 function surfaceGravity(beta, gamma, angle) {

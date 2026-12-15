@@ -1,7 +1,6 @@
-// A game played from several screens, on the static player: its session is a space of the host's Spaces
-// (/.skalet/spaces.js), which the page opens for the lan listener and joins, or joins by the link it came with
-// (?game=<id>#join.space=…&join.invite=…, the keys a page of the app's own has; #skalet.space=…&skalet.invite=… from an
-// older host). The space's own link opens the host's controller page, whose keys are plain (#space=…&invite=…): the
+// A game played from several screens, on the player: its session is a space of the runtime's spaces
+// (runtime/spaces.js), which the page opens and joins, or joins by the link it came with
+// (?game=<id>#join.space=…&join.invite=…, the keys a page of the app's own has). The space's own link opens the host's controller page, whose keys are plain (#space=…&invite=…): the
 // link for other screens is that link at this page (playLink). A net game (its own netcode, zirbel.json's players.max
 // above 1) gets the space through the page (spaces.bridge), and its net module joins it with via: 'parent', never
 // holding a credential. A game sharing state (zirbel.send and onRoom, a git clone's .zirbel/game.json with maxPlayers
@@ -58,9 +57,9 @@ export const together = (game: CatalogGame) => Boolean(game.net || game.shared) 
 /** Whether the host has Spaces: where it has none, a game for several plays alone, in a space in the page. */
 export const hasSpaces = () => spacesSdk().then(Boolean);
 
-/** Whether this page's address names a space to join: by the keys a page of the app's own has, join.space=…, or
- *  skalet.space=… from an older host. Plain keys on this page would be its own, never a space's. */
-const namesSpace = (hash: string) => /(?:^#|&)(?:join|skalet)\.space=[0-9a-f]{12}(?:&|$)/.test(hash);
+/** Whether this page's address names a space to join: by the keys a page of the app's own has, join.space=….
+ *  Plain keys on this page would be its own, never a space's. */
+const namesSpace = (hash: string) => /(?:^#|&)join\.space=[0-9a-f]{12}(?:&|$)/.test(hash);
 
 const seatOf = (member: Member) => ({
   id: member.id,
@@ -74,7 +73,7 @@ let joining: Promise<unknown> = Promise.resolve();
  *  a space in this tab's session storage, and would resume that member, so the join goes without it, by the link's
  *  invitation, and the first member's token stays. One such join at a time. */
 function asAnother<T>(link: string, join: () => Promise<T>) {
-  const key = 'skalet.space.' + (/[#&](?:join\.|skalet\.)?space=([0-9a-f]{12})/.exec(link)?.[1] ?? '');
+  const key = 'zirbel.space.' + (/[#&](?:join\.)?space=([0-9a-f]{12})/.exec(link)?.[1] ?? '');
   const run = async () => {
     let kept: string | null = null;
     try {
@@ -153,7 +152,7 @@ export async function joinSession(
   space ??= await spaces.join({ link: location.origin + location.pathname, rules, binary }).catch(() => undefined);
   if (!space) return undefined;
   const shared = !space.local && link !== undefined;
-  // A link to this page already (the one it came with: join. or skalet. keys) goes as it is.
+  // A link to this page already (the one it came with: join. keys) goes as it is.
   const page = (at: string) => (linkKeys(at)?.keys ? at : playLink(at, game.id, spaces));
   return {
     space,

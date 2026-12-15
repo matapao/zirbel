@@ -1,8 +1,8 @@
 // A space's binary lane over a room: each message one binary frame of the room's, [channel][to][flags][bytes]. A
 // stream's messages are droppable: not sent while this socket is behind, nor passed to a reader that is. Reliable ones
 // wait while the room is out of reach, all of them, and go once this page is back in it.
-import { Emitter } from '../../deps/skalet/web/spaces/emitter.ts';
-import type { BinaryLane, BinaryListener, BinaryStats, BinaryTo, Bytes } from '../../deps/skalet/web/spaces/types.ts';
+import { Emitter } from '../runtime/spaces/emitter.ts';
+import type { BinaryLane, BinaryListener, BinaryStats, BinaryTo, Bytes } from '../runtime/spaces/types.ts';
 import type { Rooms, To } from './rooms.ts';
 
 const bytesOf = (b: Bytes): Uint8Array =>

@@ -110,7 +110,7 @@ async function inlinedCss(url: string, source: string, known: (url: string) => b
 }
 
 /** The frame's document for a game: key is its own, sdk the frame's SDK (game-sdk.js); net, the host's modules a net game
- *  imports (/.skalet/net.js and /.skalet/spaces.js, by address), where the page could read them; sound, whether it is
+ *  imports (/.zirbel/net.js and /.zirbel/spaces.js, by address), where the page could read them; sound, whether it is
  *  heard (frame-document.ts). */
 export async function loadGame(
   game: CatalogGame,

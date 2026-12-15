@@ -1,7 +1,7 @@
 name: Security
 # Every push and pull request: the checks that give the same answer for the same code. Daily, and before a release
 # (a release workflow calls it with live: true), also the advisory databases, the registry and the actions as they are
-# now, and govulncheck through `pnpm check:go --live`.
+# now.
 on:
   push:
   pull_request:
@@ -42,8 +42,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      # pnpm audit signatures and the licence check read the installed packages. The SDK, a link: dependency, points
-      # at its submodule in deps/, which this job doesn't check out: it is no registry package.
+      # pnpm audit signatures and the licence check read the installed packages.
       - run: pnpm install --frozen-lockfile
 
       - name: Tools, each checked against its release's checksum
@@ -78,13 +77,3 @@ jobs:
       # zizmor's stricter auditor persona on every workflow, offline, on top of the shared script's default reading.
       - name: zizmor, auditor persona
         run: zizmor --offline --persona=auditor .github/workflows
-
-      # govulncheck reads the standard library of the Go it runs on, go.mod's, as the Check workflow builds with.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: env.MODE == '--live'
-        with:
-          go-version-file: go.mod
-          cache: false # the module is stdlib-only; tools are pinned in scripts/
-      - name: Go, with govulncheck (live only)
-        if: env.MODE == '--live'
-        run: pnpm check:go --live

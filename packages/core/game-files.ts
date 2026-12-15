@@ -1,35 +1,9 @@
-// Games imported as a built folder: index.html becomes the game document, and every other file is
-// stored by its content hash and listed in the document's files.
-import { z } from 'zod';
+// A game folder's description, as the library reads it (static/catalog.ts): what its zirbel.json says of players,
+// netcode and controls.
 import { PORTABLE_FILE_LIMIT } from '../sdk/contracts.ts';
 import { checkedControls, type Controls } from '../sdk/controls.ts';
-import {
-  adapterPath,
-  gameDocument,
-  gameFilePath,
-  MAX_GAME_FILES,
-  NET_PLAYERS,
-  type GameDocument,
-} from '../sdk/game.ts';
+import { adapterPath, NET_PLAYERS, type GameDocument } from '../sdk/game.ts';
 import { LAYOUT_BYTES, padLayout } from '../sdk/pad-controls.ts';
-import { ZirbelError } from './errors.ts';
-import type { Projects } from './projects.ts';
-import type { Ident } from './git.ts';
-
-const base64 = z
-  .string()
-  .max(PORTABLE_FILE_LIMIT)
-  .regex(/^[A-Za-z0-9+/]*={0,2}$/);
-
-// The body of POST /api/projects/import-game: a built folder, each file as base64 by its path. Its hidden paths (a
-// segment starting with a dot, such as a repository's own folder or .DS_Store) are left out; the others must be game
-// paths.
-export const gameFolder = z.strictObject({
-  title: z.string().trim().min(1).max(80).optional(),
-  files: z.record(z.string().max(1024), base64),
-});
-const keptFolder = gameFolder.extend({ files: z.record(gameFilePath, base64) });
-const hidden = (path: string) => path.split('/').some((segment) => segment.startsWith('.'));
 
 // A built folder can carry zirbel.json, the earlier Zirbel's description of a game. players.max above
 // 1 there says the game brings its own netcode: it plays in a space of the spaces kernel, with up to
@@ -76,43 +50,4 @@ export function describedGame(
     ...(adapterPath.safeParse(adapter).success && has(adapter as string) ? { adapter: adapter as string } : {}),
     ...controls,
   };
-}
-
-/** A new project from a built folder, and the hidden paths it left out (skipped, sorted), when there were any. */
-export function importGameFolder(projects: Projects, raw: unknown, author?: Ident) {
-  const folder = gameFolder.parse(raw);
-  const { title } = folder;
-  const paths = Object.keys(folder.files);
-  const skipped = paths.filter(hidden).sort();
-  const { files } = keptFolder.parse({
-    ...folder,
-    files: Object.fromEntries(paths.filter((path) => !hidden(path)).map((path) => [path, folder.files[path]])),
-  });
-  const entry = files['index.html'];
-  if (entry === undefined) throw new ZirbelError(422, 'A game folder needs an index.html at its top.');
-  if (Object.keys(files).length > MAX_GAME_FILES + 1)
-    throw new ZirbelError(413, 'A game folder holds up to 1000 files besides index.html.');
-  if (Object.values(files).some((data) => data.length % 4)) throw new ZirbelError(400, 'files · Invalid base64');
-  let html: string;
-  try {
-    html = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(entry, 'base64'));
-  } catch {
-    throw new ZirbelError(422, 'index.html must be UTF-8 text.');
-  }
-  gameDocument.shape.html.parse(html); // before anything is stored
-  // Sorted, as the Go host writes a map, so both hosts hash the same document.
-  const stored: Record<string, string> = {};
-  for (const path of Object.keys(files).sort()) {
-    if (path !== 'index.html') stored[path] = projects.storeAsset(Buffer.from(files[path]!, 'base64'));
-  }
-  const project = projects.createRevision(
-    title ?? 'Imported game',
-    {
-      game: { html, ...describedGame(files['zirbel.json'], (path) => Object.hasOwn(stored, path)), files: stored },
-      assets: [],
-      label: 'Imported game folder',
-    },
-    author,
-  );
-  return skipped.length ? { ...project, skipped } : project;
 }

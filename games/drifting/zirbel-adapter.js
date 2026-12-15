@@ -4,7 +4,7 @@
 //
 // predict mode: the space's leader steps every car, each with its driver's input; every other screen drives its own
 // car at once and corrects it when the leader's state comes, and draws the other cars a little in the past, blended.
-import { sync } from '/.skalet/net.js';
+import { sync } from '/.zirbel/net.js';
 
 const hooks = globalThis.gameHooks;
 
