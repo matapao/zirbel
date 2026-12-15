@@ -1,6 +1,7 @@
 // How a display comes into its session: back into the tab's own after a reload (session storage), else a new one, else,
 // when the host holds as many of this device's spaces as it allows, one of its own that nobody is in any more.
 import type { StorageLike } from '../spaces/env.ts';
+import { fragmentOf } from '../spaces/link.ts';
 import type { JoinOptions, OpenOptions, Opened, Space, SpaceInfo } from '../spaces/types.ts';
 import { RULES } from './protocol.ts';
 
@@ -85,7 +86,12 @@ function owned(stores: Stores, listener: string): Session[] {
 
 /** Keeps the device's sessions, at most REMEMBERED, and no key at all once there are none. */
 function remember(stores: Stores, listener: string, list: readonly Session[]): void {
-  write(stores.local, own(listener), list.length ? list.slice(0, REMEMBERED) : null);
+  // The tab can reload a sealed room. Its key has no place in permanent, device-wide storage.
+  const shared = list.filter(({ link }) => {
+    const found = fragmentOf(link);
+    return !found?.params.has(found.keys + 'key');
+  });
+  write(stores.local, own(listener), shared.length ? shared.slice(0, REMEMBERED) : null);
 }
 
 function forget(stores: Stores, listener: string, space: string): void {

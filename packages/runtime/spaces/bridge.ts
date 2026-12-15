@@ -142,8 +142,10 @@ export function bridge(frame: FrameLike, space: Space, options: BridgeOptions = 
     try {
       if (b.reliable === true) lane.send(b.to as BinaryTo, b.channel as number, b.bytes);
       else lane.stream(b.to as BinaryTo, b.channel as number, b.bytes);
-    } catch {
-      // not a valid message
+    } catch (error) {
+      // Ignore invalid frames. A full parent queue is a rejection, with no action sequence of its own.
+      if (error instanceof SpaceError && error.code === 'unavailable')
+        post({ t: 'rejected', rejection: { seq: 0, code: error.code, message: error.message } });
     }
   };
 

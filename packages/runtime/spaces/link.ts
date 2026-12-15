@@ -5,11 +5,16 @@
 import { env } from './env.ts';
 import { SPACE_ID } from './protocol.ts';
 
+/** A 32-byte room key in base64url, without padding. */
+export const ROOM_KEY = /^[A-Za-z0-9_-]{43}$/;
+
 export interface Link {
   /** The space's id; null when the address has no space in it. */
   readonly space: string | null;
   readonly invite: string | null;
   readonly ticket: string | null;
+  /** A sealed room's key, only ever in the fragment; null where the room isn't sealed. */
+  readonly key: string | null;
   /** The address the link was read from. */
   readonly href: string;
 }
@@ -38,12 +43,14 @@ export function fragmentOf(
  *  is not read, and nor is an invite, ticket or seat of another. Throws for a space that is not a space's id. */
 function parseLink(href: string, forms: readonly Keys[] = KEYS): Link {
   const found = fragmentOf(href, forms);
-  if (!found) return { space: null, invite: null, ticket: null, href };
+  if (!found) return { space: null, invite: null, ticket: null, key: null, href };
   const { params, keys } = found;
   const space = params.get(keys + 'space') ?? '';
   if (!SPACE_ID.test(space)) throw new RangeError('Spaces: this link has no valid space in it.');
+  const key = params.get(keys + 'key');
+  if (key !== null && !ROOM_KEY.test(key)) throw new RangeError('Spaces: this link has no valid room key.');
   const text = (name: string): string | null => params.get(keys + name) || null;
-  return { space, invite: text('invite'), ticket: text('ticket'), href };
+  return { space, invite: text('invite'), ticket: text('ticket'), key, href };
 }
 
 /** The link join() and info() read: the one given, in any form; else the page's own address, as an app's page reads
@@ -74,7 +81,7 @@ export function pageLink(link: string, page: string): string {
   }
   const { params, keys } = found;
   const out = new URLSearchParams();
-  for (const name of ['space', 'invite', 'ticket', 'seat']) {
+  for (const name of ['space', 'invite', 'ticket', 'seat', 'key']) {
     const value = params.get(keys + name);
     if (value !== null) out.set('join.' + name, value);
   }

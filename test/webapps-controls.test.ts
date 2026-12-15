@@ -48,10 +48,20 @@ test("a controller's input reaches the display cleaned, lets go as it drops, and
   r.away('m2');
   assert.deepEqual(to(r.messages(), 1), [{ t: 'input', seat: 1, s: {} }]);
   assert.equal(seats(r)[0]?.connected, false);
+  assert.equal(r.act('m2', { t: 'input', s: { a: 1 } }).reject?.code, 'forbidden');
+  assert.deepEqual(r.messages(), []);
   r.back('m2');
   assert.equal(seats(r)[0]?.connected, true);
   r.leave('m2');
   assert.deepEqual(seats(r), []);
+});
+
+test('layout and theme limits count the UTF-8 bytes sent to the phone', () => {
+  const r = session(1);
+  const text = '界'.repeat(3000);
+  assert.equal(r.act('m1', { t: 'layout', layout: { text } }).reject?.code, 'invalid-action');
+  assert.equal(r.act('m1', { t: 'theme', texts: { playing: text } }).reject?.code, 'invalid-action');
+  assert.deepEqual(r.messages(), []);
 });
 
 test('layouts, pictures and the theme reach every controller, and again one that comes back', () => {

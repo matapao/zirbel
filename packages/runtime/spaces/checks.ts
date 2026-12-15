@@ -3,7 +3,7 @@
 import { NAME_MAX, PEER } from './protocol.ts';
 import type { BinaryTo, Json, To } from './types.ts';
 
-const encoder = new TextEncoder();
+const encoder = typeof TextEncoder === 'function' ? new TextEncoder() : undefined;
 
 /** A member's n: 1 to 253. */
 export function isMemberNumber(n: unknown): n is number {
@@ -62,7 +62,7 @@ export function asJson(value: unknown): Json {
 }
 
 export function utf8Length(text: string): number {
-  return encoder.encode(text).length;
+  return encoder ? encoder.encode(text).length : new Blob([text]).size;
 }
 
 /** The bytes of a payload, as a view (no copy). */

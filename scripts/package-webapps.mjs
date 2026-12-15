@@ -110,6 +110,15 @@ await Promise.all([
     outdir: pad,
     format: 'esm',
   }),
+  build({
+    ...browser,
+    ...legacy,
+    entryPoints: ['packages/webapps/pad.ts'],
+    outfile: path.join(pad, 'app.legacy.js'),
+    format: 'iife',
+    target: 'es2015',
+    define: { CLASSIC_PAD: 'true', 'import.meta.url': 'location.href' },
+  }),
   build({ ...browser, entryPoints: { app: path.join(RUNTIME, 'controls/controller/app.css') }, outdir: pad }),
 ]);
 

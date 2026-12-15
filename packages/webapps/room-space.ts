@@ -3,9 +3,11 @@
 // that leads its room, the display that opened it, the room's only participant (its controllers join after it, as the
 // room's observers). What the app sends goes as {d}; to the rules {a}; from them {s} (the state), {r} (a message) and
 // {x} (a rejection). A reload resumes the member by the token this tab keeps.
+import { CHANNEL, RULES as CONTROLS } from '../runtime/controls/protocol.ts';
+import { jsonText, utf8Length } from '../runtime/spaces/checks.ts';
 import { Emitter } from '../runtime/spaces/emitter.ts';
 import { clearToken, loadToken, saveToken, type Link } from '../runtime/spaces/link.ts';
-import { SpaceError } from '../runtime/spaces/rpc.ts';
+import { record, SpaceError } from '../runtime/spaces/rpc.ts';
 import { boundedJson, STATE_REJECTED } from '../runtime/spaces/shared-state.ts';
 import type {
   BinaryLane,
@@ -24,11 +26,14 @@ import type {
   Status,
   To,
 } from '../runtime/spaces/types.ts';
-import { CHANNEL, ControlsRules, type Saved } from './controls-rules.ts';
-import { RoomLane } from './room-lane.ts';
+import { ControlsRules, type Saved } from './controls-rules.ts';
+import { MAX_FRAME, MAX_WRITES, RoomLane } from './room-lane.ts';
 import { connectRooms, type RoomMember, type Rooms, type WebSocketClass, type Welcome } from './rooms.ts';
 
-const NO_LIMIT = Number.MAX_SAFE_INTEGER;
+// WebApps seals the UTF-8 bytes plus a 12-byte IV and a 16-byte tag, as unpadded base64url in {"sealed":""}.
+const SEAL_BYTES = 12 + 16;
+const payloadBytes = (max: number, sealed = false) =>
+  sealed ? Math.floor(((max - '{"sealed":""}'.length) * 3) / 4) - SEAL_BYTES : max;
 
 /** What a room's opener says of it, in its meta. */
 export interface Meta {
@@ -39,13 +44,10 @@ export interface Meta {
 type Wire = { d?: Json; a?: Json; q?: number; s?: Json; k?: number; r?: Json; c?: number; x?: Rejection };
 
 const SHARED = 'shared-state-v1';
-const CONTROLS = 'controls-v1';
 const STATE_CHARS = 4096;
 const TICK_MS = 50;
 const idOf = (n: number) => 'm' + n;
 const savedKey = (room: string) => 'zirbel.controls.' + room;
-const record = (v: unknown): Record<string, unknown> | null =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
 function metaOf(v: unknown): Meta {
   const m = record(v);
@@ -69,6 +71,7 @@ export class RoomSpace implements Space {
   readonly #rooms: Rooms;
   readonly #meta: Meta;
   readonly #stores: boolean;
+  readonly #stateBytes: number;
   readonly #lane: RoomLane | undefined;
   #seen = new Map<number, boolean>();
   #values = new Map<number, Json>();
@@ -85,36 +88,43 @@ export class RoomSpace implements Space {
     this.id = w.room;
     this.rules = { id: this.#meta.rules };
     this.member = this.#info(w.you);
-    // The host's rooms cap no size or rate: the largest number the host's code still does plain arithmetic with.
-    this.limits = { jsonBytes: NO_LIMIT, binaryBytes: NO_LIMIT, messagesPerSecond: NO_LIMIT };
+    // WebApps allows 128 KiB of text (reserve 1 KiB for the event), 5 MiB per frame and 8 KiB per state.
+    this.limits = {
+      jsonBytes: payloadBytes(127 << 10, rooms.sealed),
+      binaryBytes: MAX_FRAME - 3 - (rooms.sealed ? SEAL_BYTES : 0),
+      messagesPerSecond: MAX_WRITES,
+    };
+    this.#stateBytes = payloadBytes(8 << 10, rooms.sealed);
     const binary = this.#meta.binary && o.binary === true;
     this.features = ['members.v1', 'state.v1', 'leader.v1', 'time.v1', ...(binary ? ['bin.v1'] : [])];
-    if (binary) this.binary = this.#lane = new RoomLane(rooms);
+    if (binary) this.binary = this.#lane = new RoomLane(rooms, this.limits.binaryBytes);
     rooms.on('members', (e) => this.#heardMembers(e.members, e.leader));
     rooms.on('leader', (e) => this.#heardLeader(e.leader));
     rooms.on('state', (e) => this.#heardState(e.from, e.data));
     rooms.on('message', (e) => this.#heard(e.from, e.channel, e.data as Wire));
     rooms.on('connection', (e) => this.#connection(e.connected, e.code ?? 0));
     rooms.on('closed', (e) => this.#end(e.reason === 'expired' ? 'credential-expired' : 'closed', 4002, e.reason));
-    for (const m of w.members) if (m.state !== undefined) this.#values.set(m.n, m.state as Json);
     this.#heardMembers(w.members, w.leader);
   }
 
   /** Joins the room a link names: as this tab's member where it holds one, else by the link's ticket or invite. */
   static async join(link: Link, o: JoinOptions): Promise<RoomSpace> {
     const room = link.space ?? '';
-    let rooms: Rooms;
-    try {
-      rooms = await connectRooms(o.WebSocket as WebSocketClass | undefined);
-    } catch (error) {
-      throw new SpaceError('connection', 'Spaces: the rooms could not be reached: ' + String(error));
-    }
+    const { rooms } = await connectRooms(o.WebSocket as WebSocketClass | undefined, link.key !== null);
     const token = o.resume === false ? null : loadToken(room);
-    let w = token ? await rooms.join({ room, resume: token }).catch(() => clearToken(room)) : undefined;
+    const key = link.key ? { key: link.key } : {}; // a sealed room's, from the fragment: kept by the client
+    let w = token ? await rooms.join({ room, resume: token, ...key }).catch(() => clearToken(room)) : undefined;
     try {
-      if (!w && link.ticket) w = await rooms.join({ room, ticket: link.ticket });
+      if (!w && link.ticket)
+        w = await rooms.join({ room, ticket: link.ticket, observer: o.role === 'observer', ...key });
       else if (!w && link.invite)
-        w = await rooms.join({ room, invite: link.invite, name: o.name ?? 'Guest', observer: o.role === 'observer' });
+        w = await rooms.join({
+          room,
+          invite: link.invite,
+          name: o.name ?? 'Guest',
+          observer: o.role === 'observer',
+          ...key,
+        });
     } catch (error) {
       rooms.end();
       const code = (error as { code?: unknown }).code;
@@ -123,6 +133,10 @@ export class RoomSpace implements Space {
     if (!w) {
       rooms.end();
       throw new SpaceError('expired', 'Spaces: this link holds no invite or ticket.');
+    }
+    if (link.key && rooms.sealed !== true) {
+      rooms.end();
+      throw new SpaceError('unsupported', 'Spaces: the room was not sealed.');
     }
     const rules = metaOf(w.meta).rules;
     if (o.expect && o.expect.rules !== rules) {
@@ -144,10 +158,15 @@ export class RoomSpace implements Space {
       queueMicrotask(() => this.#events.emit('rejected', { seq, code, message, action: action as Json }));
     if (this.#meta.rules === SHARED) {
       const text = boundedJson(action) ? JSON.stringify(action) : '';
-      if (!text || text.length > STATE_CHARS || this.member.role !== 'participant')
+      if (
+        !text ||
+        text.length > STATE_CHARS ||
+        utf8Length(text) > this.#stateBytes ||
+        this.member.role !== 'participant'
+      )
         return reject('invalid-action', STATE_REJECTED);
+      if (!this.#send(() => this.#rooms.state(action))) return reject('unavailable', 'The room is out of reach.');
       this.#values.set(this.member.n, JSON.parse(text) as Json);
-      this.#send(() => this.#rooms.state(action));
       return this.#publishShared();
     }
     if (this.#meta.rules !== CONTROLS) return reject('forbidden', 'This room has no rules.');
@@ -157,6 +176,7 @@ export class RoomSpace implements Space {
   }
 
   send(to: To, channel: number, data: unknown): void {
+    if (utf8Length(jsonText(data)) > this.limits.jsonBytes) throw new RangeError('Spaces: the message is too large.');
     this.#send(() => this.#rooms.send({ d: data as Json }, { to, channel }));
   }
 
@@ -202,7 +222,11 @@ export class RoomSpace implements Space {
     this.members = list.map((m) => ({ ...this.#info(m), connected: m.connected, away: !m.connected }));
     const was = this.#seen;
     this.#seen = new Map(list.map((m) => [m.n, m.connected]));
-    for (const n of this.#values.keys()) if (!this.#seen.has(n)) this.#values.delete(n);
+    // A membership snapshot also carries changes missed while reconnecting.
+    if (this.#meta.rules === SHARED) {
+      this.#values.clear();
+      for (const m of list) if (m.state !== undefined) this.#values.set(m.n, m.state as Json);
+    }
     if (this.status === 'reconnecting') {
       this.status = 'connected';
       this.#events.emit('status', 'connected');
@@ -265,6 +289,7 @@ export class RoomSpace implements Space {
     if (this.#ended) return;
     this.#ended = true;
     clearInterval(this.#timer);
+    this.#lane?.end();
     this.#rooms.end();
     if (this.#stores && reason !== 'lost') clearToken(this.id);
     this.status = 'disconnected';

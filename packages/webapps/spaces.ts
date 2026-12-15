@@ -5,7 +5,7 @@
 // phone joins by its QR code or the link, never by a typed code, so no room asks for one.
 import { bridge } from '../runtime/spaces/bridge.ts';
 import { joinViaParent } from '../runtime/spaces/frame.ts';
-import { givenLink, pageLink } from '../runtime/spaces/link.ts';
+import { givenLink, pageLink, ROOM_KEY } from '../runtime/spaces/link.ts';
 import { LocalSpace } from '../runtime/spaces/local.ts';
 import { SpaceError } from '../runtime/spaces/rpc.ts';
 import type { JoinOptions, OpenOptions, Opened, Space, SpaceInfo } from '../runtime/spaces/types.ts';
@@ -28,21 +28,23 @@ async function join(options: JoinOptions = {}): Promise<Space> {
 
 /** Opens a room for a space, with its rules and binary lane in its meta: its link is the app's controller page. */
 async function open(o: OpenOptions): Promise<Opened> {
-  const rooms = await connectRooms().catch((error: unknown) => {
-    throw new SpaceError('connection', 'Spaces: the rooms could not be reached: ' + String(error));
-  });
+  const { rooms, canSeal } = await connectRooms();
   const controls = o.rules === 'controls-v1';
   const asked = o.members?.participants ?? 8;
   try {
-    const opened = await rooms.open({
+    const asks = {
       participants: controls ? 1 : asked,
       observers: controls ? Math.min(CONTROLLERS, asked) : (o.members?.observers ?? 4),
       ...(o.graceSeconds === undefined ? {} : { grace: o.graceSeconds }),
       code: false,
       meta: { rules: o.rules ?? null, binary: o.binary === true, config: o.config ?? null },
-    });
+    };
+    // A host without sealing remains usable. Once requested, sealing must succeed.
+    const opened = await rooms.open(canSeal ? { ...asks, sealed: true } : asks);
+    if (canSeal && !ROOM_KEY.test(opened.key ?? ''))
+      throw new SpaceError('unsupported', 'Spaces: the room was not sealed.');
     const page = new URL('../pad/', import.meta.url);
-    page.hash = 'space=' + opened.room + '&invite=' + opened.invite;
+    page.hash = 'space=' + opened.room + '&invite=' + opened.invite + (opened.key ? '&key=' + opened.key : '');
     return { space: opened.room, link: page.href };
   } catch (error) {
     const code = (error as { code?: unknown }).code;

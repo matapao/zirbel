@@ -4,11 +4,14 @@ import { boundedJson, compactProperties, jsonCopy, MAX_REGISTERED_OBJECTS } from
 import type { RegisteredObject } from '../sdk/game.ts';
 import type { SeatInfo } from '../sdk/contracts.ts';
 import { checkedControls, checkedLabel, MAX_PLACES, type Controls, type PlaceLabel } from '../sdk/controls.ts';
+import { gameCompat } from './game-compat.ts';
 import { pressKeys } from './game-keys.ts';
 import { quietSound } from './game-mute.ts';
 import { screenPads } from './game-pads.ts';
 import { staticFrame } from './game-static.ts';
 import { checkedFrame, checkedLocal, checkedPads, type PadEntry } from './pad-state.ts';
+
+gameCompat(window);
 
 type RoomState = { self: SeatInfo; seats: SeatInfo[]; states: Record<string, unknown> };
 const objects = new Map<string, RegisteredObject>();

@@ -98,7 +98,8 @@ export class ControllerLink {
     this.#set('connecting');
     let space: Space;
     try {
-      space = await spaces.join({ link, role: 'participant', expect: { rules: RULES } });
+      // Only the display leads controls-v1, even while its participant slot is empty.
+      space = await spaces.join({ link, role: 'observer', expect: { rules: RULES } });
     } catch (error) {
       this.ended = error instanceof Error ? error.message : String(error);
       return this.#set('ended');

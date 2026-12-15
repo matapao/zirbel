@@ -4,7 +4,7 @@
 // place: seat 1 is P1, and that is all a player is called. Whatever name the host gives a controller (a phone's kind,
 // from its browser) goes no further than checkedSeats: no screen, toast or game ever shows it. The module is loaded at run time, never bundled; where it can't be loaded, the player plays with the keyboard and the device's own gamepads alone.
 import type { InputState } from '../web/standard-pad.ts';
-import { linkKeys } from './space-link.ts';
+import { linkForSeat } from '../runtime/controls/protocol.ts';
 
 export type Seat = {
   seat: number;
@@ -88,8 +88,7 @@ export function seatPairing(display: Pick<Display, 'pairing' | 'pairingFor'>, se
   if (typeof display.pairingFor === 'function') return display.pairingFor(seat);
   const { pairing } = display;
   if (!pairing) return null;
-  const keys = linkKeys(pairing.link)?.keys ?? '';
-  return { link: pairing.link + (pairing.link.includes('#') ? '&' : '#') + keys + 'seat=' + seat, code: pairing.code };
+  return { link: linkForSeat(pairing.link, seat), code: pairing.code };
 }
 
 /** Opens a controls session as a display named name: 'none' where the host has no controls (a plain web server), and

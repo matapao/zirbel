@@ -18,6 +18,12 @@ test("the WebApps app's privacy page says what its host keeps and where it runs,
     readFileSync(join(out, 'index.html'), 'utf8'),
     /<a class="privacy-link" href="privacy.html">Privacy<\/a>/,
   );
+  const controller = readFileSync(join(out, 'pad/index.html'), 'utf8');
+  assert.match(controller, /<script type="module" src="app.js"><\/script>/);
+  assert.match(controller, /nomodule defer src="\/\.webapps\/rooms.legacy.js"[^]*nomodule defer src="app.legacy.js"/);
+  const classic = readFileSync(join(out, 'pad/app.legacy.js'), 'utf8');
+  assert.match(classic, /webappsRooms/);
+  assert.doesNotMatch(classic, /\bimport\s*[(.]/);
   const page = readFileSync(join(out, 'privacy.html'), 'utf8');
   const text = page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   for (const said of [

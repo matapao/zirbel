@@ -24,6 +24,8 @@ function legacy(w: Window & typeof globalThis): void {
       );
   });
 
+  define(w.Object, 'entries', (object: Loose) => Object.keys(object).map((key) => [key, object[key]]));
+  define(w.Object, 'values', (object: Loose) => Object.keys(object).map((key) => object[key]));
   define(w.Object, 'fromEntries', (entries: Iterable<readonly [PropertyKey, unknown]>) => {
     const out: Record<PropertyKey, unknown> = {};
     for (const [key, value] of entries) out[key] = value;
@@ -37,6 +39,9 @@ function legacy(w: Window & typeof globalThis): void {
   });
 
   if (typeof w.Element === 'function') {
+    define(w.Element.prototype, 'append', function append(this: Element, ...nodes: (Node | string)[]) {
+      for (const node of nodes) this.appendChild(typeof node === 'string' ? w.document.createTextNode(node) : node);
+    });
     define(
       w.Element.prototype,
       'replaceChildren',
@@ -54,7 +59,7 @@ function legacy(w: Window & typeof globalThis): void {
       const b = cryptoObject.getRandomValues(new Uint8Array(16));
       b[6] = (b[6]! & 0x0f) | 0x40;
       b[8] = (b[8]! & 0x3f) | 0x80;
-      const hex = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+      const hex = Array.from(b, (x) => (x + 256).toString(16).slice(1)).join('');
       return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
     });
   }

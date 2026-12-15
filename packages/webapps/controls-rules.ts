@@ -5,11 +5,11 @@
 // state is small: the display, the seats and who waits for one, a phone known by its seat alone (P1 …), never by its
 // device's name. Only the room's opener displays; everyone else is a controller. What the display itself does is
 // trusted, as its page runs these rules; what a controller sends is checked.
-import { cleanState, LIMITS } from '../runtime/controls/protocol.ts';
+import { cleanState, LIMITS, whole } from '../runtime/controls/protocol.ts';
+import { utf8Length } from '../runtime/spaces/checks.ts';
+import { record } from '../runtime/spaces/rpc.ts';
 import type { Json } from '../runtime/spaces/types.ts';
 
-/** The channel the rules' messages go on, as controls-v1's. */
-export const CHANNEL = 1;
 const DISPLAY = 'display';
 const CONTROLLER = 'controller';
 /** How often the state goes out while input flows, which changes no state. */
@@ -61,11 +61,7 @@ export interface Saved {
 }
 
 const refuse = (code: Rejection['code'], message: string): Outcome => ({ reject: { code, message } });
-const size = (value: unknown) => JSON.stringify(value).length;
-const record = (v: unknown): Record<string, unknown> | null =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-const whole = (v: unknown, lo: number, hi: number) =>
-  typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
+const size = (value: unknown) => utf8Length(JSON.stringify(value));
 
 export class ControlsRules {
   readonly #opener: string;
@@ -194,7 +190,7 @@ export class ControlsRules {
   act(id: string, action: unknown): Outcome {
     const m = this.#members.get(id);
     const a = record(action);
-    if (!m) return refuse('forbidden', 'Join the room first.');
+    if (!m || m.away) return refuse('forbidden', 'Join the room first.');
     if (!a || typeof a.t !== 'string') return refuse('invalid-action', 'Not a controls-v1 action.');
     if (a.t === 'role') return this.#role(m, a.role, whole(a.seat, 1, LIMITS.seats) ?? 0);
     if (!m.role) return refuse('forbidden', 'Take a role first.');
