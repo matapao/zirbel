@@ -13,7 +13,7 @@ import type { PlaceInput } from '../web/game-controls.ts';
 import { phoneCard, type PhoneCard, type Shown } from '../web/phone-card.ts';
 import { SEATS, type Seat } from './controls.ts';
 import { paneGrid, placeCells } from './pane-grid.ts';
-import { phoneCorner } from './phone-corner.ts';
+import { phoneCorner, phoneDisplay } from './phone-corner.ts';
 import { playGame, type Context, type GameControls } from './play.ts';
 
 type Playing = Awaited<ReturnType<typeof playGame>>;
@@ -75,7 +75,9 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
   /** The places a game on one screen reads: the game's most, at most the controls' seats; one a pane split. */
   const places = count > 1 ? count : Math.min(game.maxPlayers, SEATS);
   const heldNow = () => screen.seats().filter((item) => item.seat <= places).length;
+  const phone = phoneDisplay && game.screen?.phonePlayers === 1;
   const corner = phoneCorner(view, {
+    phone,
     fold: count === 1 && heldNow() === 0 ? 'compact' : 'folded',
     held: heldNow(),
     title: game.title,
@@ -116,7 +118,8 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
       const pairing = screen.pairing(free);
       link = pairing && { link: pairing.link };
     }
-    corner.draw(link, heldNow(), playing[0]?.invite);
+    const invite = playing[0]?.invite;
+    corner.draw(phone && invite ? undefined : link, heldNow(), invite);
   }
   /** This screen's own key, click or tap in pane at's game: the corner's card folds, and that pane's card goes. */
   function used(at: number) {

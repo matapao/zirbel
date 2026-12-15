@@ -15,23 +15,27 @@ import { screenDoor } from './room-view.ts';
 /** compact: shown small, as nobody has played yet; open: shown full size, as asked for; folded: the button alone. */
 export type Fold = 'compact' | 'open' | 'folded';
 /** A screen as small as a phone's, where even the compact card would cover much of the game. */
-const small = () => globalThis.matchMedia?.('(max-width: 600px), (max-height: 500px)').matches ?? false;
+const smallScreen = () => globalThis.matchMedia?.('(max-width: 600px), (max-height: 600px)').matches ?? false;
 
-export function phoneCorner(view: HTMLElement, options: { fold: Fold; held: number; title: string; game(): void }) {
+// Decide once, with the library, so rotating the screen keeps a game's player count and controls in sync.
+export const phoneDisplay = smallScreen() && navigator.maxTouchPoints > 0;
+
+export function phoneCorner(
+  view: HTMLElement,
+  options: { fold: Fold; held: number; title: string; phone?: boolean; game(): void },
+) {
   const card = phoneCard({ size: 'corner' });
-  const door = screenDoor({ title: options.title, focusable: false });
+  const door = screenDoor({ title: options.title, focusable: false, phone: options.phone === true });
   door.element.classList.add('corner-door');
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'phone-button';
   button.dataset.nav = '';
   button.dataset.key = 'phone';
-  button.setAttribute('aria-label', 'Play with your phone');
-  button.title = 'Play with your phone';
   button.append(phoneOutline());
   view.append(card.element, door.element, button);
 
-  let fold = options.fold === 'compact' && small() ? 'folded' : options.fold;
+  let fold = options.fold === 'compact' && smallScreen() ? 'folded' : options.fold;
   let held = options.held;
   let shown: Shown | undefined;
   /** The link for another screen: the room's. */
@@ -40,6 +44,8 @@ export function phoneCorner(view: HTMLElement, options: { fold: Fold; held: numb
     card.element.classList.toggle('compact', fold === 'compact');
     card.element.classList.toggle('open', fold === 'open');
     button.hidden = !(shown || invite) || (fold === 'compact' && Boolean(shown));
+    button.title = options.phone && invite && !shown ? 'Invite another screen' : 'Play with your phone';
+    button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-expanded', String(Boolean(shown || invite) && fold === 'open'));
     if (shown && fold !== 'folded') void card.show(shown);
     else card.hide();

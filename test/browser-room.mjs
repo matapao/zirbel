@@ -22,11 +22,9 @@ const said = (page) => page.locator('.room-said').textContent();
 /** Waits until the room shows as many places filled. */
 const filled = (page, count) =>
   page.waitForFunction((want) => document.querySelectorAll('.room-place.filled').length === want, count);
-/** A phone that opens link: the controller page. */
-async function phoneAt(browser, link) {
-  const phone = await (
-    await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
-  ).newPage();
+/** A phone opens a controller link or a game's room. */
+async function phoneAt(browser, link, viewport = { width: 844, height: 390 }) {
+  const phone = await (await browser.newContext({ viewport, hasTouch: true, isMobile: true })).newPage();
   await phone.goto(link);
   return phone;
 }
@@ -182,6 +180,41 @@ test('live: a screen that comes while the game plays, by the door in the phone c
   await says(phone, 'P2');
   await named(second, 1, 'P2');
   await second.waitForFunction(() => document.getElementById('toast')?.textContent === 'P2connected');
+});
+
+test('live: each phone plays Kattene Hopper in one view and invites another phone into the same game', async (t) => {
+  const { served, browser } = await start(t, true);
+  const first = await phoneAt(browser, served.url + '/?game=kattene-hopper', { width: 390, height: 844 });
+  const shared = await link(first);
+  assert.equal(await first.locator('.room-start').textContent(), 'Play here');
+  const second = await phoneAt(browser, shared);
+  assert.equal(await link(second), shared);
+  await filled(first, 2);
+  await filled(second, 2);
+  assert.equal(await said(second), 'Waiting for Screen 1 to start.');
+  assert.equal(await second.locator('.room-start').isHidden(), true);
+  assert.equal(await first.locator('.room-start').textContent(), 'Start game');
+  for (const page of [first, second]) {
+    assert.equal(await page.locator('.picker-choice').count(), 0);
+    assert.equal(await page.locator('.picker-help').textContent(), 'One player on this phone');
+    await door(page).locator('img.qr').waitFor();
+    await page.keyboard.press('2');
+  }
+  await first.locator('.room-start').tap();
+  for (const page of [first, second]) {
+    await page.locator('.panes[data-count="1"] .game-frame').waitFor();
+    assert.equal(await page.locator('.game-frame').count(), 1);
+    await page.getByRole('button', { name: 'Invite another screen' }).tap();
+    const corner = page.locator('.corner-door');
+    await corner.locator('img.qr').waitFor();
+    assert.equal(await corner.getAttribute('data-link'), shared);
+    assert.ok(
+      await corner.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+      }),
+    );
+  }
 });
 
 test('live: a game sharing state on two screens, one each, which Screen 1 starts', async (t) => {

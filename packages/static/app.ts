@@ -1,17 +1,8 @@
-// Zirbel as a web app of the host (scripts/package-webapps.mjs): the library of the games bundled with it, played full
-// screen in a sandboxed frame on this page, the TV and the player in one. It is a display of the host's controls from
-// the moment it opens (controls.ts): phones join by its QR code or code and run the host's controller page, and this
-// device's own gamepads take places as they are first pressed (own-pads.ts). The library moves with a remote's or a
-// keyboard's arrows, Enter and Back, and with any controller's d-pad, A and B (the TV page's own focus, tv-focus.ts and
-// tv-input.ts); in a game, nothing of Zirbel's shows but a toast as someone joins or leaves, and the phone card, compact
-// until someone plays and then a phone button that opens it (panes.ts, phone-corner.ts). A game is an entry in the
-// browser's history (?game=<id>): its Back comes back to the
-// library, as Home on a controller does. A game for several on one screen asks first how many play here, and splits the
-// screen into a pane each (pane-picker.ts, panes.ts); a game for several screens asks it in its room, which other
-// screens join by its QR code or link before or while it plays (game-room.ts). ?game=<id> opens a game at once, and a
-// link with a space in its hash joins another screen's room of it (multiplayer.ts). The library's Split screen asks how many panes, 2 to 4,
-// each a library of its own whose player picks a game for it (split.ts): an entry in the history too, whose address
-// keeps the panes' games (?split=4&p1=derby&p3=kattene-hopper) for a reload, and whose Back leaves every pane.
+// The library runs a single controls display across menus, games and split screens.
+// Back leaves the current game. A controller can use Home to do the same.
+import { forPhone } from '../sdk/screen.ts';
+import { controllerMessage } from './controller-host.ts';
+import { phoneDisplay } from './phone-corner.ts';
 import { STANDARD_LAYOUT, standardPad } from '../web/standard-pad.ts';
 import { nextFocus } from '../web/tv-focus.ts';
 import { gamepadInput, keyCommand, PadNavigator, padInput, type Command } from '../web/tv-input.ts';
@@ -59,6 +50,14 @@ const places = screenSeats(
 );
 let seatsKey = '';
 let pairing: Pairing | null | undefined;
+let home: string | null = null;
+function updatePairing(next: typeof pairing) {
+  pairing = next;
+  void renderPairing(pairing, seats.length === 0);
+  if (window.parent === window) return;
+  const sent = controllerMessage(home, root, pairing === null ? '' : pairing?.link);
+  if (sent) window.parent.postMessage(sent.message, sent.target);
+}
 let games: CatalogGame[] = [];
 let playing: Awaited<ReturnType<typeof playScreen>> | undefined;
 /** What asks how many play on this screen: the picker, or a game's room. */
@@ -130,16 +129,12 @@ function command(what: Command) {
   if (next !== undefined) shown[next]?.focus();
   else if (at < 0) focus('');
 }
-/** Every controller, in every frame: in a game too, where it moves nothing (command), so what is held as the library
- *  comes back (or as a game that couldn't start goes) is no new press. On a split screen, each moves through its own
- *  pane's library. */
+// Track presses in games too so a held button cannot trigger a menu on return.
 const menus = new PadNavigator((what, source) => {
   if (split) split.command(what, seatOfSource(source, seats));
   else command(what);
 });
 
-/** Enters a game: a new entry in the history (push), or the one the browser is at (a link, Forward). A game for
- *  several on one screen asks how many play here first, and a game for several screens in its room. */
 function start(game: CatalogGame, push: boolean) {
   if (playing || starting || picker || split) return;
   say('');
@@ -213,11 +208,13 @@ async function run(game: CatalogGame, count: number, ready?: Ready) {
   }
 }
 
-/** Opens the split screen: a new entry in the history (push), or the one the browser is at. Without a count, it asks
- *  how many panes first. */
 function openSplit(push: boolean, count?: number, picks: readonly PanePick[] = []) {
   if (playing || starting || picker || split) return;
   say('');
+  if (byId('split').hidden) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    return leave();
+  }
   if (push) history.pushState(null, '', location.pathname + '?split' + location.hash);
   fromLibrary = push || fromLibrary;
   current = 'split';
@@ -401,9 +398,7 @@ function frame(now: number) {
 
 document.addEventListener('keydown', (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
-  // A game's keys are the game's: the browser's Back leaves it. Where the page holds the focus instead of the game's
-  // frame (nothing in focus, as a TV's browser may leave it), a d-pad's arrow or OK reaches the phone button, or else
-  // the game.
+  // When focus falls outside the game a TV remote can return to it or reach the phone card.
   if (playing && document.activeElement === document.body) {
     const what = keyCommand(event);
     if (what && what !== 'back') {
@@ -441,9 +436,7 @@ byId('full').hidden = !document.fullscreenEnabled;
 byId('full').addEventListener('click', full);
 byId('split').addEventListener('click', () => openSplit(true));
 
-/** The controls' session, opened as the page opens. The display keeps one: when the host ends it, its pairing goes,
- *  and a moment later it opens another with a new pairing, and sends it the layouts, pictures and theme again. Where it
- *  can't open at all (the host is busy), the page tries again a while later; where the host has none, never. */
+// A busy host can accept the display later. Once connected, the display renews its own pairing.
 let retry = 5000;
 async function connect() {
   const opened = await openControls('TV');
@@ -456,16 +449,14 @@ async function connect() {
   display = opened;
   reader = seatReader(opened);
   fromDisplay = checkedSeats(opened.seats);
-  pairing = opened.pairing;
-  void renderPairing(pairing, seats.length === 0);
+  updatePairing(opened.pairing);
   opened.on('seats', (next) => {
     fromDisplay = checkedSeats(next);
     // A phone the display seated elsewhere, in a room: to this screen's place free.
     places.moved();
   });
   opened.on('pairing', (next) => {
-    pairing = next;
-    void renderPairing(pairing, seats.length === 0);
+    updatePairing(next);
     playing?.pairingChanged();
     split?.pairingChanged();
   });
@@ -481,8 +472,12 @@ async function boot() {
   showSeats();
   void connect();
   try {
-    const catalog = (await (await fetch(root + 'games/catalog.json')).json()) as { games?: CatalogGame[] };
+    const response = await fetch(root + 'games/catalog.json', { redirect: 'error' });
+    const catalog = (await response.json()) as { games?: CatalogGame[] };
     games = Array.isArray(catalog.games) ? catalog.games : [];
+    if (phoneDisplay) games = games.map(forPhone);
+    if (response.ok) home = response.headers.get('WebApps-Home');
+    if (home) updatePairing(pairing);
   } catch {
     say('The library could not be read.');
   }

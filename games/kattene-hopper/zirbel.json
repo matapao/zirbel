@@ -5,7 +5,8 @@
     "max": 4
   },
   "screen": {
-    "players": 4
+    "players": 4,
+    "phonePlayers": 1
   },
   "multiplayer": {
     "adapter": "zirbel-adapter.js"

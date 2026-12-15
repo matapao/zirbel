@@ -15,7 +15,8 @@
     "max": 8
   },
   "screen": {
-    "players": 4
+    "players": 4,
+    "phonePlayers": 1
   },
   "entry": "index.html",
   "runsOn": "Phones, tablets and computers",

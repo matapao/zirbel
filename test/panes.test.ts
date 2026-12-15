@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { screenOf, splitOf } from '../packages/sdk/screen.ts';
+import { forPhone, screenOf, splitOf } from '../packages/sdk/screen.ts';
 import { splitAsked, splitSearch } from '../packages/static/split-address.ts';
 import { readCatalog } from '../packages/static/catalog.ts';
 import { seatPairing } from '../packages/static/controls.ts';
@@ -148,6 +148,35 @@ test("zirbel.json's screen: up to 8 on one screen, never more than its players, 
   assert.equal(splitOf({ screen: { players: 4, split: false } }), false);
   assert.equal(splitOf({ screen: { split: 1 } }), 1);
   assert.equal(splitOf({ screen: { players: 2, split: 3 } }), 3);
+});
+
+test('the phone limit is an optional whole number within the local player count', () => {
+  const read = (phonePlayers: unknown) => screenOf({ screen: { players: 4, phonePlayers } }, 3);
+  for (const wrong of [undefined, null, true, 0, -1, 1.5, '2', 4]) assert.deepEqual(read(wrong), { players: 3 });
+  assert.deepEqual(read(1), { players: 3, phonePlayers: 1 });
+  assert.deepEqual(read(3), { players: 3, phonePlayers: 3 });
+  assert.deepEqual(screenOf({ screen: { players: 1, phonePlayers: 1 } }, 1), { players: 1, phonePlayers: 1 });
+  const plain = { screen: { players: 4 }, split: 2 };
+  assert.equal(forPhone(plain), plain);
+  assert.deepEqual(forPhone({}), {});
+  const shared = { screen: { players: 4, phonePlayers: 2 }, split: false as const };
+  assert.deepEqual(forPhone(shared), { screen: { players: 2, phonePlayers: 2 }, split: false });
+  assert.equal(shared.screen.players, 4);
+});
+
+test('the bundled games use one view per phone and keep their full room sizes', () => {
+  const games = readCatalog(join(import.meta.dirname, '../games'));
+  for (const [id, maxPlayers] of Object.entries({ derby: 8, drifting: 6, 'kattene-hopper': 4 })) {
+    const game = games.find((item) => item.id === id);
+    assert.ok(game, id);
+    const phone = forPhone(game);
+    assert.equal(phone.screen?.players, 1);
+    assert.equal(phone.split, false);
+    assert.equal(phone.maxPlayers, maxPlayers);
+    assert.equal(phone.net, true);
+    assert.equal(game.screen?.players, 4);
+    assert.equal(game.split, undefined);
+  }
 });
 
 test('the catalog carries a game’s screen and in how many panes of a split screen it plays, and a pane’s document says whether it is heard', async (t) => {

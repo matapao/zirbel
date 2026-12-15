@@ -5,20 +5,35 @@
 // number 1 to 3 is the most of those panes that play it at once (a game too heavy for every pane). Zod-free: the static
 // player's catalog reads it at build time, and its page reads what the catalog wrote.
 
-export type Screen = { players: number; orientation?: 'portrait' };
+export type Screen = { players: number; phonePlayers?: number; orientation?: 'portrait' };
 
 /** The most panes a screen splits into. */
 const SCREEN_PLAYERS = 8;
 
-/** zirbel.json's screen for a game of maxPlayers: none where it says one player (or nothing that is right). */
+/** A phone limit can also keep a single-player game out of the phone's split-screen library. */
 export function screenOf(described: unknown, maxPlayers: number): Screen | undefined {
   const screen = typeof described === 'object' && described !== null ? (described as { screen?: unknown }).screen : 0;
   if (typeof screen !== 'object' || screen === null) return undefined;
-  const { players, orientation } = screen as Record<string, unknown>;
+  const { players, phonePlayers, orientation } = screen as Record<string, unknown>;
   if (typeof players !== 'number' || !Number.isInteger(players) || players < 1) return undefined;
   const most = Math.min(players, SCREEN_PLAYERS, Math.max(1, Math.floor(maxPlayers)));
-  if (most <= 1) return undefined;
-  return { players: most, ...(orientation === 'portrait' ? { orientation } : {}) };
+  const validPhone =
+    typeof phonePlayers === 'number' && Number.isInteger(phonePlayers) && phonePlayers >= 1 && phonePlayers <= most;
+  if (most <= 1 && !validPhone) return undefined;
+  return {
+    players: most,
+    ...(validPhone ? { phonePlayers } : {}),
+    ...(orientation === 'portrait' ? { orientation } : {}),
+  };
+}
+
+/** Apply the game's phone limit to this display only. Other screens can still join the same room. */
+export function forPhone<T extends { screen?: Screen; split?: false | number }>(game: T): T {
+  const { screen } = game;
+  if (screen?.phonePlayers === undefined) return game;
+  const players = Math.min(screen.players, screen.phonePlayers);
+  if (players === screen.players && (players !== 1 || game.split === false)) return game;
+  return { ...game, screen: { ...screen, players }, ...(players === 1 ? { split: false } : {}) };
 }
 
 /** The most panes a split screen has. */

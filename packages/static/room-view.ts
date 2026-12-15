@@ -16,9 +16,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
 
 /** The door for other screens: shown with the room's link. focusable: its buttons take the page's focus (in the room),
  *  or only the pointer (over a game, which keeps the focus). */
-export function screenDoor(options: { title: string; focusable: boolean }) {
+export function screenDoor(options: { title: string; focusable: boolean; phone: boolean }) {
   const door = el('aside', 'screen-door');
-  door.setAttribute('aria-label', 'Another screen');
+  const title = options.phone ? 'Invite another screen' : 'Another screen';
+  const hint = options.phone
+    ? 'Scan with another phone or share the link.'
+    : 'Scan the code or open the link on another screen to play there too';
+  if (options.phone) door.classList.add('phone-invite');
+  door.setAttribute('aria-label', title);
   door.dataset.link = '';
   const qr = el('span', 'screen-door-qr');
   const text = el('span', 'screen-door-text');
@@ -45,13 +50,7 @@ export function screenDoor(options: { title: string; focusable: boolean }) {
   share.hidden = typeof navigator.share !== 'function';
   const row = el('span', 'screen-door-row');
   row.append(copy, share);
-  text.append(
-    el('b', 'screen-door-title', 'Another screen'),
-    el('span', 'screen-door-hint', 'Scan the code or open the link on another screen to play there too'),
-    field,
-    row,
-    said,
-  );
+  text.append(el('b', 'screen-door-title', title), el('span', 'screen-door-hint', hint), field, row, said);
   door.append(qr, text);
   door.hidden = true;
 
@@ -93,9 +92,9 @@ export function screenDoor(options: { title: string; focusable: boolean }) {
 
 /** The room's panel: the door, and the places as the screens fill them; and its foot, what the room waits for and its
  *  button, which start hears. */
-export function roomPanel(options: { title: string; most: number; start(): void }) {
+export function roomPanel(options: { title: string; most: number; phone: boolean; start(): void }) {
   const panel = el('div', 'room-panel');
-  const door = screenDoor({ title: options.title, focusable: true });
+  const door = screenDoor({ title: options.title, focusable: true, phone: options.phone });
   const places = el('ol', 'room-places');
   places.setAttribute('aria-label', 'Places');
   panel.append(door.element, places);
@@ -127,7 +126,7 @@ export function roomPanel(options: { title: string; most: number; start(): void 
         return row;
       });
       places.replaceChildren(...rows);
-      places.hidden = !now;
+      places.hidden = !now || (options.phone && screens.length === 1);
       said.textContent = text;
       start.hidden = !button;
       start.textContent = button ?? '';

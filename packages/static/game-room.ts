@@ -10,6 +10,7 @@
 import { joinSession, sessionOf } from './multiplayer.ts';
 import type { CatalogGame } from './game-load.ts';
 import { panePicker } from './pane-picker.ts';
+import { phoneDisplay } from './phone-corner.ts';
 import { gameFrame, sessionIn, type RoomSession } from './play.ts';
 import { chooseCount, placesIf, roomNow, startRoom, watchRoom } from './room.ts';
 import { roomPanel } from './room-view.ts';
@@ -45,6 +46,7 @@ export function gameRoom(
   options: { play(count: number, ready?: Ready): void; say(text: string): void; places(places: number[]): void },
 ) {
   const most = game.screen?.players ?? 1;
+  const phone = phoneDisplay && game.screen?.phonePlayers === 1;
   /** How many play here: one until this screen chooses. */
   let count = 1;
   /** joining: the room is being joined; room: it is; none: no room (no Spaces, or refused); played: the game took it. */
@@ -54,7 +56,7 @@ export function gameRoom(
   let ready: Ready | undefined;
   let unwatch = () => {};
 
-  const panel = roomPanel({ title: game.title, most: game.maxPlayers, start: () => begin() });
+  const panel = roomPanel({ title: game.title, most: game.maxPlayers, phone, start: begin });
   const picker = panePicker(view, {
     title: game.title,
     most,
@@ -65,6 +67,10 @@ export function gameRoom(
   });
   const box = view.lastElementChild as HTMLElement;
   box.classList.add('room', 'joining');
+  if (phone) {
+    box.classList.add('phone-room');
+    picker.help('One player on this phone');
+  }
 
   /** Plays the game: the room's member goes with it. */
   function go(chosen: number) {
@@ -122,23 +128,28 @@ export function gameRoom(
       chooseCount(id!, count);
     }
     picker.mark(others && !now.started ? count : undefined);
-    let text = 'Others can join from another screen before you start.';
-    if (now.started) text = 'The game is on: choose how many play here to join it.';
-    else if (!now.first) text = 'Screen 1 starts the game.';
-    else if (others) text = 'Start when every screen is in.';
+    let text = phone ? '' : 'Others can join from another screen before you start.';
     let button: string | undefined;
-    if (now.started) button = most > 1 ? undefined : 'Play';
-    else if (now.first && (others || most === 1)) button = 'Start';
+    if (now.started) {
+      text = phone ? 'The game has started.' : 'The game is on: choose how many play here to join it.';
+      if (most === 1) button = phone ? 'Join game' : 'Play';
+    } else if (!now.first) text = phone ? 'Waiting for Screen 1 to start.' : 'Screen 1 starts the game.';
+    else if (others) {
+      text = 'Start when every screen is in.';
+      button = phone ? 'Start game' : 'Start';
+    } else if (most === 1) button = phone ? 'Play here' : 'Start';
     panel.draw(now, text, button);
-    picker.help(
-      now.started || !others
-        ? '←→ choose · A or Enter starts · Back leaves'
-        : '←→ choose · A or Enter picks · Back leaves',
-    );
+    if (!phone)
+      picker.help(
+        now.started || !others
+          ? '←→ choose · A or Enter starts · Back leaves'
+          : '←→ choose · A or Enter picks · Back leaves',
+      );
     // The focus stays where it may: on what shows.
     const active = document.activeElement as HTMLElement | null;
     if (!active || active === document.body || !box.contains(active) || active.offsetParent === null) {
       if (button) focusOn('room:start');
+      else if (phone) focusOn('room:copy');
       else focusOn('panes:' + Math.min(count, Math.max(1, free)));
     }
   }
