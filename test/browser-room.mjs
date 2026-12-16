@@ -106,9 +106,22 @@ test('live: a room keeps its player choices, invitation and Start within reach i
     await choice.click();
     assert.equal(await choice.getAttribute('aria-pressed'), 'true');
     for (const item of [picker.locator('.picker-title'), picker.locator('.picker-preview .mini'), door(first), begin]) {
-      await item.scrollIntoViewIfNeeded();
-      const box = await item.boundingBox();
-      assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+      // A scroll to the nearest edge rounds to CSS pixels. Centre each control and
+      // measure in the same layout pass, including the first and last scroll stops.
+      const rect = await item.evaluate((node) => {
+        node.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const { left, top, right, bottom } = node.getBoundingClientRect();
+        return { left, top, right, bottom };
+      });
+      assert.ok(
+        rect.left >= 0 &&
+          rect.top >= 0 &&
+          rect.right <= width &&
+          rect.bottom <= height &&
+          rect.right > rect.left &&
+          rect.bottom > rect.top,
+        `${item} in ${width}x${height}: ${JSON.stringify(rect)}`,
+      );
     }
     assert.ok(await picker.evaluate((node) => node.scrollWidth === node.clientWidth));
   }
