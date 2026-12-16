@@ -1,5 +1,5 @@
 // The phone card: how a phone joins a screen, for someone who has never done it. A phone's outline, "Play with your
-// phone", a QR code of the controller's link on a white quiet zone, and the line that
+// phone", a QR code of the controller's link with a quiet zone, and the line that
 // says what to do with it. One card in three sizes: small in the static player's library (the hint only while nobody
 // has joined), corner in a game (bottom left, its QR code big enough to scan across a room), and pane in a split
 // screen's pane (centred, with the pane's place). public/phone-card.css draws it. It never takes focus from the game

@@ -1,5 +1,5 @@
 /* A game's room (game-room.ts, room-view.ts), drawn as the picker is: beside the question of how many play on this
-   screen, the door for other screens (its QR code on white, the link, Copy link and Share) and the places P1 to P8 as
+   screen, the door for other screens (its QR code, the link, Copy link and Share) and the places P1 to P8 as
    the screens fill them, each in its colour; under them what the room waits for, and Start. Until the room is in, and
    where there is none, the question alone. Over a game, the door shows beside the phone corner's card. */
 .picker-frame.with-side {
@@ -147,7 +147,7 @@
   height: min(24vh, 210px);
   padding: min(1.2vh, 11px);
   border-radius: 10px;
-  background: #fff;
+  background: linear-gradient(145deg, var(--z-acc, #efbc68), var(--z-mute, #bab3cf));
 }
 .screen-door-qr .qr {
   display: block;

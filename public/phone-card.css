@@ -1,5 +1,5 @@
 /* The phone card (packages/web/phone-card.ts), on the static player and a host's player page alike: in zirbel.app's
-   colours, which a page may set itself (--card-*). Its QR code sits on white with a quiet zone, the size a phone's
+   colours, which a page may set itself (--card-*). Its QR code includes a quiet zone, the size a phone's
    camera reads across a room on a TV (corner), or within a pane (pane). Only the card takes the pointer. */
 .phone-card {
   --card-ink: #f2efe7;
@@ -58,13 +58,12 @@
   height: 4.4em;
   padding: 0.25em;
   border-radius: 10px;
-  background: #fff;
+  background: linear-gradient(145deg, var(--card-accent), var(--card-mute));
 }
 .phone-card-qr .qr {
   display: block;
   width: 100%;
   height: 100%;
-  background: #fff;
 }
 .phone-card-text {
   display: grid;
