@@ -10,6 +10,19 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { calls, focused, frames, NO_NET, screen, start, status, stub, tap } from './browser-fixture.mjs';
 
+test('a game sees an already connected phone even when its state did not change during launch', async (t) => {
+  const { served, browser } = await start(t);
+  const page = await screen(browser, served.url + '/');
+  await page.locator('#pair .phone-card-qr img.qr').waitFor();
+  await stub(page, 'seat', [{ seat: 1, n: 2, kind: 'phone', connected: true }]);
+  await stub(page, 'input', 1, { 'ls.x': 0.25 });
+  await page.locator('#players .chip').waitFor();
+  await frames(page, 3);
+  await page.locator('[data-key="game:controller-check"]').click();
+  const first = await status(page, (value) => value.places === 1 && value.held !== '');
+  assert.match(first.held, /axes 0\.3 0\.0 0\.0 0\.0$/);
+});
+
 test('the library, the pairing and the places, and a game played with a phone and its controls', async (t) => {
   const { served, browser } = await start(t);
   const errors = [];

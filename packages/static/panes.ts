@@ -10,7 +10,7 @@
 // controller holds can still take a phone, by the phone button in the corner, which also opens the door for another
 // screen to the game's room (game-room.ts), where it has one. P1's pane plays in the member its room joined.
 import type { PlaceInput } from '../web/game-controls.ts';
-import { phoneCard, type PhoneCard, type Shown } from '../web/phone-card.ts';
+import { paneCard, type PhoneCard, type Shown } from '../web/phone-card.ts';
 import { SEATS, type Seat } from './controls.ts';
 import { paneGrid, placeCells } from './pane-grid.ts';
 import { phoneCorner, phoneDisplay } from './phone-corner.ts';
@@ -88,10 +88,7 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
   const cards: PhoneCard[] =
     count > 1
       ? panes.map((pane, at) => {
-          const card = phoneCard({ size: 'pane', place: numbered(at + 1) });
-          const cover = document.createElement('div');
-          cover.className = 'pane-cover';
-          cover.append(card.element);
+          const { card, cover } = paneCard(numbered(at + 1));
           pane.append(cover);
           // A click on a pane's card: this screen plays in that pane, with its focus.
           card.element.addEventListener('click', () => {
@@ -108,7 +105,6 @@ export async function playScreen(view: HTMLElement, count: number, screen: Scree
       const seat = at + 1;
       if (!held(seat) && ours.has(at)) free ??= seat;
       const shown = held(seat) || ours.has(at) ? undefined : screen.pairing(seat);
-      card.element.parentElement?.classList.toggle('shown', Boolean(shown));
       if (shown) void card.show({ link: shown.link });
       else card.hide();
     });

@@ -188,6 +188,7 @@ async function run(game: CatalogGame, count: number, ready?: Ready) {
       seats: places.own,
       gamepadOf: (seat) => pads.gamepadOf(seat),
       learn: (layout) => reader?.learn(layout),
+      refreshInput: () => reader?.refresh(),
       say,
       ...(ready ? { ready } : {}),
       pairing: (seat) => {
@@ -256,6 +257,7 @@ async function enterSplit(count: number, picks: readonly PanePick[]) {
         seats: () => seats,
         gamepadOf: (seat) => pads.gamepadOf(seat),
         learn: (layout) => reader?.learn(layout),
+        refreshInput: () => reader?.refresh(),
         games,
         place: (game) => placeOf(root, game),
         pairing: (seat) => {

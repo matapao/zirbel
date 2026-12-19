@@ -45,7 +45,7 @@ export function phoneOutline() {
 }
 
 /** A card, not yet shown: put its element where it goes, then show() it with a link. */
-export function phoneCard(options: CardOptions) {
+export function phoneCard(options: CardOptions, cover?: HTMLElement) {
   const card = el('aside', 'phone-card card-' + options.size);
   card.setAttribute('aria-label', options.place === undefined ? 'Play with your phone' : 'P' + options.place);
   card.dataset.state = 'hidden';
@@ -69,26 +69,42 @@ export function phoneCard(options: CardOptions) {
 
   let shownLink = '';
   let drawing = 0;
+  let requested = false;
+  function draw() {
+    const visible = requested && Boolean(card.dataset.link);
+    card.dataset.state = visible ? 'shown' : 'hidden';
+    cover?.classList.toggle('shown', visible);
+  }
   return {
     element: card,
     /** The link the card's QR code holds now: '' while it shows none. */
     get link() {
-      return card.dataset.state === 'shown' ? shownLink : '';
+      return card.dataset.state === 'shown' ? (card.dataset.link ?? '') : '';
     },
     /** Shows the card with the controller's link (and the hint unless hint is false). */
     async show({ link, hint: withHint = true }: Shown) {
       hint.hidden = !withHint;
-      card.dataset.link = link;
-      card.dataset.state = 'shown';
-      if (link === shownLink) return;
+      requested = true;
+      if (link === shownLink) return draw();
       shownLink = link;
       const turn = ++drawing;
-      const picture = await qrPicture(link, 'QR code: a phone that scans it becomes a controller');
-      if (turn === drawing) qr.replaceChildren(picture);
+      delete card.dataset.link;
+      qr.replaceChildren();
+      draw();
+      const drawn = await qrPicture(link, 'QR code: a phone that scans it becomes a controller').catch(() => undefined);
+      if (turn !== drawing) return;
+      if (!drawn) {
+        shownLink = '';
+        return;
+      }
+      card.dataset.link = drawn.link;
+      qr.replaceChildren(drawn.picture);
+      draw();
     },
     /** Fades the card out; it keeps its QR code for when it comes back. */
     hide() {
-      card.dataset.state = 'hidden';
+      requested = false;
+      draw();
     },
     /** Takes the card off the page. */
     remove() {
@@ -98,3 +114,11 @@ export function phoneCard(options: CardOptions) {
 }
 
 export type PhoneCard = ReturnType<typeof phoneCard>;
+
+/** Dim a pane only while its controller link is ready to scan. */
+export function paneCard(place: number) {
+  const cover = el('div', 'pane-cover');
+  const card = phoneCard({ size: 'pane', place }, cover);
+  cover.append(card.element);
+  return { cover, card };
+}

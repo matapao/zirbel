@@ -69,23 +69,31 @@ export function screenDoor(options: { title: string; focusable: boolean; phone: 
     navigator.share({ title: options.title, url: field.value }).catch(() => {});
   });
 
-  let shown = '';
+  let shown: string | undefined;
+  let drawing = 0;
   return {
     element: door,
     /** Shows the door with link (none: it hides). */
     async show(link: string | undefined) {
-      door.hidden = !link;
       if (link === shown) return;
-      shown = link ?? '';
-      door.dataset.link = shown;
-      field.value = shown;
+      const turn = ++drawing;
+      shown = link;
+      door.hidden = true;
+      door.dataset.link = field.value = '';
       said.textContent = '';
-      if (!link) {
-        qr.replaceChildren();
+      qr.replaceChildren();
+      if (!link) return;
+      const drawn = await qrPicture(link, 'QR code: another screen that opens it plays this game with you').catch(
+        () => undefined,
+      );
+      if (drawing !== turn) return;
+      if (!drawn) {
+        shown = undefined;
         return;
       }
-      const picture = await qrPicture(link, 'QR code: another screen that opens it plays this game with you');
-      if (shown === link) qr.replaceChildren(picture);
+      door.dataset.link = field.value = drawn.link;
+      qr.replaceChildren(drawn.picture);
+      door.hidden = false;
     },
   };
 }

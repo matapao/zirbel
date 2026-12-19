@@ -97,6 +97,9 @@ test('the page reads each connected phone at its place, its taps too, and nothin
   pressed.clear();
   assert.deepEqual(reader.read(seats), [{ place: 0, s: {} }], 'the read after a tap lets it go');
   assert.equal(reader.read(seats), undefined);
+  reader.refresh();
+  assert.deepEqual(reader.read(seats), [{ place: 0, s: {} }], 'a new game sees the idle pad without replaying a tap');
+  assert.equal(reader.read(seats), undefined);
   // A game's own layout: its slider and its d-pad's axes count from now on.
   pressed.set(1, { speed: 0.3, 'move.x': 1 });
   assert.deepEqual(reader.read(seats), undefined, 'ids of no layout yet');

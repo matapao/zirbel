@@ -29,6 +29,10 @@ export function seatReader(display: Pick<Display, 'state' | 'pressed' | 'pressVa
   let last = '';
   let release = false;
   return {
+    /** A newly ready game frame needs the current state even if no input changed during loading. */
+    refresh() {
+      last = '';
+    },
     /** A layout a game set: its controls' taps count from now on. */
     learn(layout: unknown) {
       for (const id of layoutIds(layout)) learned.add(id);

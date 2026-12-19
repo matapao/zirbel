@@ -29,6 +29,7 @@ export type Context = {
   gamepadOf: (seat: Seat) => { index: number; id: string } | undefined;
   /** A layout the game set, whose controls' taps count from now on. */
   learn: (layout: unknown) => void;
+  refreshInput(): void;
   say: (text: string) => void;
   /** This screen's own key, click or tap in the game (zirbel.used from its frame). */
   used?: () => void;
@@ -246,6 +247,7 @@ export async function playGame(view: HTMLElement, context: Context) {
     };
     post('zirbel.seats', places());
     post('zirbel.self', selfName());
+    context.refreshInput();
     if (heard !== undefined) post('zirbel.sound', heard);
     played?.room();
   };

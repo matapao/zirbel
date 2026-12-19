@@ -269,7 +269,10 @@ test('a game for several on one screen: the picker, then 2 and 4 panes, a QR cod
       [640.5, 360.5, 639.5, 359.5],
     ],
   );
-  for (const k of [1, 3, 4]) assert.match(await card(page, k).getAttribute('data-link'), new RegExp('seat=' + k + '$'));
+  for (const k of [1, 3, 4]) {
+    await card(page, k).locator('img.qr').waitFor();
+    assert.match(await card(page, k).getAttribute('data-link'), new RegExp('seat=' + k + '$'));
+  }
   assert.equal(await card(page, 2).getAttribute('data-state'), 'hidden');
   // A click on a pane's card: this screen plays there, with that pane's focus, and its card goes.
   await card(page, 3).click();

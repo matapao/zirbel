@@ -39,6 +39,7 @@ export const decodeEntities = (value: string) =>
     return ENTITIES[entity.toLowerCase()] ?? all;
   });
 /** Text for an attribute's value in double quotes. */
+// nosemgrep: javascript.audit.detect-replaceall-sanitization.detect-replaceall-sanitization -- & and " are all it needs
 export const escapeAttribute = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 
 /** The tag that starts at html[at] ('<' and a letter), and where it ends; none where it never closes. */

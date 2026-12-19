@@ -18,7 +18,7 @@
 // which the pane joins again as the page loads again, rather than open another (the host lets a guest have only a few
 // open).
 import { STANDARD_LAYOUT } from '../web/standard-pad.ts';
-import { phoneCard, phoneOutline, type Shown } from '../web/phone-card.ts';
+import { paneCard, phoneOutline, type Shown } from '../web/phone-card.ts';
 import type { PlaceInput } from '../web/game-controls.ts';
 import { keyCommand, type Command } from '../web/tv-input.ts';
 import type { Seat } from './controls.ts';
@@ -33,7 +33,7 @@ import { seatContext } from './panes.ts';
 import { playGame, type Context } from './play.ts';
 
 type Playing = Awaited<ReturnType<typeof playGame>>;
-export type SplitContext = Pick<Context, 'sdk' | 'call' | 'seats' | 'gamepadOf' | 'learn'> & {
+export type SplitContext = Pick<Context, 'sdk' | 'call' | 'seats' | 'gamepadOf' | 'learn' | 'refreshInput'> & {
   /** Every game of the library: a pane lists those that play in a pane. */
   games: readonly CatalogGame[];
   place(game: CatalogGame): Place;
@@ -111,9 +111,7 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
       pick: (game, own) => void pick(pane, game, own),
     });
     // A pane nobody holds plays under its card until the screen plays in it.
-    const card = phoneCard({ size: 'pane', place: seat });
-    const cover = el('div', 'pane-cover');
-    cover.append(card.element);
+    const { card, cover } = paneCard(seat);
     card.element.addEventListener('click', () => {
       pane.playing?.frame.focus();
       used(pane);
@@ -138,9 +136,8 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
       games: () => stop(pane),
       // The card over the game goes, or comes, as the phone button's does.
       phone() {
-        const shown = pane.cover.classList.contains('shown');
+        pane.asked = pane.ours && !pane.asked;
         pane.ours = true;
-        pane.asked = !shown;
         draw();
       },
     });
@@ -155,7 +152,6 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
       element,
       library,
       card,
-      cover,
       back,
       phone,
       menu,
@@ -207,7 +203,6 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
       pane.phone.hidden = !pane.playing || !link || !pane.ours;
       pane.phone.setAttribute('aria-expanded', String(!pane.phone.hidden && pane.asked));
       const carded = Boolean(pane.playing && link && (!pane.ours || pane.asked));
-      pane.cover.classList.toggle('shown', carded);
       // A pane's card has no code: one typed at the door takes the next free seat, not the pane's.
       if (carded && link) void pane.card.show({ link: link.link });
       else pane.card.hide();
@@ -339,6 +334,7 @@ export function splitScreen(view: HTMLElement, count: number, split: SplitContex
       sdk: split.sdk,
       gamepadOf: split.gamepadOf,
       learn: split.learn,
+      refreshInput: split.refreshInput,
       say: (text) => {
         pane.said.textContent = text;
       },

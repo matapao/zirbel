@@ -75,6 +75,7 @@ const ROOMS_CLIENT = '/.webapps/rooms.js';
 interface RoomClient {
   canSeal?(): boolean;
   connect(o?: { WebSocket?: WebSocketClass }): Promise<Rooms>;
+  pageLink?(href: string): Promise<string>;
 }
 
 // Replaced at build time so the classic script contains no dynamic import.
@@ -85,6 +86,20 @@ async function roomsClient(): Promise<RoomClient> {
   if (typeof CLASSIC_PAD !== 'undefined' && CLASSIC_PAD)
     throw new SpaceError('unsupported', 'Spaces: this host has no rooms client for this browser.');
   return import(/* @vite-ignore */ ROOMS_CLIENT) as Promise<RoomClient>;
+}
+
+/** Resolve only the link shown to another screen. Older hosts use the app's original address. */
+export async function shareLink(href: string): Promise<string> {
+  const host = await roomsClient();
+  const page = new URL(href);
+  const fields = new URLSearchParams(page.hash.slice(1));
+  if (fields.has('token') || fields.has('launch')) {
+    fields.delete('token');
+    fields.delete('launch');
+    page.hash = fields.toString();
+    href = page.href;
+  }
+  return host.pageLink ? host.pageLink(href) : href;
 }
 
 /** An older client sends every join option to the host. Check before it can receive a key, even for a resume. */
